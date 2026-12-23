@@ -6,6 +6,7 @@ import shlex
 
 import pysam
 
+from .inspection import MAX_ROWS
 from .observations import mixed_phase_sets
 from .settings import Settings, region_parts
 from .sidecars import sidecars
@@ -31,6 +32,31 @@ def _blocks(analysis):
     return sum(block["ps"] != "—" for block in analysis["phase_sets"])
 
 
+def _sampling(pile):
+    """Keep enough evidence for the next action without returning individual reads."""
+    audit = pile["analysis"]["sampling"]
+    action = None
+    if audit["subsampled"]:
+        if audit["can_show_all"]:
+            action = "render_all"
+        elif sum(pile["available"].values()) > MAX_ROWS:
+            action = "narrow_window"
+        else:
+            action = "inspect_rows"
+    examples = [f for f in audit["flags"] if f["reason"] == "omitted"][:3]
+    return dict(
+        subsampled=audit["subsampled"],
+        omitted=audit["omitted_count"],
+        singletons=audit["singleton_count"],
+        omitted_by_kind=audit["omitted_by_kind"],
+        examples=examples,
+        incomplete=audit["incomplete"],
+        details_truncated=audit["truncated"],
+        next_step=action,
+        replace_row_limits_with=["--all-reads"] if action == "render_all" else [],
+    )
+
+
 def summary(stats, settings=None):
     """The counts to report, taken before sampling. The full report keeps every class."""
     analysis = stats["analysis"]
@@ -42,6 +68,7 @@ def summary(stats, settings=None):
         excluded={reason: count for reason, count in stats["excluded"].items() if count},
         target=None,
         sampling_alerts=analysis["sampling"]["flag_count"],
+        sampling=dict(_sampling(stats), table="sampling.tsv"),
         warnings=stats["warnings"],
     )
     target = analysis["target"]
@@ -140,6 +167,10 @@ def _caption(result, stats, s):
     )
     rows = [f"{result['shown'][name]} of {result['eligible'][name]} {name}" for name in window]
     text.append(f"The drawing shows {_listed(rows)} alignments.")
+    if result["sampling"]["omitted"]:
+        text.append(
+            "In at least one group, sampling omitted all rows supporting an observed alignment pattern."
+        )
     if stats["sampled_events"]["splits"]:
         text.append("Dashed lines join the segments of one split read.")
     text.append(f"The top track shows the depth of all {sum(result['eligible'].values()):,} alignments.")
@@ -253,6 +284,9 @@ def survey(session, bam, settings):
     report.update(
         region=f"{chrom}:{start}-{end}",
         eligible=named(pile["available"]),
+        shown=named(pile["shown"]),
+        sampling=_sampling(pile),
+        split_reads=split,
         excluded=pile["excluded"],
         phase_sets=_blocks(pile["analysis"]),
         max_depth=max(pile["coverage"]),

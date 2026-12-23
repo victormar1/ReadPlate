@@ -23,6 +23,7 @@ FILES = {
     "settings.json",
     "depth.tsv",
     "mismatches.tsv",
+    "sampling.tsv",
 }
 
 
@@ -54,6 +55,10 @@ class CliFlow(unittest.TestCase):
         runtime.mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=runtime, prefix="cli démo ") as tmp:
             original, replay = Path(tmp) / "panel A", Path(tmp) / "panel B"
+            full = self.response("--demo", "del64", "--brief", "--all-reads", "--out", Path(tmp) / "full")
+            self.assertEqual(set(full), {"ok", "out", "summary"})
+            self.assertEqual(full["summary"]["eligible"], full["summary"]["shown"])
+            self.assertEqual(self.response("--verify", full["out"])["report"]["status"], "matched")
             first = self.response("--demo", "del64", "--out", original)["report"]
             self.assertEqual(sum(first["available"].values()), 240)
             self.assertEqual(sum(first["shown"].values()), 90)

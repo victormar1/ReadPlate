@@ -74,13 +74,13 @@ Check **your new folder** from the ReadPlate directory. If you used a graphical 
 .venv/bin/python -m readplate --verify results/first-figure --json
 ~~~
 
-Expect `ok` to be `true` and `report.status` to be `matched`. Check `report.panels[0]` for 90 displayed rows, 201 aligned blocks, 360 depth positions and 6 sampling flags. Those flags include the omitted `57D`.
+Expect `ok` to be `true` and `report.status` to be `matched`. Check `report.panels[0]` for 90 displayed rows, 201 aligned blocks, 360 depth positions and 118 sampling flags, including 112 supported by one row. In `sampling.tsv`, find `kind=D`, `start=1157` and `length=57`. Its four supporting rows are all absent. To see them in context, use **Show all reads** or [render a second panel](cli.md#show-every-eligible-row).
 
 Rendering checks the selected rows and full depth against the SVG. [Verification](validation.md#verify-a-saved-export) checks file hashes and counts against the trusted report without reopening the BAM.
 
 ## Reproduce the panel
 
-Keep the [eight original files](cli.md#files-to-keep) together and save artwork edits separately. Preserve the matching [synthetic inputs](../examples/data). Record the commit from `git rev-parse HEAD` in a checkout or `REVISION.txt` in a [packaged kit](installation.md#build-an-offline-kit).
+Keep the [nine original files](cli.md#files-to-keep) together and save artwork edits separately. Preserve the matching [synthetic inputs](../examples/data). Record the commit from `git rev-parse HEAD` in a checkout or `REVISION.txt` in a [packaged kit](installation.md#build-an-offline-kit).
 
 Supply the inputs again with your saved `settings.json` and choose a new output folder. On Linux or in WSL, replace `.\ReadPlate.cmd` with `.venv/bin/python -m readplate`.
 

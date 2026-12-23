@@ -198,7 +198,9 @@ class Window(Forms, Backend, Board, QWidget):
             self.counts[k] = (swatch, num)
         p.addLayout(counts)
         self.detail = label("", "hint", True)
-        p.addWidget(self.detail)
+        self.rows_btn = button(ui("Show all reads"), self.toggle_rows, "subtle")
+        self.rows_btn.hide()
+        p.addLayout(row(self.detail, 1, self.rows_btn))
         self.notice = label("", "alert", True)
         p.addWidget(self.notice)
         self.destination = label("", "hint")
@@ -487,6 +489,7 @@ class Window(Forms, Backend, Board, QWidget):
             b.setEnabled(False)
         self.state.setText(ui("Previous preview") if self.current else ui("Ready to render"))
         self.notice.hide()
+        self.rows_btn.hide()
         self.analysis_state.setText(ui("Settings changed · Recalculate to update the results."))
         self.cursor_text("")
 
@@ -515,6 +518,15 @@ class Window(Forms, Backend, Board, QWidget):
         self.edit_zoom = None
         self.unzoom.hide()
         self.dirty()
+        self.generate()
+
+    def toggle_rows(self):
+        if self.process or not self.valid_panel:
+            return
+        if self.panel_snapshot != projects.source_snapshot([self.active_job]):
+            self.dirty()
+            return self.message(ui("A source changed. Run the calculation again."))
+        self.inputs["all_reads"].toggle()
         self.generate()
 
     def generate(self):
@@ -593,6 +605,10 @@ class Window(Forms, Backend, Board, QWidget):
         self.detail.setText(detail)
         warnings = [warning(msg) for msg in stats["warnings"]]
         audit = stats.get("analysis", {}).get("sampling", {})
+        self.rows_btn.setText(ui("Restore row limits") if s.all_reads else ui("Show all reads"))
+        self.rows_btn.setVisible(
+            s.all_reads or (audit.get("subsampled", False) and audit.get("can_show_all", False))
+        )
         if audit.get("sensitive") or audit.get("incomplete"):
             part = ui(" (partial)") if audit["incomplete"] else ""
             warnings.insert(0, ui("Sampling{} · {}. See Analyze.", part, flag_label(audit)))

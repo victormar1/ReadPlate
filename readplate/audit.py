@@ -3,10 +3,12 @@
 import hashlib
 import json
 import re
+from collections import Counter
 from pathlib import Path
 
+from .inspection import MAX_FLAGS, SAMPLING_FIELDS, sampling_row
 from .observations import CATEGORIES, HPS, mixed_phase_sets
-from .settings import region_parts
+from .settings import all_rows_fit, region_parts
 
 _FORMATS = {"pdf", "svg", "png"}
 _GROUPS = set(HPS)
@@ -205,10 +207,31 @@ def _check_counts(info, report):
         and audit["sensitive"] is (audit["flag_count"] > 0)
         and type(audit["incomplete"]) is bool
         and isinstance(audit["flags"], list)
-        and len(audit["flags"]) <= audit["flag_count"]
+        and len(audit["flags"]) == min(MAX_FLAGS, audit["flag_count"])
         and audit["truncated"] is (len(audit["flags"]) < audit["flag_count"])
     ):
         raise ValueError("Inconsistent row or sampling counts in the saved report.")
+    # Earlier bundles did not store omission totals. Check the complete group
+    # of fields whenever any of them is present, even for a truncated list.
+    if {"omitted_count", "singleton_count", "omitted_by_kind", "can_show_all"} & audit.keys():
+        kinds = audit["omitted_by_kind"]
+        missing = [f for f in audit["flags"] if f["reason"] == "omitted"]
+        singles = sum(f["full"] == 1 for f in missing)
+        omitted = _count(audit["omitted_count"])
+        singletons = _count(audit["singleton_count"])
+        extra = audit["flag_count"] - len(audit["flags"])
+        if not (
+            audit["can_show_all"] is all_rows_fit(available)
+            and isinstance(kinds, dict)
+            and kinds.keys() <= {"D", "I", "J", "N", "S", "target"}
+            and sum(_count(v) for v in kinds.values()) == omitted
+            and len(missing) <= omitted <= len(missing) + extra
+            and singles <= singletons <= singles + omitted - len(missing)
+            and all(f["selected"] == 0 and _count(f["full"]) > 0 and f["kind"] in kinds for f in missing)
+            and all(sum(f["kind"] == k for f in missing) <= n for k, n in kinds.items())
+            and (audit["subsampled"] or omitted == 0)
+        ):
+            raise ValueError("Inconsistent sampling omissions in the saved report.")
     phase_sets = analysis["phase_sets"]
     if analysis["target"] is not None:
         _check_target(analysis["target"], available, shown)
@@ -269,6 +292,8 @@ def _check(info, report, digest):
         blocks=proof.get("blocks"),
         depth_positions=proof.get("depth_positions"),
         sampling_flags=audit["flag_count"],
+        sampling_omissions=audit.get("omitted_count"),
+        sampling_singletons=audit.get("singleton_count"),
         sampling_incomplete=audit["incomplete"],
     )
 
@@ -300,12 +325,48 @@ def _check_files(folder, plate, document):
     return digests, caption
 
 
-def _check_support(folder, plate, document):
+def _check_sampling_table(path, audit):
+    """Reconcile the short JSON list and totals against all saved comparisons."""
+    highlights = Counter(sampling_row(flag) for flag in audit["flags"])
+    groups = dict.fromkeys(HPS, 0)
+    kinds = Counter()
+    singletons = 0
+    with path.open(encoding="utf-8") as stream:
+        if stream.readline().rstrip("\n").split("\t") != SAMPLING_FIELDS:
+            raise ValueError("Invalid sampling table header.")
+        for line in stream:
+            record = line.rstrip("\n")
+            row = dict(zip(SAMPLING_FIELDS, record.split("\t"), strict=True))
+            if highlights[record]:
+                highlights[record] -= 1
+            groups[row["hp"]] += 1
+            if row["reason"] == "omitted":
+                kinds[row["kind"]] += 1
+                singletons += row["full"] == "1"
+            elif row["reason"] != "shift":
+                raise ValueError("Invalid sampling alert reason.")
+    if (
+        any(highlights.values())
+        or groups != audit["flag_count_by_hp"]
+        or dict(kinds) != audit["omitted_by_kind"]
+        or singletons != audit["singleton_count"]
+    ):
+        raise ValueError("Inconsistent sampling table and report.")
+
+
+def _check_support(folder, plate, document, reports):
     hashes = document.get("support_sha256")
     expected = _PLATE_SUPPORT if plate else _PANEL_SUPPORT
+    if not plate and (
+        "omitted_count" in reports[0]["analysis"]["sampling"] or (folder / "sampling.tsv").exists()
+    ):
+        expected = expected | {"sampling.tsv"}
     if not isinstance(hashes, dict) or hashes.keys() != expected:
         raise ValueError("Missing or invalid support file list in the saved report.")
-    return {name: _match(folder / name, hashes[name], name) for name in sorted(expected)}
+    checked = {name: _match(folder / name, hashes[name], name) for name in sorted(expected)}
+    if "sampling.tsv" in expected:
+        _check_sampling_table(folder / "sampling.tsv", reports[0]["analysis"]["sampling"])
+    return checked
 
 
 def verify_bundle(folder, *, plate=None):
@@ -338,7 +399,7 @@ def verify_bundle(folder, *, plate=None):
             if plate and info["letter"] != chr(65 + i):
                 raise ValueError("The plate panel order is inconsistent.")
             checked.append(_check(info, report, digests.get("svg")))
-        support = _check_support(folder, plate, document)
+        support = _check_support(folder, plate, document, reports)
     except (AttributeError, TypeError, KeyError, IndexError, RecursionError) as exc:
         raise ValueError(
             "Missing or invalid ReadPlate fidelity record. Re-render the original panel."

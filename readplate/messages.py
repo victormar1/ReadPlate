@@ -18,6 +18,8 @@ def tr(message: str, *args: object) -> str:
 
 
 FRENCH = {
+    "All reads would exceed 500 rows per HP or 1,000 unassigned rows. Narrow the window or turn off --all-reads and inspect the omitted rows.": "Afficher toutes les lectures dépasserait 500 lignes par HP ou 1 000 lignes sans phase. Réduisez la fenêtre ou désactivez --all-reads et examinez les lignes omises.",
+    "At least one group lost every row showing a pattern. Depth and counts include all eligible rows.": "Dans au moins un groupe, le tirage a écarté toutes les lignes portant un motif. La profondeur et les effectifs incluent toutes les lignes éligibles.",
     "Invalid CIGAR length or clipping order.": "Longueur ou ordre des opérations de clipping invalide dans le CIGAR.",
     "The alignment CIGAR consumes no reference bases.": "Le CIGAR de l’alignement ne consomme aucune base de référence.",
     "The manifest changed during the batch. Check the TSV and resume.": "Le manifeste a changé pendant le lot. Vérifiez le TSV et reprenez le calcul.",

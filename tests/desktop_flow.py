@@ -63,7 +63,8 @@ if __name__ == "__main__":
         with patch.object(QFileDialog, "getExistingDirectory", return_value=tmp):
             w.export_btn.click()
         result = w.exported
-        assert len(list(result.iterdir())) == 8
+        assert len(list(result.iterdir())) == 9
+        assert (result / "sampling.tsv").is_file()
         assert "WhatsHap" in (result / "methods.txt").read_text(encoding="utf-8")
         assert "Synthetic example" in (result / "figure.svg").read_text(encoding="utf-8")
         saved = json.loads((result / "settings.json").read_text())

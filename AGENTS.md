@@ -28,7 +28,7 @@ Write paths with forward slashes and quotes, such as `"D:/sample.bam"`. They wor
 
 `"ok": true` means that the installation works. If it fails, follow docs/installation.md. On Windows the engine runs in WSL, so `.venv` looks broken from Windows. That is normal. Do not create an environment or install packages yourself.
 
-Always add `--json`. Every answer starts with `ok`. A failure has `ok: false` and an `error` that says what to change.
+Always add `--json`. For one figure add `--brief` to get just `ok`, `out` and `summary` on success. The files are identical. Every answer starts with `ok`. A failure has `ok: false` and an `error` that says what to change.
 
 ## Step 1. Look at the BAM
 
@@ -59,7 +59,7 @@ Coordinates are 1-based and both ends are included. To convert a BED line, add 1
 Paste the `options` of the chosen deletion. Always give `--out` a new folder. Without a deletion to mark, use `--region` alone.
 
 ~~~powershell
-.\ReadPlate.cmd --bam "D:/sample.bam" --region chr9:1000001-1010000 --deletion 1004201-1004540 --out "D:/figure-1" --json
+.\ReadPlate.cmd --bam "D:/sample.bam" --region chr9:1000001-1010000 --deletion 1004201-1004540 --out "D:/figure-1" --brief --json
 ~~~
 
 `--split-reads` appears in `options` when the aligner has cut the reads in two around a large deletion. Keep it if it is there. Otherwise leave it out.
@@ -75,6 +75,12 @@ The defaults suit a paper. Add an option only if the scientist asks or has the f
 | `--depth-by-hp` | Stack the depth by haplotype. |
 | `--tolerance 5` | Accept boundaries shifted by up to 5 bp. The default is 0. |
 | `--width-mm 180 --dpi 600` | Size for the journal. |
+
+Read `summary.sampling` after drawing. `report.sampling` from inspection describes the survey only.
+
+- `summary.sampling.omitted` counts checks where no supporting row was drawn. `summary.sampling.singletons` counts those supported by one row. One pattern can trigger several checks. Look in `sampling.tsv` for every alert, including those beyond the first 25.
+- If an omission matters and `summary.sampling.next_step` is `render_all`, repeat with `--all-reads` and a fresh `--out`. Remove `--per-hp` and `--unphased`. Keep the seed and filters. Check line spacing. For `inspect_rows`, use Studio. For `narrow_window`, report that inspection needs a smaller parent window. Changing the window can change the sample.
+- If `summary.sampling.incomplete` is true, report that only part of the event inventory was checked.
 
 ## Step 4. Check the figure
 
@@ -97,7 +103,7 @@ Take every number from `summary` in the answer of step 3.
 | `summary.target.HP1.no_deletion` | HP1 reads aligned across the interval without a deletion. |
 | `summary.target.HP1.undetermined` | HP1 reads that end inside the interval or cannot be classified. They are neither for nor against. |
 | `summary.eligible` | All the reads counted in the window. |
-| `summary.shown` | Rows drawn, at most 45 per haplotype. Never report them as a result. |
+| `summary.shown` | Rows drawn, by default at most 45 per haplotype. Never report them as a result. |
 | `summary.excluded` | Alignments left out, for example `low_mapq` below 20. |
 | `summary.sampling_alerts` | Events that the drawn rows show more or less often than all the reads. Mention it if above 0. |
 | `summary.warnings` | Pass the relevant ones on, in plain words. |

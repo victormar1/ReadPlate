@@ -133,6 +133,9 @@ class Forms:
         self.number(p, ui("Minimum MAPQ"), "mapq")
         self.number(p, ui("Maximum per haplotype"), "per_hp")
         self.number(p, ui("Maximum unphased"), "unphased", "Auto")
+        show_all = self.flag(p, "all_reads", ui("Show all eligible reads"))
+        for key in ("per_hp", "unphased"):
+            show_all.toggled.connect(self.inputs[key].setDisabled)
         self.number(p, ui("Sampling seed"), "seed")
         p.addWidget(
             label(

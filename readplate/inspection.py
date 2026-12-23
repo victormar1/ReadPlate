@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 from collections import Counter, defaultdict
 from heapq import nsmallest
+from io import StringIO
 
 from .messages import tr
 from .observations import HPS
@@ -19,6 +20,10 @@ MAX_ROWS = 20_000
 MAX_BYTES = 16 * 1024**2
 MAX_SIGNATURES = 4096
 MAX_FLAGS = 25
+# These fields are numeric, fixed labels or phase-set aliases. Never export raw tags.
+SAMPLING_FIELDS = (
+    "reason kind hp ps start end after length side full eligible selected shown delta_pp"
+).split()
 _ROW_FIELDS = (
     "index hp ps mapq reverse start end cigar target_class blocks dels skips clips "
     "ins splits full_dels full_skips full_splits shown display_index"
@@ -86,12 +91,17 @@ def _signatures(row):
         yield "S", hp, after, length, side
 
 
+def sampling_row(flag):
+    """Match one report highlight to its aggregate TSV record."""
+    return "\t".join(str(flag[k]) if flag.get(k) is not None else "" for k in SAMPLING_FIELDS)
+
+
 def _flag(kind, hp, left, length, side, full, eligible, selected, shown):
     if not full or eligible == shown:
         return None
     # Use integer cross-products for the inclusive 10 percentage point cutoff.
     diff = selected * eligible - full * shown
-    if not selected and (full >= 2 or kind == "target"):
+    if not selected:
         reason = "omitted"
     elif shown and 10 * abs(diff) >= eligible * shown:
         reason = "shift"
@@ -215,19 +225,35 @@ class SamplingAudit:
 
     def finish(self, rows, available, shown, target, *, phase_sets=None):
         counts = dict.fromkeys(HPS, 0)
+        omissions = Counter()
+        singletons = 0
+        table = StringIO()
+        table.write("\t".join(SAMPLING_FIELDS) + "\n")
 
         def events():
+            nonlocal singletons
             for flag in self._events(rows, available, shown, target, phase_sets):
                 counts[str(flag["hp"])] += 1
+                if flag["reason"] == "omitted":
+                    omissions[flag["kind"]] += 1
+                    singletons += flag["full"] == 1
+                table.write(sampling_row(flag) + "\n")
                 yield flag
 
-        # A highly fragmented alignment may produce many target omissions.
-        # Keep the same stable priority as the aggregate-only audit, bounded in memory.
-        flags = nsmallest(
-            MAX_FLAGS,
-            events(),
-            key=lambda f: (f["kind"] != "target", f["reason"] != "omitted", -f["full"]),
-        )
+        def priority(flag):
+            # Keep targets and recurrent losses ahead of the long tail of
+            # single-read differences. Never use these scores to select rows.
+            omitted = flag["reason"] == "omitted"
+            return (
+                flag["kind"] != "target",
+                omitted and flag["full"] == 1,
+                not omitted,
+                -flag["full"],
+                -flag["length"],
+            )
+
+        flags = nsmallest(MAX_FLAGS, events(), key=priority)
+        self.table = table.getvalue()
         total = sum(counts.values())
         return dict(
             subsampled=available != shown,
@@ -235,6 +261,9 @@ class SamplingAudit:
             flags=flags,
             flag_count=total,
             flag_count_by_hp=counts,
+            omitted_count=sum(omissions.values()),
+            omitted_by_kind=dict(omissions),
+            singleton_count=singletons,
             truncated=total > MAX_FLAGS,
             incomplete=self._overflow or (bool(phase_sets) and self._ps_overflow),
         )

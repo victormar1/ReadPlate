@@ -52,13 +52,17 @@ def screen_text(a):
     if not a["subsampled"]:
         return ui("Every eligible alignment appears in this panel.")
     result = ui("Sampling · {}. ", flag_label(a))
+    if a.get("omitted_count"):
+        result += ui(
+            "Omissions · {} total, {} supported by one row. ", a["omitted_count"], a["singleton_count"]
+        )
     if a["incomplete"]:
         result += ui("Partial audit, limited to the first 4,096 signatures. ")
     if a["truncated"]:
         result += ui("Only the first 25 alerts are shown in detail. ")
     return result + (
         ui(
-            "An alert means a CIGAR signature seen on at least two rows in a group disappears or its proportion changes by at least 10 percentage points. An exact target D triggers an alert whenever all its matches are omitted. An isolated event may disappear without an alert. The denominator is all rows in the group within the parent window, or overlapping rows for a target."
+            "An alert means a screened pattern lost all supporting rows or its share changed by at least 10 percentage points. Checks use each group in the parent window, or overlapping rows for the target. A pattern can affect several groups."
         )
     )
 

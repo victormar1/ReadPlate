@@ -31,12 +31,15 @@ When multiple phase sets occur, including a mixture of known and missing PS tags
 | Report field | How to read it |
 | --- | --- |
 | `full / eligible` and `selected / shown` | Fraction carrying the event before and after display sampling. `delta_pp` gives the latter minus the former in percentage points, or null if no row is shown. |
-| `reason = omitted` | No selected row carries the event. At least two eligible rows carried it in that group, or at least one matched the named deletion exactly. |
+| `reason = omitted` | No selected row carries the event. One or more eligible rows carried it in that group. A single supporting row is enough. |
 | `reason = shift` | The absolute difference reaches 10 percentage points, inclusive, and the omission rule did not apply. |
-| `flag_count`, `flag_count_by_hp`, `truncated` | Counts cover all detected alerts. The report lists up to 25, prioritizing the named target and omissions. |
+| `flag_count`, `flag_count_by_hp`, `truncated` | Counts cover all detected alerts. The report lists up to 25. Named targets come first. Among other flags, recurrent omissions and proportion changes precede singleton omissions. |
+| `omitted_count`, `singleton_count`, `omitted_by_kind` | Total checks that lost all support, how many had one supporting row, and omissions by type. The same alignment can contribute to several checks. |
 | `incomplete` | At least one screen exceeded its budget. The pooled screen and the combined per-block screen each retain up to 4,096 distinct signatures. Explicit target counts are checked separately. |
 
-These are descriptive thresholds. A singleton may disappear without an alert. If an event matters, inspect all eligible rows, keep the preselected seed and report the full counts. Display fractions cannot establish an allele frequency.
+The [single-panel table](../examples/del64/sampling.tsv) lists every detected alert. `hp` is the HP label (0 for unassigned). A blank `ps` indicates a pooled check. `start` and `end` are 1-based inclusive for D, N, split links (J) and the target. For I and S, `after` is the preceding base and `side` distinguishes clip ends. `length` is in bases. A blank `delta_pp` means no row was sampled in the denominator. The table covers the parent window. A plate keeps the per-panel report highlights. Save individual panels for their tables.
+
+Thresholds, geometry and row sampling are separate checks. Insertions and soft clips below the configured length are outside the sampling screen. The audit checks row selection even when the corresponding marks are hidden. If an event matters, inspect all eligible rows, keep the preselected seed and report the full counts. Display fractions cannot establish an allele frequency.
 
 ## What export checks cover
 
@@ -85,7 +88,7 @@ On Windows, run `.\tools\check.ps1` for the repository checks, engine suite, Qt 
 
 | Check | Expected observation | Evidence |
 | --- | --- | --- |
-| Synthetic references | All five presets regenerate eight matching files each under the pinned environment | [Replay test](../tests/test_reference_panels.py) and [locked files](../examples.lock) |
+| Synthetic references | All five presets regenerate nine matching files each under the pinned environment | [Replay test](../tests/test_reference_panels.py) and [locked files](../examples.lock) |
 | Drawing geometry | Proportional 87 bp and 5 bp gaps, a separate N bridge, partial reads, projected clips and 80% row height | [Coordinates extracted from the SVG](../tests/test_figure_fidelity.py) |
 | Export-time verification | A shifted block, bridge, clip, depth trace or fill fails the check. A linked detail can legitimately contain blank rows. | [SVG audit tests](../tests/test_svg_audit.py) |
 | Depth before sampling | The depth TSV and SVG trace agree with hand-derived per-position counts across 130 bases, including positions beyond the displayed reads | [Independent synthetic CIGAR fixture](../tests/test_figure_fidelity.py) |
@@ -121,7 +124,7 @@ Each alignment and reference position counts once per panel in which it occurs. 
 
 In the 80 Vienna panels, **49 had no exact match** to the target CIGAR operation. The targets come from a study-wide catalogue. They do not predict what each sample should contain. Insertions match on anchor and length alone. An exact boundary search can miss alternative placements, combinations of operations and split alignments. The denominator for `eligible` includes partial reads. For an anchored target analysis use the [target counting rules](methods.md).
 
-Sampling raised **405 alerts across 15 panels**. An alert can concern any screened event in the panel. In the second RPS24 replicate, 90 of 6,201 eligible alignments were drawn. Of those 90 rows, 88 contained at least one reference skip and produced 112 bridges. These quantities describe different things. No isoform assignment or variant calling was performed.
+Sampling raised **5,382 alerts across 18 panels**. An alert can concern any screened event in the panel. In the second RPS24 replicate, 90 of 6,201 eligible alignments were drawn. Of those 90 rows, 88 contained at least one reference skip and produced 112 bridges. These quantities describe different things. No isoform assignment or variant calling was performed.
 
 The [split-read comparison](https://github.com/victormar1/ReadPlate/blob/main/validation/atlas/split.pdf) checks depth again with supplementary records included and verifies that the number of dashed links equals the displayed split count. It does not independently establish whether segments should be joined. See [split-read rules](methods.md#split-reads).
 
@@ -141,7 +144,7 @@ Both benchmarks use public Oxford Nanopore and PacBio HiFi alignments from HG002
 | All eligible rows | 12,362 | 23,413 | 4,717 | 167 / 167 |
 | 12 per group | 4,882 | 8,971 | 1,904 | 164 / 167 |
 
-The denominator includes only the 167 of 200 locus–platform pairs with an exact CIGAR match before sampling. At 12 rows per group, three panels lost their last exact match. Two were singleton insertions below the generic omission threshold. A complete depth trace can therefore accompany a figure that omits an event.
+The denominator includes only the 167 of 200 locus–platform pairs with an exact CIGAR match before sampling. At 12 rows per group, three panels lost their last exact match. All three losses triggered omission alerts, including the two insertions supported by a single row each. A complete depth trace can therefore accompany a figure that omits an event. Across the whole window, independent checks also recovered all 112 missing insertion and deletion patterns at the default caps, 108 of them supported by just one alignment in the corresponding HP group. These counts include events away from the target.
 
 These are recorded benchmark results. To check a specific build, follow the [four-window replay](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002#replay-outside-the-checkout) and [100-window replay](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002/expanded#replay-outside-the-checkout) from a repository checkout. Both require a separate workspace. See the [source datasets and reuse terms](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002#sources-and-reuse). The built-in demos and automated tests use synthetic data.
 

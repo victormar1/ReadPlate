@@ -11,7 +11,7 @@ Move the pointer across the alignment display to read the genomic position and t
 1. **Explore** opens on the 64 bp deletion at `syn1:1001-1360`. The figure shows **90 of 240** eligible alignments. Toggle **All rows** on and off. The depth trace stays the same because it includes all eligible alignments before sampling.
 2. Open **Evidence**, enter `57D` in the CIGAR field and press **Enter**. Select **Omitted**. All four matches remain. Select **Shown** and the count drops to zero.
 3. Return to **Omitted** and use **Next** to inspect the CIGAR strings. Each deletion spans `1157–1213` and stops seven bases before the end of the target at `1157–1220`. The reference junction shows the target and a simple shift check. The demo performs no realignment.
-4. Choose **Back to locus**. The original 90 rows are still in place. Open **Sampling alerts** to see the same `57D` event, with four occurrences among 120 eligible HP1 reads and none among the 45 displayed. Choose **Inspect** to return to the matching rows in **Evidence**.
+4. Choose **Back to locus**. The original 90 rows are still in place. Open **Sampling alerts** to see the same `57D` event, with four occurrences among 120 eligible HP1 reads and none among the 45 displayed. Choose **Inspect** to return to the matching rows in **Evidence**. The demo lists 25 highlights from 118 checks that lost all supporting rows. The [full table](../examples/del64/sampling.tsv) includes 112 losses with a single supporting row.
 
 To try a closer view, click the coordinates in **Explore** or use **+**, **−** and the left and right arrow keys. Zooming crops the existing selection. **Shown** and **Omitted** always refer to the default sample, even when **All rows** is on.
 

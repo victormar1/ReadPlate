@@ -35,6 +35,7 @@ _PRODUCTS = (
     "report.json",
     "depth.tsv",
     "mismatches.tsv",
+    "sampling.tsv",
     "methods.txt",
     "settings.json",
 )

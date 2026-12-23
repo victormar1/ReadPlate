@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Flag sampling omissions even when a single alignment carries the pattern. Include the counts and per-panel `sampling.tsv` in verification. Preserve the seed, display ranking and full depth.
+- Add **Show all reads** to Desktop and Studio, `--all-reads` to the CLI and `--brief` for compact machine-readable results.
+
 ## 0.1.0 - 2026-12-23
 
 Initial release of ReadPlate for producing and checking alignment figures.

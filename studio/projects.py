@@ -22,7 +22,14 @@ from studio.language import ui
 
 PRIVATE = ROOT / ".private"
 ART = ("figure.pdf", "figure.svg", "figure.png")
-ARCHIVE = ART + ("report.json", "settings.json", "methods.txt", "depth.tsv", "mismatches.tsv")
+ARCHIVE = ART + (
+    "report.json",
+    "settings.json",
+    "methods.txt",
+    "depth.tsv",
+    "mismatches.tsv",
+    "sampling.tsv",
+)
 PLATE_ART = ("plate.pdf", "plate.svg", "plate.png", "legend.txt")
 SOURCES = ("bam", "fasta", "vcf", "bed")
 STYLE = {
@@ -42,6 +49,7 @@ STYLE = {
 FILTERS = {
     "mapq",
     "per_hp",
+    "all_reads",
     "unphased",
     "seed",
     "min_depth",

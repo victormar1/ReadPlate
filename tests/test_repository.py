@@ -172,7 +172,7 @@ class RepositoryTest(unittest.TestCase):
 
     def test_binary_examples_are_pinned(self):
         hashes = locked_examples((ROOT / "examples.lock").read_bytes())
-        self.assertEqual(len(hashes), 50)
+        self.assertEqual(len(hashes), 55)
         path = "examples/del64/figure.pdf"
         verify_example(path, (ROOT / path).read_bytes(), hashes)
         with self.assertRaises(ValueError):

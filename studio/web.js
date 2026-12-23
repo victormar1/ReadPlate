@@ -503,7 +503,13 @@ function explore() {
     if (!panel) return needPanel();
     const p = panel,
         r = p.report,
-        s = p.job.settings;
+        s = p.job.settings,
+        audit = r.analysis.sampling;
+    const toggle = s.all_reads
+        ? btn("toggleRows", t("Restore row limits", "Rétablir les limites"))
+        : audit.subsampled && audit.can_show_all
+          ? btn("toggleRows", t("Show all reads", "Afficher toutes les lectures"))
+          : "";
     return `<div class="stack"><div class="grid"><div class="stack"><section class="figure card">
  <div class="toolbar">${readout(r.preflight.region)}
  <div class="between"><small>${esc(p.job.names.bam)} · MAPQ ≥ ${s.mapq} · ${t("Seed", "Graine")} ${s.seed}</small>
@@ -511,7 +517,7 @@ function explore() {
  ${display(panel, true)}<div class="between caption"><span id="position">${t("Hover for depth · Click a row to inspect", "Survolez pour la profondeur · Cliquez sur une ligne")}</span><b>${t("Peak", "Pic")} ${r.preflight.max_depth}×</b></div></section>
  <div class="between"><span class="sub">${s.width_mm} × ${s.height_mm} mm · ${s.dpi} dpi · ${esc(r.phase.method)}</span>${btn("detail", t("Linked detail", "Zoom lié"), "", "plus")}</div>
  ${notices(r)}</div>
- <aside class="card summary"><h2>${r.preflight.linked_zoom ? t("Parent alignments", "Alignements du parent") : t("Alignments", "Alignements")}</h2>${totals()}${groups()}${btn("nav:evidence", t("Inspect all reads", "Examiner les lectures"), "primary", "evidence")}${btn("export:panel", t("Export panel", "Exporter le panneau"), "", "export")}</aside></div>
+ <aside class="card summary"><h2>${r.preflight.linked_zoom ? t("Parent alignments", "Alignements du parent") : t("Alignments", "Alignements")}</h2>${totals()}${groups()}${toggle}${btn("nav:evidence", t("Inspect all reads", "Examiner les lectures"), "primary", "evidence")}${btn("export:panel", t("Export panel", "Exporter le panneau"), "", "export")}</aside></div>
  ${flags()}</div>`;
 }
 function hookPlot() {
@@ -539,8 +545,13 @@ function hookPlot() {
 }
 function flags() {
     const s = panel.report.analysis.sampling;
-    return `<section class="card stack"><div class="between"><h2>${t("Sampling alerts", "Alertes de sélection")} ${chip(s.flag_count, s.flag_count ? "warn" : "ok")}</h2></div>
- <p class="sub">${t("Within each group, compare the eligible reads with the displayed sample. A rare event may be absent without an alert.", "Comparez les lectures éligibles et affichées dans chaque groupe. Un événement rare peut disparaître sans alerte.")}</p>
+    return `<section class="card stack"><div class="between"><h2>${t("Sampling alerts", "Alertes de sélection")} ${chip(s.flag_count, s.flag_count || s.incomplete ? "warn" : "ok")}</h2></div>
+ <p class="sub">${t("Checks count patterns missing from the sample or shifted by at least 10 percentage points within a group.", "Le contrôle signale les motifs absents du tirage ou dont la proportion a varié d’au moins 10 points dans un groupe.")}</p>
+ ${
+     s.omitted_count
+         ? '<p class="sub">' + t("Omissions", "Omissions") + " · " + s.omitted_count + " / " + s.flag_count + " · " + s.singleton_count + " " + t("supported by one row", "sur une seule ligne") + "</p>"
+         : ""
+ }
  ${
      s.flags.length
          ? table(
@@ -571,7 +582,7 @@ function flags() {
            )
          : ""
  }
- ${s.truncated ? `<p>${t("Only the first alerts are listed.", "Seules les premières alertes sont affichées.")}</p>` : ""}</section>`;
+ ${s.truncated ? `<p>${t("Showing 25 alerts. The panel bundle lists all alerts in sampling.tsv.", "25 alertes affichées. Le fichier sampling.tsv de l’archive du panneau les contient toutes.")}</p>` : ""}</section>`;
 }
 async function inspect(f = {}) {
     if (!panel) return go("evidence");
@@ -843,6 +854,7 @@ function editor(job, action = "render", index = -1) {
  ${control("sample", t("VCF sample · optional", "Échantillon VCF · facultatif"), "text", draft, "source")}</div>
  <p class="sub">${t("Example: syn1:1001-1360 and 1157-1220. A VCF annotates sites. Reassignment requires WhatsHap, phased variants and the matching reference.", "Exemple : syn1:1001-1360 et 1157-1220. Un VCF annote les sites. La réassignation nécessite WhatsHap, des variants phasés et la référence correspondante.")}</p>
  <div class="thirds">${field("mapq", "MAPQ ≥", "MAPQ ≥")}${field("per_hp", "Rows per HP", "Lignes par HP")}${field("seed", "Seed", "Graine")}</div>
+ ${field("all_reads", "Show all eligible reads", "Afficher toutes les lectures éligibles", "check")}
  ${field("title", "Figure title", "Titre de la figure", "text")}
  ${control("zoom", t("Linked detail · optional subregion of the parent", "Zoom lié · sous-région facultative du parent"), "text", draft, "source")}
  ${section(t("Eligibility and phasing", "Éligibilité et phasage"), [
@@ -900,6 +912,12 @@ function editor(job, action = "render", index = -1) {
     files();
     $("[data-setting=region]").placeholder = "syn1:1001-1360";
     $("[data-setting=deletion]").placeholder = "1157-1220";
+    const showAll = $("[data-setting=all_reads]");
+    const updateLimits = () => {
+        $("[data-setting=per_hp]").disabled = $("[data-setting=unphased]").disabled = showAll.checked;
+    };
+    showAll.addEventListener("change", updateLimits);
+    updateLimits();
     dialog.scrollTop = 0;
 }
 const files = () => keepFocus(drawFiles);
@@ -1124,6 +1142,12 @@ async function action(key) {
         case "new":
             editor(null);
             return pickFile("bam");
+        case "toggleRows": {
+            await verify(panel, "explore");
+            const job = copy(panel.job);
+            job.settings.all_reads = !job.settings.all_reads;
+            return render(job);
+        }
         case "edit":
             return editor(panel.job);
         case "again":

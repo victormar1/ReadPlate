@@ -8,7 +8,7 @@ Shown/eligible alignments were HP1 45/120, HP2 45/120, unassigned 0/0. Within ea
 
 Read blocks are drawn to scale at 80% row height. D is an empty gap. N is a thin grey bridge. Partial reads end at the observed boundary. Guides are user annotations, not variant calls.
 
-The sampling audit compared alignment proportions within each HP group before and after sampling. It screened D, N, I (≥ 5 bp) and terminal S (≥ 30 bp) by boundary and length, with side for S. The denominator was all group alignments in the parent window, or overlapping alignments for the exact target. Flags indicate an absolute shift of at least 10 percentage points or the omission of an event seen on at least two alignments (one for the exact target). 0 flag(s) detected. The report lists up to 25 flags.
+The sampling audit compared alignment proportions within each HP group before and after sampling. It screened D, N, I (≥ 5 bp) and terminal S (≥ 30 bp) by boundary and length, with side for S. The denominator was all group alignments in the parent window, or overlapping alignments for the exact target. Flags indicate an absolute shift of at least 10 percentage points or the loss of every supporting row for a screened pattern, even a single occurrence. Of 34 flagged comparisons, 34 lost all support from the displayed rows, including 34 with one supporting alignment. A pattern can be counted in both pooled and phase-specific checks. The report lists up to 25 flags.
 
 Displayed depth scale 0–240×. The peak within the displayed interval was 240×.
 

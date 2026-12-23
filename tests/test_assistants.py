@@ -1,5 +1,6 @@
 """What an AI assistant, or a newcomer, gets from the command line without reading the source."""
 
+import csv
 import io
 import json
 import random
@@ -230,7 +231,73 @@ class AnswerTest(AssistantTest):
             parts = dict(target[group])
             self.assertEqual(parts.pop("overlapping"), sum(parts.values()))
         self.assertEqual(summary["warnings"], answer["report"]["warnings"])
-        self.assertEqual(summary["sampling_alerts"], 6)
+        self.assertEqual(summary["sampling_alerts"], 118)
+        audit = summary["sampling"]
+        self.assertEqual((audit["omitted"], audit["singletons"]), (118, 112))
+        self.assertEqual(audit["omitted_by_kind"], {"D": 110, "I": 8})
+        self.assertTrue(audit["details_truncated"])
+        self.assertFalse(audit["incomplete"])
+        self.assertEqual(audit["next_step"], "render_all")
+        self.assertEqual(audit["replace_row_limits_with"], ["--all-reads"])
+        self.assertEqual(audit["examples"][0]["length"], 57)
+        self.assertIn("In at least one group", summary["caption"])
+        self.assertLessEqual(len(audit["examples"]), 3)
+        table = (out / audit["table"]).read_text()
+        self.assertNotIn("sampling_tsv", answer["report"])
+        events = list(csv.DictReader(io.StringIO(table), delimiter="\t"))
+        self.assertEqual(len(events), audit["omitted"])
+        self.assertEqual(sum(e["full"] == "1" for e in events), audit["singletons"])
+        self.assertEqual(sum(e["kind"] == "I" for e in events), 8)
+        self.assertEqual(len(answer["report"]["analysis"]["sampling"]["flags"]), 25)
+
+    def test_next_action_respects_display_and_inspection_limits(self):
+        from readplate.brief import _sampling
+
+        stats = json.loads((ROOT / "examples/del64/report.json").read_text())
+        stats["analysis"]["sampling"]["can_show_all"] = False
+        for size, action in [(501, "inspect_rows"), (20000, "inspect_rows"), (20001, "narrow_window")]:
+            stats["available"] = {"1": size, "2": 0, "0": 0}
+            sampling = _sampling(stats)
+            self.assertEqual(sampling["next_step"], action)
+            self.assertFalse(sampling["replace_row_limits_with"])
+
+    def test_compact_json_full_mode_and_saved_recipe(self):
+        out = self.root / "all"
+        args = ("--demo", "del64", "--brief", "--all-reads", "--dpi", 150)
+        status, raw = printed(*args, "--out", out)
+        self.assertEqual(status, 0, raw[:200])
+        answer = json.loads(raw)
+        self.assertEqual(set(answer), {"ok", "out", "summary"})
+        summary = answer["summary"]
+        self.assertEqual(summary["shown"], summary["eligible"])
+        self.assertEqual(summary["sampling_alerts"], 0)
+        self.assertIsNone(summary["sampling"]["next_step"])
+        report = reply("--verify", out)[1]["report"]
+        self.assertEqual(report["status"], "matched")
+        self.assertEqual(report["panels"][0]["sampling_omissions"], 0)
+        config = out / "settings.json"
+        self.assertTrue(json.loads(config.read_text())["all_reads"])
+        for override, count in [(("--no-all-reads",), 45), (("--per-hp", 8), 8)]:
+            status, new = reply(
+                "--bam",
+                ROOT / "examples/data/demo.bam",
+                "--brief",
+                "--config",
+                config,
+                "--out",
+                self.root / str(count),
+                *override,
+            )
+            self.assertEqual(status, 0)
+            self.assertEqual(new["summary"]["shown"]["HP1"], count)
+            self.assertEqual(new["summary"]["target"], summary["target"])
+        for switch in ("--unphased", "--per-hp"):
+            status, error = printed(*args, switch, 10)
+            self.assertEqual(status, 1)
+            self.assertIn("--all-reads", json.loads(error)["error"])
+        status, error = printed("--brief", "--verify", out)
+        self.assertEqual(status, 1)
+        self.assertFalse(json.loads(error)["ok"])
 
     def test_an_omitted_folder_is_reported(self):
         with patch("readplate.__main__.ROOT", self.root):

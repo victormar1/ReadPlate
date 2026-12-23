@@ -204,6 +204,54 @@ class InspectionTest(unittest.TestCase):
         self.assertEqual((event["start"], event["end"]), (16, 18))
         self.assertTrue(any("4,096" in w for w in pile["warnings"]))
 
+    def test_singleton_loss_and_recovery_with_unchanged_sampling_order(self):
+        records = [dict(hp=h) for h in (1, 2) for _ in range(240)]
+        original = extract(self.synthetic(records), "syn", 1, 60)
+        drawn = [r["index"] for r in original["rows"]]
+        omitted = next(i for i in range(1, 241) if i not in drawn)
+        for cigar, kind, size in (("5M101I35M", "I", 101), ("5M10D25M", "D", 10)):
+            with self.subTest(kind=kind):
+                records[omitted - 1]["cigar"] = cigar
+                bam = self.synthetic(records)
+                sample = extract(bam, "syn", 1, 60)
+                self.assertEqual(drawn, [r["index"] for r in sample["rows"]])
+                audit = sample["analysis"]["sampling"]
+                self.assertEqual(audit["omitted_by_kind"], {kind: 1})
+                self.assertEqual((audit["omitted_count"], audit["singleton_count"]), (1, 1))
+                (flag,) = audit["flags"]
+                self.assertEqual((flag["hp"], flag["length"], flag["reason"]), (1, size, "omitted"))
+                self.assertEqual(
+                    (flag["full"], flag["eligible"], flag["selected"], flag["shown"]), (1, 240, 0, 45)
+                )
+                if kind == "I":
+                    self.assertEqual(flag["after"], 15)
+                else:
+                    self.assertEqual((flag["start"], flag["end"]), (16, 25))
+                self.assertEqual(len(sample["sampling_tsv"].splitlines()), 2)
+                if kind == "I":
+                    strict = extract(bam, "syn", 1, 60, min_ins=102)
+                    self.assertFalse(strict["analysis"]["sampling"]["sensitive"])
+                full = extract(bam, "syn", 1, 60, all_reads=True)
+                self.assertEqual(sample["coverage"], full["coverage"])
+                self.assertEqual(full["shown"], sample["available"])
+                self.assertEqual(drawn, [r["index"] for r in full["rows"] if r["index"] in drawn])
+                self.assertEqual(sum(bool(r["ins" if kind == "I" else "dels"]) for r in full["rows"]), 1)
+                self.assertFalse(full["analysis"]["sampling"]["sensitive"])
+                self.assertEqual(len(full["sampling_tsv"].splitlines()), 1)
+
+    def test_show_all_stops_at_each_limit_instead_of_sampling(self):
+        for hp, limit in [(1, 500), (2, 500), (0, 1000)]:
+            records = [dict(hp=hp)] * limit
+            full = extract(self.synthetic(records), "syn", 1, 60, all_reads=True)
+            self.assertEqual(full["shown"][str(hp)], limit)
+            bam = self.synthetic(records + [dict(hp=hp)])
+            sample = extract(bam, "syn", 1, 60)
+            self.assertFalse(sample["analysis"]["sampling"]["can_show_all"])
+            out = self.folder / "too-many"
+            with self.assertRaisesRegex(ValueError, "500 rows"):
+                self.session.render(out=out, bam=bam, settings=dict(region="syn:1-60", all_reads=True))
+            self.assertFalse(out.exists())
+
     def test_selected_hidden_marks_count_once_per_alignment(self):
         # Find the selected alignment first, then change only its CIGAR. Two
         # identical I operations on the same boundary still count as one row.

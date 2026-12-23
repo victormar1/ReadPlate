@@ -28,7 +28,7 @@ Choose one shell. Start with two unused output directories. The second command r
 .venv/bin/python -m readplate --verify results/replay --json
 ~~~
 
-Look for `report.status` equal to `matched`, 90 displayed rows out of 240 and 201 aligned blocks. Open `results/replay/figure.pdf` to see the panel. Verification checks the saved bundle. To compare the two runs, compare the files themselves. The [CLI test](../tests/cli_flow.py) checks all eight files byte for byte within the same installation.
+Look for `report.status` equal to `matched`, 90 displayed rows out of 240 and 201 aligned blocks. Open `results/replay/figure.pdf` to see the panel. Verification checks the saved bundle. To compare the two runs, compare the files themselves. The [CLI test](../tests/cli_flow.py) checks all nine files byte for byte within the same installation.
 
 ## Check the installation
 
@@ -49,7 +49,7 @@ A successful diagnostic returns `ok: true` with both `report.render` and `report
 
 Give `--verify` a complete, trusted panel or plate directory. ReadPlate checks SHA-256 hashes for the requested graphics, legend and supporting files against the report. It also checks the consistency of panel counts without opening the sources. Check `unverified_formats` for any graphics without a recorded hash. A mismatch returns a nonzero exit code. Keep edited artwork separately. To repeat the geometry checks against the analysis, render a fresh export from your inputs. See [verification limits](validation.md#verify-a-saved-export).
 
-For `examples\del64`, expect `ok` to be true and `report.status` to be `matched`. The first entry in `report.panels` summarizes 90 displayed rows out of 240 eligible alignments, 201 aligned blocks and 360 depth positions. Six sampling alerts coexist with a matching SVG. They describe the effects of row selection.
+For `examples\del64`, expect `ok` to be true and `report.status` to be `matched`. The first entry in `report.panels` summarizes 90 displayed rows out of 240 eligible alignments, 201 aligned blocks and 360 depth positions. The 118 sampling alerts include 112 omitted patterns supported by a single row. The SVG matches the selected rows.
 
 ## Look before drawing
 
@@ -85,6 +85,17 @@ The Windows launcher resolves relative command-line paths from its own directory
 
 Open `report.json` after rendering. Under `analysis.sampling`, compare `full / eligible` with `selected / shown` for flagged events. Check `incomplete` and `truncated` before drawing conclusions. Under `preflight.fidelity`, inspect the row, block and depth counts checked against the SVG. The [validation guide](validation.md#read-the-sampling-alerts) explains each threshold and scope.
 
+### Show every eligible row
+
+Use the same inputs, region and filters for both views. The second command keeps the default seed and removes only the display caps.
+
+~~~powershell
+.\ReadPlate.cmd --demo del64 --brief --json --out results/compact
+.\ReadPlate.cmd --demo del64 --all-reads --brief --json --out results/all
+~~~
+
+Compare `summary.shown` with `summary.eligible`. The two panels contain 90 and 240 rows respectively. Both use the same depth and target counts. At high density, check the PDF at final size and increase `--height-mm` or `--dpi` if needed.
+
 ### Panel settings
 
 | Option | Default and use |
@@ -93,6 +104,7 @@ Open `report.json` after rendering. Under `analysis.sampling`, compare `full / e
 | `--bam`, `--fasta`, `--bed`, `--vcf` | A sorted single-sample BAM is required outside demos. Optional inputs add a reference, a feature track and site anchors. |
 | `--mapq` | Minimum mapping quality, 20. Use `--exclude-duplicates`, `--exclude-qcfail` and `--exclude-mapq255` to tighten filtering. |
 | `--split-reads` | Off. Count supplementary alignments and draw the segments of one read on a shared row. Use it for deletions too large for a single alignment. See [split reads](methods.md#split-reads). |
+| `--all-reads` | Show all eligible rows. Stops above 500 rows in either HP group or 1,000 unassigned rows. Omit explicit row caps. Use `--no-all-reads` or supply a cap to override a saved full view. |
 | `--per-hp`, `--unphased`, `--seed` | Display cap per HP, 45. The unassigned cap is automatic unless supplied. Seed defaults to 0. Depth uses all eligible alignments. |
 | `--deletion`, `--anchor`, `--tolerance` | Target interval `start-end` within the window, required aligned flank length on each side and allowed endpoint discrepancy for a separate near-match count. Both thresholds default to 0 bp. |
 | `--probes` | One to 16 distinct positions within the window. Pair counts require callable bases on the same alignment. |
@@ -121,6 +133,7 @@ Use `--no-clips`, `--no-insertions`, `--no-mismatches` or `--no-labels` to disab
 | `figure.pdf`, `figure.svg`, `figure.png` | Vector PDF for print, editable SVG and raster preview or submission. Check SVG fonts on the destination system. |
 | `settings.json`, `methods.txt` | Reusable panel settings and an English methods record. |
 | `report.json` | Versions, phase method, index status, eligible and displayed counts, exclusions, observations under `analysis` and rendering checks under `preflight`. |
+| `sampling.tsv` | One row per detected sampling alert, including alerts beyond the 25 shown in the report. An empty table has a header. [Column definitions](validation.md#read-the-sampling-alerts). |
 | `depth.tsv`, `mismatches.tsv` | Total depth at each base, plus per-group depth where phase sets permit. A separate table lists callable A/C/G/T counts at retained mismatch sites. |
 
 ## Distinguish annotation from assignment
@@ -165,7 +178,7 @@ Use absolute paths or paths relative to the TSV. The [bundled batch](../examples
 
 Validation checks every row, settings, paths and BAM dictionary bounds before rendering. Other compatibility and phasing checks occur during analysis. A failed render leaves successful panels available. Inspect `batch.json` for the TSV digest, ordering, progress and row errors. Changes to the TSV during a run make that run incomplete. Resume with the desired TSV. Removed aliases and failed replacements stay out of the active results.
 
-A resumed batch reuses a panel only if the job, ReadPlate version, source and index metadata, and hashes of all eight products match. `--digest-inputs` additionally computes full SHA-256 hashes of the source files and their indexes, which can take time on large BAMs. Once enabled this mode persists on resume. Run a single writer per output directory. Changes produce a new panel directory and preserve earlier results.
+A resumed batch reuses a panel only if the job, ReadPlate version, source and index metadata, and hashes of all nine products match. `--digest-inputs` additionally computes full SHA-256 hashes of the source files and their indexes, which can take time on large BAMs. Once enabled this mode persists on resume. Run a single writer per output directory. Changes produce a new panel directory and preserve earlier results.
 
 ## Compose a vector plate
 
@@ -207,6 +220,10 @@ $revision = Read-Host "Full path to project.json"
 ## Automate locally
 
 ### Read the JSON answer
+
+For one figure, `--brief` implies `--json` and returns only `ok`, `out` and `summary` on success. The saved files are identical. Use `--json` alone for inspection, verification, plates, batches and special tracks.
+
+`summary.sampling` gives the number of omitted patterns by type, up to three examples and the name of the full alert table. `details_truncated` means that only the highlights fit in the report. `incomplete` means an inventory limit was reached during screening. If `next_step` is `render_all`, reuse the same command with a new `--out` and replace both row limits with `--all-reads`. For `inspect_rows`, use Studio to check the omitted rows. For `narrow_window`, the parent exceeds 20,000 eligible rows. Choose a smaller parent window if appropriate. This can change the selection. Studio also limits inspection responses to 16 MiB. A null value means every eligible row is already included. The survey from `--inspect --region` uses its own settings, including split-read detection. Use the render summary to describe a figure.
 
 Use `--json` on a run to return structured output on stdout. Check the process exit code, the `ok` field, warnings and any per-row errors. A failure gives a `code` and an `error` that names the option to correct without repeating its value.
 

@@ -16,7 +16,7 @@ import pysam
 from .inspection import InspectionRows, SamplingAudit
 from .messages import tr
 from .observations import EXCLUSIONS, Observations, exclusion, mixed_phase_sets
-from .settings import analysis_positions
+from .settings import MAX_HP_ROWS, MAX_UNASSIGNED_ROWS, all_rows_fit, analysis_positions
 from .splits import SPLIT, breakpoints, chains, identity
 
 _GROUPS = (1, 2, 0)
@@ -202,6 +202,7 @@ def extract(
     exclude_qcfail: bool = False,
     exclude_mapq255: bool = False,
     split_reads: bool = False,
+    all_reads: bool = False,
     inspection: InspectionRows | None = None,
 ) -> dict:
     """Count all eligible primary alignments and sample independently per HP.
@@ -237,6 +238,7 @@ def extract(
         ("exclude_qcfail", exclude_qcfail),
         ("exclude_mapq255", exclude_mapq255),
         ("split_reads", split_reads),
+        ("all_reads", all_reads),
     ):
         if type(value) is not bool:
             raise ValueError(tr("Invalid type for {}.", name))
@@ -244,8 +246,8 @@ def extract(
         raise ValueError(tr("Invalid region. Use 1-based inclusive coordinates."))
     if end - start + 1 > 100_000:
         raise ValueError(tr("Window too wide. Select at most 100,000 bp per panel."))
-    if not 1 <= per_hp <= 500 or (
-        unphased is not None and (type(unphased) is not int or not 0 <= unphased <= 1000)
+    if not 1 <= per_hp <= MAX_HP_ROWS or (
+        unphased is not None and (type(unphased) is not int or not 0 <= unphased <= MAX_UNASSIGNED_ROWS)
     ):
         raise ValueError(tr("Invalid display limits."))
     if not 0 <= mapq <= 255 or not 0 <= min_baseq <= 254:
@@ -260,6 +262,8 @@ def extract(
 
     # Keep enough unphased candidates for either automatic limit until the
     # number of eligible HP records is known, even if per_hp is very small.
+    if all_reads:
+        per_hp, unphased = MAX_HP_ROWS, MAX_UNASSIGNED_ROWS
     cap = {1: per_hp, 2: per_hp, 0: max(10, 2 * per_hp) if unphased is None else unphased}
     pools = {h: [] for h in _GROUPS}
     available = {str(h): 0 for h in _GROUPS}
@@ -395,6 +399,12 @@ def extract(
 
     if not sum(available.values()):
         raise ValueError(tr("No eligible primary alignment in this window (MAPQ ≥ {}).", mapq))
+    if all_reads and not all_rows_fit(available):
+        raise ValueError(
+            tr(
+                "All reads would exceed 500 rows per HP or 1,000 unassigned rows. Narrow the window or turn off --all-reads and inspect the omitted rows.",
+            )
+        )
     if unphased is None:
         cap[0] = 10 if available["1"] + available["2"] >= 20 else 2 * per_hp
     sites = _sites(ref, counts, lo, min_depth, min_alt, min_fraction) if counts else []
@@ -422,7 +432,15 @@ def extract(
         row.pop("_soft", None)
         row.pop("_insertions", None)
         row.update(shown=True, display_index=i)
-    if analysis["sampling"]["incomplete"]:
+    sampling = analysis["sampling"]
+    sampling["can_show_all"] = all_rows_fit(available)
+    if sampling["omitted_count"]:
+        warnings.append(
+            tr(
+                "At least one group lost every row showing a pattern. Depth and counts include all eligible rows."
+            )
+        )
+    if sampling["incomplete"]:
         warnings.append(tr("Sampling audit limited to 4,096 distinct event signatures."))
     if analysis["omitted_events"]:
         warnings.append(tr("Histograms are limited to 1,024 distinct pairs per type. See omitted_events."))
@@ -457,6 +475,7 @@ def extract(
         coverage=coverage,
         coverage_hp=coverage_hp,
         analysis=analysis,
+        sampling_tsv=audit.table,
         available=available,
         shown=shown,
         rows=rows,

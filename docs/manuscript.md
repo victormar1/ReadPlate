@@ -19,7 +19,7 @@ Start from the run's actual [methods file](../examples/del64/methods.txt). Add t
 ## Before submission
 
 - [ ] **Confirm the denominator.** Distinguish all eligible alignments in the window from those overlapping the target. Use an undefined fraction for an empty group. For independent phase sets, report each block separately. HP1 can switch between blocks.
-- [ ] **Check omissions.** Inspect the eligible rows. A report lists at most 25 alerts. If a rare pattern matters, search by CIGAR operation, position and length. Document the preselected seed, the display cap and any relevant [sampling alerts](validation.md#read-the-sampling-alerts).
+- [ ] **Check omissions.** Inspect the eligible rows. A report lists at most 25 alerts. A single panel also includes all detected alerts in `sampling.tsv`. If a rare pattern matters, search by CIGAR operation, position and length. Document the preselected seed, the display cap and any relevant [sampling alerts](validation.md#read-the-sampling-alerts).
 - [ ] **Check paired views.** Give the source, grouping method, depth scale and denominators for each panel. Matching row positions across independent BAMs do not establish molecule identity.
 - [ ] **Inspect the final size.** In the PDF and SVG, check narrow gaps, read ends, N bridges, labels, projected clips, scale and panel order. In the PNG, check the intended print dimensions. State whether depth axes are shared. Monitor blank rows in a linked detail.
 - [ ] **Verify and preserve the original.** Run [`--verify`](validation.md#verify-a-saved-export) on the complete directory. It compares files with the saved report. Confirm the SVG geometry status separately. Keep manual edits in a separate copy and record the changes.
@@ -29,7 +29,7 @@ Start from the run's actual [methods file](../examples/del64/methods.txt). Add t
 
 | Purpose | Keep together |
 | --- | --- |
-| Check a single panel | Original PDF, SVG, PNG, `report.json`, `settings.json`, `methods.txt`, `depth.tsv` and `mismatches.tsv` |
+| Check a single panel | Original PDF, SVG, PNG, `report.json`, `settings.json`, `methods.txt`, `depth.tsv`, `mismatches.tsv` and `sampling.tsv` |
 | Check a plate | Requested artwork, `plate.json`, `panels.json`, `legend.txt` and `methods.txt`. Save panel exports separately for per-base tables. |
 | Recreate a figure | Original inputs and indexes, their identities, assembly, full command or saved recipe, software version, precise commit and environment locks. A private Studio revision includes `project.json`, `sources.local.json` and `checksums.json`. |
 

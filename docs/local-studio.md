@@ -10,9 +10,10 @@ The browser controls a local engine. The file picker selects files on this compu
 
 1. On **Home**, click **Run example**. This renders the 64 bp synthetic deletion from the BAM. Allow time for WSL on the first run.
 2. In **Explore**, check **240** eligible, **90** displayed and **150** omitted. The blue HP1 rows give 78 exact matches among 120 target overlaps. Of the 45 displayed HP1 overlaps, 32 are exact. The 13 other blue alignments have different endpoints.
+   Select **Show all reads** to draw all 240 eligible alignments. Check the row spacing, then choose **Restore row limits**. The original 90 rows return. If the panel exceeds the [full display limits](cli.md#show-every-eligible-row), use **Inspect all reads** to explore the omitted rows.
 3. In **Sampling alerts**, find `57D` at 1157–1213. Click **Inspect**. **Next** steps through four omitted alignments. Reset the search and look for `57N` at the same first base. There are no matches.
 4. Choose **Back to locus**. The same 90 rows and the same zoom remain. A different display seed requires a new render.
-5. In **Export**, click **Save verified bundle**. Pick a private parent folder. ReadPlate creates a new subfolder. Keep the eight original files together and [verify them independently](validation.md#verify-a-saved-export).
+5. In **Export**, click **Save verified bundle**. Pick a private parent folder. ReadPlate creates a new subfolder. Keep the nine original files together and [verify them independently](validation.md#verify-a-saved-export).
 
 ## Open a local BAM
 

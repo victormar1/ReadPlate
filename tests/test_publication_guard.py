@@ -70,7 +70,7 @@ class PublicationGuardTest(unittest.TestCase):
 
     def test_support_files_are_bound_to_panel(self):
         shutil.copytree(ROOT / "examples" / "del64", self.out)
-        for name in ("methods.txt", "depth.tsv", "mismatches.tsv", "settings.json"):
+        for name in ("methods.txt", "depth.tsv", "mismatches.tsv", "sampling.tsv", "settings.json"):
             file = self.out / name
             original = file.read_bytes()
             file.write_bytes(original + b"\n")

@@ -40,7 +40,7 @@ ATLAS = {
     "validation/atlas/overview.pdf": "c530cc1e5e6d0fbca7108257ca16cc0587e8b436cdb3ffeecb9a169cd17dc50a",
     "validation/atlas/overview.png": "a557517331e4899b46e70eb7ca7dc06ba8bdd7515844ea239315269852395037",
     "validation/atlas/records.sha256": "cf6f788fbaba825ca5d079b443aa8807679a806bcf4259f23319a85382c96541",
-    "validation/atlas/results.tsv": "72dffa8dae486e8819e8e85c8e2ce5712c72dd98225b0a8792a3340e7b7ca73d",
+    "validation/atlas/results.tsv": "9bf46855973657b7648dfc6bcbdfff48cb33f74d6cc5804889399b0c6beeb201",
     "validation/atlas/sources.sha256": "137851c4ed6e0fcb018ba594333a1a56cf8996b853e9a58c447d6043479664d7",
     "validation/atlas/split.pdf": "1458baf585fa3c9069bf20dba16d662c9ee35ad820f7fd81eb13dcb6bb7c713c",
     "validation/atlas/split.png": "c0c940a355a00f71d16feae221ab2b5e719a6f3ab00a381fcb209697b0656133",
@@ -79,7 +79,7 @@ ALLOWED = re.compile(
     r"docs/badges/(?:version|cli|hg002)\.svg|"
     r"docs/(?:demo\.html|[\w-]+\.md)|examples/(?:batch|panels)\.tsv|examples/plate\.json|"
     r"examples/(?:del4|del64|clips|unphased|whatshap)/(?:figure\.(?:png|svg|pdf)|"
-    r"report\.json|settings\.json|methods\.txt|depth\.tsv|mismatches\.tsv))"
+    r"report\.json|settings\.json|methods\.txt|depth\.tsv|mismatches\.tsv|sampling\.tsv))"
 )
 
 
@@ -87,7 +87,7 @@ def git(*args):
     return subprocess.check_output(["git", "--no-replace-objects", *args])
 
 
-def locked_examples(raw):
+def locked_examples(raw, *, legacy=False):
     examples = {}
     for line in raw.decode("ascii").splitlines():
         digest, sep, name = line.partition("  ")
@@ -111,10 +111,13 @@ def locked_examples(raw):
             "methods.txt",
             "depth.tsv",
             "mismatches.tsv",
+            "sampling.tsv",
             "settings.json",
             "report.json",
         )
     )
+    if legacy:
+        expected = {name for name in expected if not name.endswith("/sampling.tsv")}
     if set(examples) != expected:
         raise ValueError("unapproved set of synthetic examples")
     return examples
@@ -197,7 +200,7 @@ def check_metadata(name, data):
             check_text(text.replace(b"\0", b"").decode("latin-1"))
 
 
-def check(name, data):
+def check(name, data, *, legacy=False):
     if any(part.lower() in PRIVATE_DIRS for part in name.split("/")[:-1]):
         raise ValueError("private or generated directory")
     if name.startswith("studio/fonts/") and name != "studio/fonts/README.md":
@@ -212,7 +215,10 @@ def check(name, data):
         if hashlib.sha256(data).hexdigest() != HG002[name]:
             raise ValueError("unapproved HG002 derivative")
     elif name in ATLAS:
-        if hashlib.sha256(data).hexdigest() != ATLAS[name]:
+        expected = ATLAS[name]
+        if legacy and name == "validation/atlas/results.tsv":
+            expected = "72dffa8dae486e8819e8e85c8e2ce5712c72dd98225b0a8792a3340e7b7ca73d"
+        if hashlib.sha256(data).hexdigest() != expected:
             raise ValueError("unapproved atlas derivative")
     elif len(data) > MAX_BLOB or (name not in ATLAS_FILES and not ALLOWED.fullmatch(name)):
         raise ValueError("not a source or approved example")
@@ -298,22 +304,25 @@ def blobs(ids):
 def check_snapshot(commit=None, seen=None):
     """Check each distinct path, content and expected digest once per run."""
     files = entries(commit)
-    hashes = locked_examples(next(blobs([files["examples.lock"]])))
+    # The first two commits have the same pinned eight-file panels. Accept
+    # their exact manifest only in history. New index checks require nine files.
+    legacy = bool(commit and files["examples.lock"] == "31c0d9d2e3ece716f4e8ffb0ba68f0722e704f81")
+    hashes = locked_examples(next(blobs([files["examples.lock"]])), legacy=legacy)
     if {n for n in files if n.startswith("examples/")} != hashes.keys():
         raise ValueError("changed synthetic file list")
     if seen is None:
         seen = set()
     todo = [
-        (name, oid, hashes.get(name))
+        (name, oid, hashes.get(name), legacy)
         for name, oid in files.items()
-        if (name, oid, hashes.get(name)) not in seen
+        if (name, oid, hashes.get(name), legacy) not in seen
     ]
     for start in range(0, len(todo), 32):
         chunk = todo[start : start + 32]
-        for item, data in zip(chunk, blobs([oid for _, oid, _ in chunk]), strict=True):
-            name, oid, _ = item
+        for item, data in zip(chunk, blobs([oid for _, oid, _, _ in chunk]), strict=True):
+            name, oid, _, _ = item
             try:
-                check(name, data)
+                check(name, data, legacy=legacy)
                 verify_example(name, data, hashes)
             except (ValueError, SyntaxError) as error:
                 reason = (

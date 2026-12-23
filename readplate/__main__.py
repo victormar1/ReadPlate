@@ -16,7 +16,7 @@ from .settings import Settings
 class _Parser(argparse.ArgumentParser):
     def error(self, message):
         hint = self._hint(message)
-        if "--json" in sys.argv:
+        if "--json" in sys.argv or "--brief" in sys.argv:
             raise ValueError(f"Invalid arguments. {hint}See --help for supported options.")
         super().error(f"{message}. {hint}" if "Did you mean" in hint else message)
 
@@ -65,6 +65,7 @@ def _panel_options(parser, inputs):
         "split_reads": (phase, "Count supplementary alignments and join the segments of one read"),
         "exclude_target": (phase, "Omit WhatsHap markers overlapping the deletion or first probe"),
         "per_hp": (sampling, "Maximum rows for each of HP1 and HP2 (1–500)"),
+        "all_reads": (sampling, "Show every eligible row or stop if over 500 per HP or 1,000 unassigned"),
         "unphased": (sampling, "Maximum unassigned rows (0–1,000). Set to 0 to hide them"),
         "seed": (sampling, "Integer seed for deterministic row selection"),
         "mismatches": (bases, "Show qualifying differences from the reference FASTA"),
@@ -156,6 +157,11 @@ def _parser():
         "--agent-guide", action=_Guide, nargs=0, help="Print the instructions for AI assistants (AGENTS.md)"
     )
     p.add_argument("--json", action="store_true", help="Write a structured JSON response to stdout")
+    p.add_argument(
+        "--brief",
+        action="store_true",
+        help="Render one panel and return compact JSON with counts, omissions and the output folder",
+    )
     group = p.add_argument_group("Workflows").add_mutually_exclusive_group()
     group.add_argument("--demo", choices=DEMOS, help="Render a bundled synthetic panel")
     group.add_argument(
@@ -211,6 +217,11 @@ def _parser():
 def cli():
     args = vars(_parser().parse_args())
     from .sources import local
+
+    if args["brief"] and any(
+        args[key] for key in ("inspect", "verify", "batch", "compose", "diagnose", "special", "demo_tracks")
+    ):
+        raise ValueError("--brief is for a single figure. Use --json for other workflows.")
 
     if args["verify"] is not None:
         defaults = vars(_parser().parse_args([]))
@@ -294,11 +305,15 @@ def cli():
     if not job["bam"]:
         raise ValueError("Specify --bam with --region or --config, or choose a panel with --demo.")
     config = Settings.load(local(args["config"])) if args["config"] else Settings()
+    if "per_hp" in extra or "unphased" in extra:
+        if extra.get("all_reads"):
+            raise ValueError("Use --all-reads without --per-hp or --unphased.")
+        extra["all_reads"] = False
     job.setdefault("settings", asdict(config)).update(extra)
     job["out"] = out
     if args["zoom"]:
         job["zoom"] = args["zoom"]
-    return dict(op="render", job=job)
+    return dict(op="render", job=job, brief=args["brief"])
 
 
 def _describe_survey(stats):
@@ -342,6 +357,22 @@ def _describe(request, result):
             f"SVG verified · {proof['blocks']} aligned blocks · {proof['depth_positions']} depth positions"
         )
         print(f"Sampling flags · {stats['analysis']['sampling']['flag_count']}")
+        sampling = result["summary"]["sampling"]
+        if sampling["omitted"]:
+            print(
+                f"Sampling omissions · {sampling['omitted']} total, {sampling['singletons']} supported by one row"
+            )
+        if sampling["omitted"] or sampling["incomplete"]:
+            if sampling["next_step"] == "render_all":
+                print(
+                    "To see every eligible row, replace row limits with --all-reads and choose a new --out."
+                )
+            elif sampling["next_step"] == "narrow_window":
+                print("Over 20,000 eligible rows. Check sampling.tsv and inspect a smaller parent window.")
+            elif sampling["next_step"] == "inspect_rows":
+                print(
+                    "Too many rows for one full panel. Inspect omitted rows in Studio or narrow the window."
+                )
         target = result["summary"]["target"]
         if target:
             print(f"Deletion {target['interval']} · {target['length_bp']:,} bp · matching / overlapping")
@@ -397,7 +428,7 @@ def main():
     if sys.argv[1:] == ["--worker"]:
         return serve()
     legacy = sys.argv[1:] == ["--request"]
-    machine = legacy or "--json" in sys.argv
+    machine = legacy or "--json" in sys.argv or "--brief" in sys.argv
     try:
         if legacy:
             request = dict(op="render", job=json.loads(sys.stdin.buffer.read().decode("utf-8")))
@@ -423,6 +454,8 @@ def main():
 
             settings = Settings(**request["job"]["settings"])
             result = dict(summary=summary(report, settings), **result)
+            if request.get("brief"):
+                result = dict(summary=result["summary"])
         if out and not request.get("validate_only"):
             result = dict(out=str(out), **result)
         ok = not report.get("errors") and (

@@ -170,8 +170,11 @@ def _methods(s, stats):
             f"sampling. It screened D, N, {'split links, ' if s.split_reads else ''}I (≥ {s.min_ins} bp) and terminal S (≥ {s.min_clip} bp) by boundary and length, with side for S. "
             "The denominator was all group alignments in the parent window, or overlapping alignments for "
             "the exact target. Flags indicate an absolute shift of at least 10 percentage points or the "
-            "omission of an event seen on at least two alignments (one for the exact target). "
-            f"{audit['flag_count']} flag(s) detected. The report lists up to 25 flags."
+            "loss of every supporting row for a screened pattern, even a single occurrence. "
+            f"Of {audit['flag_count']} flagged comparisons, {audit['omitted_count']} lost all support "
+            f"from the displayed rows, including {audit['singleton_count']} with one supporting alignment. "
+            "A pattern can be counted in both pooled and phase-specific checks. "
+            "The report lists up to 25 flags."
             + (
                 " At least one event screen reached its limit of 4,096 distinct signatures."
                 if audit["incomplete"]
@@ -278,7 +281,7 @@ def _methods(s, stats):
 def _report(pile, stats, zoom=None):
     if zoom:
         stats["zoom"] = zoom
-    private = ("coverage", "coverage_hp", "rows", "sites", "deletions")
+    private = ("sampling_tsv", "coverage", "coverage_hp", "rows", "sites", "deletions")
     stats.update({k: v for k, v in pile.items() if k not in private})
     stats.update(
         max_depth=max(pile["coverage"]),
@@ -315,9 +318,10 @@ def _write_results(out, settings, pile, stats, features, variants, zoom=None):
         for site in pile["sites"]:
             cells = [chrom, site["pos0"] + 1, site["ref"], *(site["counts"][b] for b in "ACGT")]
             file.write("\t".join(map(str, cells)) + "\n")
+    (out / "sampling.tsv").write_text(pile["sampling_tsv"], encoding="utf-8")
     stats["preflight"]["support_sha256"] = {
         name: file_digest(out / name)
-        for name in ("settings.json", "methods.txt", "depth.tsv", "mismatches.tsv")
+        for name in ("settings.json", "methods.txt", "depth.tsv", "mismatches.tsv", "sampling.tsv")
     }
     (out / "report.json").write_text(
         json.dumps(stats, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"

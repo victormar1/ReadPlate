@@ -46,8 +46,8 @@ class PlateTest(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "exists"):
             run(**job, out=out)
-        self.assertEqual(len(list(out.iterdir())), 8)
-        for file in ("report.json", "methods.txt", "settings.json", "figure.svg"):
+        self.assertEqual(len(list(out.iterdir())), 9)
+        for file in ("report.json", "methods.txt", "settings.json", "figure.svg", "sampling.tsv"):
             content = (out / file).read_text()
             for private in (str(sources), "SYNTHETIC", "sim0000", "untagged.bam"):
                 self.assertNotIn(private, content)

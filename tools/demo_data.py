@@ -74,6 +74,9 @@ def demo_data():
                     seq=ref.fetch(CONTIG, start - 1, end),
                     rows=rows,
                     flags=stats["sampling"]["flags"],
+                    flag_count=stats["sampling"]["flag_count"],
+                    omitted_count=stats["sampling"]["omitted_count"],
+                    singleton_count=stats["sampling"]["singleton_count"],
                 )
             )
     return data

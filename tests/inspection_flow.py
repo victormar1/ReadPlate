@@ -73,7 +73,16 @@ def flow(w, parent):
     assert "201 aligned blocks" in reports[-1] and "1157–1213" in reports[-1]
     d.close()
     assert w.inspector is None
-    w.render.click()
+    assert w.rows_btn.isVisible()
+    w.rows_btn.click()
+    wait(w)
+    assert w.valid_panel and w.stats["available"] == w.stats["shown"], w.progress.text()
+    assert w.rows_btn.text() == "Restore row limits" and not w.inputs["per_hp"].isEnabled()
+    assert w.stats["analysis"]["sampling"]["flag_count"] == 0
+    w.rows_btn.click()
+    wait(w)
+    assert w.valid_panel and sum(w.stats["shown"].values()) == 90, w.progress.text()
+    assert w.inputs["per_hp"].isEnabled()
     wait(w)
     assert w.inspection_token, w.progress.text()
     d = open_inspector(w)

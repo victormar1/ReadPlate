@@ -76,7 +76,7 @@ async function checkStandaloneDemo(browser) {
         await click("Paper");
         await demo.locator(".screen.sheet .print-plot").waitFor();
         await click("Paper");
-        await click("6 sampling alerts");
+        await click("118 sampling alerts");
         await click("Inspect 57D · 1157 · HP1");
         assert.match(await demo.locator("main").innerText(), /\b4 \/ 240\b/);
         await click("Back to locus");
@@ -575,6 +575,17 @@ async function checkWorkflow(browser) {
         await panel();
         await fit();
         await snap("explore");
+        await expect("112 supported by one row");
+        await click("toggleRows");
+        await expect("Restore row limits");
+        assert.deepEqual(await page.locator(".counts .num").allTextContents(), ["240", "240", "0"]);
+        assert.equal(await act("flag:0").count(), 0);
+        await click("edit");
+        assert.ok(await page.locator("[data-setting=per_hp]").isDisabled());
+        await click("dismissEditor");
+        await click("toggleRows");
+        await panel();
+        await expect("Show all reads");
         await click("more");
         assert.equal(await act("fit").textContent(), "150%");
         await click("flag:0");

@@ -35,11 +35,13 @@ Relire les alignements
     précède l’insertion. Le compteur passe des lignes éligibles qui portent
     cette opération aux lignes affichées qui la portent.
   • Dans chaque groupe, une alerte signale la disparition d’une opération
-    D, N, I ou S portée par au moins deux lignes ou un écart de 10 points
-    de pourcentage. Une délétion exacte ciblée est signalée dès la perte
-    de son seul support. Une opération isolée peut passer inaperçue.
+    D, N, I, S ou d’une liaison entre segments, même portée par une
+    seule ligne, ou un écart d’au moins 10 points de pourcentage.
     Les seuils de longueur I et S s’appliquent même sans tracé de ces marques.
-    Jusqu’à 4 096 signatures sont examinées et 25 alertes sont détaillées.
+    Chaque inventaire se limite à 4 096 signatures. Le rapport détaille
+    jusqu’à 25 alertes et sampling.tsv liste toutes les alertes détectées.
+  • Afficher toutes les lectures permet de voir jusqu’à 500 lignes par HP
+    et 1 000 sans phase. Rétablir les limites reprend le tirage initial.
   • La relecture est locale. Au-delà de 20 000 lignes ou de 16 Mio de
     données d’inspection, réduisez la fenêtre mère. Aucun identifiant,
     aucune séquence ni fiche de lecture ne sont enregistrés.

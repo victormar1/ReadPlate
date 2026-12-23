@@ -60,7 +60,14 @@ launch ReadPlate Studio.cmd and follow docs/local-studio.md.
    In Inspect alignments, choose Locate alert and select the HP1
    deletion at 1157–1213. All four matching reads were omitted. Use
    Find… (Ctrl+F) to search by operation, position and length even
-   when no alert was raised. A single observation can go unflagged.
+   when no alert was raised. The sampling check includes patterns
+   supported by a single row. See sampling.tsv for every detected
+   alert, including those beyond the first 25 in the report.
+
+   Choose Show all reads or use --all-reads to see every eligible
+   row, up to 500 per HP and 1,000 unassigned. Restore row limits
+   brings the same sample back. Check the figure at its final size.
+   For a compact JSON answer from the CLI, add --brief to a render.
 
    Internal gaps can mark CIGAR D. Thin bridges denote N. Dots project
    terminal soft clips. Vertical marks denote insertions. See

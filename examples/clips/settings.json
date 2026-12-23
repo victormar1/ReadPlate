@@ -40,5 +40,6 @@
   "grayscale": false,
   "depth_max": null,
   "font_pt": null,
-  "annotate_vcf": true
+  "annotate_vcf": true,
+  "all_reads": false
 }

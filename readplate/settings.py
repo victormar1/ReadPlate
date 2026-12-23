@@ -54,6 +54,14 @@ def analysis_positions(deletion, probes, start, end):
     return target, positions
 
 
+MAX_HP_ROWS = 500
+MAX_UNASSIGNED_ROWS = 1000
+
+
+def all_rows_fit(counts):
+    return max(counts["1"], counts["2"]) <= MAX_HP_ROWS and counts["0"] <= MAX_UNASSIGNED_ROWS
+
+
 @dataclass
 class Settings:
     region: str = ""
@@ -98,6 +106,7 @@ class Settings:
     depth_max: int | None = None
     font_pt: float | None = None
     annotate_vcf: bool = True
+    all_reads: bool = False
 
     @classmethod
     def load(cls, filename):
@@ -110,7 +119,7 @@ class Settings:
 
     def options(self):
         names = (
-            "mapq per_hp unphased seed mismatches min_depth min_alt min_fraction "
+            "mapq per_hp unphased all_reads seed mismatches min_depth min_alt min_fraction "
             "min_baseq clips min_clip insertions min_ins deletion anchor tolerance probes "
             "exclude_duplicates exclude_qcfail exclude_mapq255 split_reads"
         ).split()
@@ -160,7 +169,9 @@ class Settings:
             raise ValueError(tr("Maximum depth must be between 1 and 1,000,000,000."))
         if self.font_pt is not None and not 4 <= self.font_pt <= 12:
             raise ValueError(tr("Text size must be 4–12 pt."))
-        if not 1 <= self.per_hp <= 500 or (self.unphased is not None and not 0 <= self.unphased <= 1000):
+        if not 1 <= self.per_hp <= MAX_HP_ROWS or (
+            self.unphased is not None and not 0 <= self.unphased <= MAX_UNASSIGNED_ROWS
+        ):
             raise ValueError(tr("Display limits out of range (1–500 per HP, 0–1,000 unphased)."))
         if not 0.2 <= self.row_fill <= 1:
             raise ValueError(tr("Relative row height must be between 0.2 and 1."))

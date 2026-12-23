@@ -18,6 +18,10 @@ def warning(message: str) -> str:
 
 
 FRENCH = {
+    "Show all eligible reads": "Afficher toutes les lectures éligibles",
+    "Show all reads": "Afficher toutes les lectures",
+    "Restore row limits": "Rétablir les limites",
+    "Omissions · {} total, {} supported by one row. ": "Omissions · {} au total, dont {} sur une seule ligne. ",
     "My files": "Mes données",
     "Demo  ·  ": "Démo  ·  ",
     "New panel": "Nouveau panneau",
@@ -130,7 +134,7 @@ FRENCH = {
     "Sampling · {}. ": "Tirage · {}. ",
     "Partial audit, limited to the first 4,096 signatures. ": "Contrôle partiel, limité aux 4 096 premières signatures. ",
     "Only the first 25 alerts are shown in detail. ": "Seules les 25 premières alertes sont détaillées. ",
-    "An alert means a CIGAR signature seen on at least two rows in a group disappears or its proportion changes by at least 10 percentage points. An exact target D triggers an alert whenever all its matches are omitted. An isolated event may disappear without an alert. The denominator is all rows in the group within the parent window, or overlapping rows for a target.": "Une signature CIGAR présente sur au moins deux lignes d’un groupe disparaît, ou sa proportion change d’au moins 10 points. Une D exacte sur la cible est signalée dès la première omission totale. Un événement isolé peut donc disparaître sans alerte. Les proportions utilisent les lignes du groupe dans la fenêtre mère, et les chevauchantes pour la cible.",
+    "An alert means a screened pattern lost all supporting rows or its share changed by at least 10 percentage points. Checks use each group in the parent window, or overlapping rows for the target. A pattern can affect several groups.": "Une alerte indique qu’un motif contrôlé a perdu toutes ses lignes ou que sa proportion a changé d’au moins 10 points. Le contrôle porte sur chaque groupe dans la fenêtre mère, ou sur les lignes chevauchantes pour la cible. Un motif peut concerner plusieurs groupes.",
     "SVG verified at render time    ·    {} / {} alignments": "SVG vérifié lors du rendu    ·    {} / {} alignements",
     "{} aligned blocks    ·    {} reference skips (N)    ·    {} split links    ·    {} projected clips": "{} blocs alignés    ·    {} sauts N    ·    {} liens de lectures scindées    ·    {} clips projetés",
     "Depth before sampling at {} positions, including uncovered bases.": "Profondeur avant tirage sur {} positions, dont les bases sans couverture.",
@@ -389,7 +393,7 @@ FRENCH = {
     "    ·    Target {}–{}": "    ·    Cible {}–{}",
     "    ·    Parent window sample": "    ·    Tirage de la fenêtre mère",
     "Locate alert  ·  ": "Repérer une alerte  ·  ",
-    "Alerts cover the parent window. An isolated event may disappear without an alert. Details are available for up to 25 alerts.": "Les alertes concernent la fenêtre mère. Un événement isolé peut disparaître sans alerte. 25 alertes détaillées au maximum.",
+    "Alerts include patterns supported by a single row in the parent window. Up to 25 alerts are shown in detail.": "Les alertes incluent les motifs portés par une seule ligne dans la fenêtre mère. Jusqu’à 25 alertes sont détaillées.",
     "Next": "Suivante",
     "Find…": "Chercher…",
     "Search for a CIGAR operation even without an alert    Ctrl+F": "Chercher une opération CIGAR même sans alerte    Ctrl+F",
@@ -406,7 +410,7 @@ FRENCH = {
     "{} / {} rows shown    ·    {} sampling alert{}": "{} / {} lignes affichées    ·    {} alerte{} de tirage",
     "    ·    Partial check": "    ·    Contrôle partiel",
     "HP labels are local to each phase set. ": "Les étiquettes HP sont locales à chaque bloc de phase. ",
-    "An isolated observation may disappear without an alert. This check cannot validate phase or genotype.": "Une observation isolée peut disparaître sans alerte. Ce contrôle ne valide ni le phasage ni le génotype.",
+    "One alert can reflect a single row. This check cannot validate phase or genotype.": "Une alerte peut concerner une seule ligne. Ce contrôle ne valide ni le phasage ni le génotype.",
     "Find a CIGAR operation": "Chercher une opération CIGAR",
     "Exact search in the parent window": "Recherche exacte sur la fenêtre mère",
     "Search all groups, including omitted reads. Insertions must be at least {} bp. No sequence comparison.": "Tous les groupes, y compris les lectures hors figure. Les insertions sont recherchées dès {} pb, sans comparaison de séquence.",

@@ -86,7 +86,7 @@ The right column enables [`--split-reads`](../../docs/methods.md#split-reads). A
 | `peak`, `positions` | Peak aligned depth before sampling and number of bases checked in the panel. |
 | `blocks`, `insertion_marks`, `skip_bridges` | Individual SVG features across the selected rows. One row can contribute many features. |
 | `excluded`, `low_mapq`, `supplementary_excluded` | Total exclusions and two of the reasons. See the replay's panel reports for the full breakdown. |
-| `sampling_alerts` | Alerts from all screened events. A flag may concern an event other than the chosen target. |
+| `sampling_alerts` | Alerts from all screened events, including the loss of the only supporting row in a group. A flag may concern an event other than the chosen target. |
 
 These raw CIGAR counts do not normalize alternate representations, check inserted sequence, impose flanking anchors or apply ReadPlate's [target classification](../../docs/methods.md). An operation may occur next to other operations. Zero matches cannot rule out a variant. The sample of windows was curated to show different drawing problems. It cannot measure calling accuracy or population frequency.
 

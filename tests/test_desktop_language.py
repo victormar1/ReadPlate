@@ -72,4 +72,4 @@ class DesktopLanguageTest(unittest.TestCase):
             self.assertIn("Aucune phase attribuée", analysis_html(report))
         with patch.object(language, "LANGUAGE", "en"):
             self.assertIn("No phase assigned", analysis_html(report))
-        self.assertIn("No phase assigned", report["warnings"][0])
+        self.assertIn("No phase assigned", " ".join(report["warnings"]))

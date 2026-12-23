@@ -266,7 +266,7 @@ class InspectionDialog(QDialog):
         self.flags.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.flags.setToolTip(
             ui(
-                "Alerts cover the parent window. An isolated event may disappear without an alert. Details are available for up to 25 alerts."
+                "Alerts include patterns supported by a single row in the parent window. Up to 25 alerts are shown in detail."
             )
         )
         self.flags.setEnabled(bool(self.audit["flags"]))
@@ -360,9 +360,7 @@ class InspectionDialog(QDialog):
         b.addWidget(rule())
         caution = (
             ui("HP labels are local to each phase set. ") if owner.stats.get("multiple_ps") else ""
-        ) + ui(
-            "An isolated observation may disappear without an alert. This check cannot validate phase or genotype."
-        )
+        ) + ui("One alert can reflect a single row. This check cannot validate phase or genotype.")
         b.addWidget(label(caution, "hint", True))
         b.addStretch()
         bottom.addWidget(card, 10)

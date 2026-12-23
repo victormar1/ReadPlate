@@ -1265,17 +1265,30 @@
           "side": "left"
         },
         {
-          "kind": "D",
-          "hp": 1,
-          "length": 1,
+          "kind": "S",
+          "hp": 2,
+          "length": 59,
           "full": 2,
           "eligible": 112,
           "selected": 0,
           "shown": 45,
           "delta_pp": -1.79,
           "reason": "omitted",
-          "start": 5370,
-          "end": 5370
+          "after": 5237,
+          "side": "left"
+        },
+        {
+          "kind": "S",
+          "hp": 2,
+          "length": 44,
+          "full": 2,
+          "eligible": 112,
+          "selected": 0,
+          "shown": 45,
+          "delta_pp": -1.79,
+          "reason": "omitted",
+          "after": 5232,
+          "side": "left"
         },
         {
           "kind": "D",
@@ -1289,6 +1302,19 @@
           "reason": "omitted",
           "start": 5091,
           "end": 5093
+        },
+        {
+          "kind": "D",
+          "hp": 1,
+          "length": 1,
+          "full": 2,
+          "eligible": 112,
+          "selected": 0,
+          "shown": 45,
+          "delta_pp": -1.79,
+          "reason": "omitted",
+          "start": 5370,
+          "end": 5370
         },
         {
           "kind": "D",
@@ -1319,12 +1345,12 @@
         {
           "kind": "S",
           "hp": 2,
-          "length": 44,
-          "full": 2,
+          "length": 101,
+          "full": 1,
           "eligible": 112,
           "selected": 0,
           "shown": 45,
-          "delta_pp": -1.79,
+          "delta_pp": -0.89,
           "reason": "omitted",
           "after": 5232,
           "side": "left"
@@ -1332,25 +1358,228 @@
         {
           "kind": "S",
           "hp": 2,
-          "length": 59,
-          "full": 2,
+          "length": 95,
+          "full": 1,
           "eligible": 112,
           "selected": 0,
           "shown": 45,
-          "delta_pp": -1.79,
+          "delta_pp": -0.89,
           "reason": "omitted",
-          "after": 5237,
+          "after": 5232,
+          "side": "left"
+        },
+        {
+          "kind": "S",
+          "hp": 2,
+          "length": 90,
+          "full": 1,
+          "eligible": 112,
+          "selected": 0,
+          "shown": 45,
+          "delta_pp": -0.89,
+          "reason": "omitted",
+          "after": 5231,
+          "side": "left"
+        },
+        {
+          "kind": "S",
+          "hp": 0,
+          "length": 90,
+          "full": 1,
+          "eligible": 16,
+          "selected": 0,
+          "shown": 10,
+          "delta_pp": -6.25,
+          "reason": "omitted",
+          "after": 5232,
+          "side": "left"
+        },
+        {
+          "kind": "S",
+          "hp": 2,
+          "length": 85,
+          "full": 1,
+          "eligible": 112,
+          "selected": 0,
+          "shown": 45,
+          "delta_pp": -0.89,
+          "reason": "omitted",
+          "after": 5232,
+          "side": "left"
+        },
+        {
+          "kind": "S",
+          "hp": 2,
+          "length": 71,
+          "full": 1,
+          "eligible": 112,
+          "selected": 0,
+          "shown": 45,
+          "delta_pp": -0.89,
+          "reason": "omitted",
+          "after": 5232,
+          "side": "left"
+        },
+        {
+          "kind": "S",
+          "hp": 2,
+          "length": 69,
+          "full": 1,
+          "eligible": 112,
+          "selected": 0,
+          "shown": 45,
+          "delta_pp": -0.89,
+          "reason": "omitted",
+          "after": 5232,
+          "side": "left"
+        },
+        {
+          "kind": "S",
+          "hp": 2,
+          "length": 68,
+          "full": 1,
+          "eligible": 112,
+          "selected": 0,
+          "shown": 45,
+          "delta_pp": -0.89,
+          "reason": "omitted",
+          "after": 5232,
+          "side": "left"
+        },
+        {
+          "kind": "S",
+          "hp": 2,
+          "length": 61,
+          "full": 1,
+          "eligible": 112,
+          "selected": 0,
+          "shown": 45,
+          "delta_pp": -0.89,
+          "reason": "omitted",
+          "after": 5231,
+          "side": "left"
+        },
+        {
+          "kind": "S",
+          "hp": 2,
+          "length": 58,
+          "full": 1,
+          "eligible": 112,
+          "selected": 0,
+          "shown": 45,
+          "delta_pp": -0.89,
+          "reason": "omitted",
+          "after": 5231,
+          "side": "left"
+        },
+        {
+          "kind": "S",
+          "hp": 2,
+          "length": 57,
+          "full": 1,
+          "eligible": 112,
+          "selected": 0,
+          "shown": 45,
+          "delta_pp": -0.89,
+          "reason": "omitted",
+          "after": 5232,
+          "side": "left"
+        },
+        {
+          "kind": "S",
+          "hp": 2,
+          "length": 56,
+          "full": 1,
+          "eligible": 112,
+          "selected": 0,
+          "shown": 45,
+          "delta_pp": -0.89,
+          "reason": "omitted",
+          "after": 5234,
+          "side": "left"
+        },
+        {
+          "kind": "S",
+          "hp": 2,
+          "length": 55,
+          "full": 1,
+          "eligible": 112,
+          "selected": 0,
+          "shown": 45,
+          "delta_pp": -0.89,
+          "reason": "omitted",
+          "after": 5229,
+          "side": "left"
+        },
+        {
+          "kind": "S",
+          "hp": 2,
+          "length": 49,
+          "full": 1,
+          "eligible": 112,
+          "selected": 0,
+          "shown": 45,
+          "delta_pp": -0.89,
+          "reason": "omitted",
+          "after": 5231,
+          "side": "left"
+        },
+        {
+          "kind": "S",
+          "hp": 2,
+          "length": 49,
+          "full": 1,
+          "eligible": 112,
+          "selected": 0,
+          "shown": 45,
+          "delta_pp": -0.89,
+          "reason": "omitted",
+          "after": 5233,
+          "side": "left"
+        },
+        {
+          "kind": "S",
+          "hp": 2,
+          "length": 48,
+          "full": 1,
+          "eligible": 112,
+          "selected": 0,
+          "shown": 45,
+          "delta_pp": -0.89,
+          "reason": "omitted",
+          "after": 5228,
+          "side": "left"
+        },
+        {
+          "kind": "S",
+          "hp": 2,
+          "length": 44,
+          "full": 1,
+          "eligible": 112,
+          "selected": 0,
+          "shown": 45,
+          "delta_pp": -0.89,
+          "reason": "omitted",
+          "after": 5235,
           "side": "left"
         }
       ],
-      "flag_count": 8,
+      "flag_count": 127,
       "flag_count_by_hp": {
-        "1": 4,
-        "2": 4,
-        "0": 0
+        "1": 66,
+        "2": 52,
+        "0": 9
       },
-      "truncated": false,
-      "incomplete": false
+      "omitted_count": 127,
+      "omitted_by_kind": {
+        "D": 91,
+        "I": 11,
+        "S": 25
+      },
+      "singleton_count": 119,
+      "truncated": true,
+      "incomplete": false,
+      "can_show_all": true
     }
   },
   "available": {
@@ -1363,7 +1592,9 @@
     "2": 45,
     "0": 10
   },
-  "warnings": [],
+  "warnings": [
+    "At least one group lost every row showing a pattern. Depth and counts include all eligible rows."
+  ],
   "excluded": {
     "unmapped_or_no_cigar": 0,
     "secondary": 0,
@@ -1462,10 +1693,11 @@
       "stacked_depth": false
     },
     "support_sha256": {
-      "settings.json": "d978cb5d3d90d080a0113c33464074aa1887b771cd40809c47e94102ce41a182",
-      "methods.txt": "4ad4cdf9f528aa7ae68aebddd8b318afec0f7e496c1dd2a6a83f822c9596ec70",
+      "settings.json": "bed0a9e82545715a1057fcb554734256f2c8ad654466537110debf7743a4a2c2",
+      "methods.txt": "387143d31b95c1bd4fc9748e95b2cf0958d749728d5c9b6e2759c484ff8e09ac",
       "depth.tsv": "cec97aa8457959051077cd52d06155ce16ab3c7a58e560afb0de0bcf9cfb8e9f",
-      "mismatches.tsv": "353f781fac59aa17a4fbefdbf30ca56bb44f5eb494f4b1bb9b0415e4f3723745"
+      "mismatches.tsv": "353f781fac59aa17a4fbefdbf30ca56bb44f5eb494f4b1bb9b0415e4f3723745",
+      "sampling.tsv": "d6357b3abafc05f06771656e9a29f282922d7bad6bae215c79c5b7cdd7925e86"
     }
   },
   "max_depth": 240,

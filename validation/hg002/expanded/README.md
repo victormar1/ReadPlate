@@ -18,11 +18,11 @@ All three losses occurred in ONT panels. Each cell below gives exact matches div
 
 | chr20 anchor | Insertion | Full | Default | 12 per group | Omission alert at 12 |
 | ---: | ---: | ---: | ---: | ---: | --- |
-| 5,590,542 | 17 bp | 1 / 89 | 1 / 83 | 0 / 28 | No |
+| 5,590,542 | 17 bp | 1 / 89 | 1 / 83 | 0 / 28 | Yes |
 | 22,882,762 | 167 bp | 4 / 83 | 4 / 83 | 0 / 30 | Yes |
-| 63,235,393 | 381 bp | 1 / 56 | 1 / 56 | 0 / 25 | No |
+| 63,235,393 | 381 bp | 1 / 56 | 1 / 56 | 0 / 25 | Yes |
 
-The four rows carrying the 167 bp insertion all belonged to HP2. The generic omission rule requires at least two rows in one group, so neither singleton insertion triggered that alert. Check all eligible rows when an uncommon event matters.
+The four rows carrying the 167 bp insertion all belonged to HP2. The sampling audit flagged all three losses, including the 17 bp and 381 bp insertions with only one supporting row each. The replay checks the group, insertion anchor and length. Check all eligible rows when an uncommon event matters.
 
 [100 targets](targets.tsv) · [200 panel summaries](results.tsv) · [Audit script](../../../tools/benchmark_hg002.py) · [Four illustrated examples](../README.md)
 
@@ -46,7 +46,9 @@ The selector uses the draft Genome in a Bottle (GIAB) v5.0q benchmark for chr20 
 
 The [independent geometry helpers](../../../tools/verify_hg002.py) sort eligible alignments by seed-zero priority, join touching htslib aligned blocks and recover group, row, height and both boundaries from SVG paths. The audit also reconstructs insertion positions from CIGARs and checks each marker's row and horizontal extent. It checks group depths from aligned blocks, total depth with `samtools depth`, and the numeric scale, fill and outline in each SVG. The renderer's own SVG verification must also pass. Geometry tolerances are below 0.0001 reference base, row or depth unit.
 
-The standard cap is 45 per tagged group, with 10 unassigned rows when at least 20 reads carry recognized HP tags and 90 otherwise. The full view raises caps to 500 per tagged group and 1,000 unassigned and requires that all eligible rows fit. Stress uses 12 per group, including unassigned. All views disable group badges and mismatches for this audit.
+We also reconstructed every missing D and I pattern within each pooled HP label, independently of the 25 highlights. Each check identifies one panel, HP label, operation, boundary and length. D operations overlap the parent window. I operations are at least 5 bp long and anchored within its boundaries. A row contributes once per pattern. The default sample lost **112** patterns, including **108** with a single supporting alignment. The stress sample lost **3,798**, including **3,385** with a single supporting alignment. Every expected omission matched the sampling table. With all eligible rows, there were none. These counts include events away from the target and can include alignment noise.
+
+The standard cap is 45 per tagged group, with 10 unassigned rows when at least 20 reads carry recognized HP tags and 90 otherwise. The full view uses `--all-reads` and requires that all eligible rows fit within 500 per tagged group and 1,000 unassigned. Stress uses 12 per group, including unassigned. All views disable group badges and mismatches for this audit.
 
 These results describe one chromosome, one sample and one seed. They cannot establish how well an aligner or caller performs across a genome, or determine a genotype or phase. The audit does not assess soft-clip projections, every annotation or print legibility. The SVGs are temporary. The repository retains target coordinates, variant descriptors and aggregate counts.
 

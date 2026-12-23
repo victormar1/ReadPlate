@@ -76,6 +76,7 @@ ReadPlate_*/
 !/examples/clips/methods.txt
 !/examples/clips/mismatches.tsv
 !/examples/clips/report.json
+!/examples/clips/sampling.tsv
 !/examples/clips/settings.json
 !/examples/data/demo.bam
 !/examples/data/demo.bam.bai
@@ -92,6 +93,7 @@ ReadPlate_*/
 !/examples/del64/methods.txt
 !/examples/del64/mismatches.tsv
 !/examples/del64/report.json
+!/examples/del64/sampling.tsv
 !/examples/del64/settings.json
 !/examples/del4/depth.tsv
 !/examples/del4/figure.pdf
@@ -100,6 +102,7 @@ ReadPlate_*/
 !/examples/del4/methods.txt
 !/examples/del4/mismatches.tsv
 !/examples/del4/report.json
+!/examples/del4/sampling.tsv
 !/examples/del4/settings.json
 !/examples/plate.json
 !/examples/unphased/depth.tsv
@@ -109,6 +112,7 @@ ReadPlate_*/
 !/examples/unphased/methods.txt
 !/examples/unphased/mismatches.tsv
 !/examples/unphased/report.json
+!/examples/unphased/sampling.tsv
 !/examples/unphased/settings.json
 !/examples/whatshap/depth.tsv
 !/examples/whatshap/figure.pdf
@@ -117,6 +121,7 @@ ReadPlate_*/
 !/examples/whatshap/methods.txt
 !/examples/whatshap/mismatches.tsv
 !/examples/whatshap/report.json
+!/examples/whatshap/sampling.tsv
 !/examples/whatshap/settings.json
 
 wheels/

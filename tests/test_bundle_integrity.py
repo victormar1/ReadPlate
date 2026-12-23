@@ -22,6 +22,35 @@ class BundleTest(unittest.TestCase):
         self.addCleanup(scratch.cleanup)
         self.folder = Path(scratch.name) / "test"
 
+    def test_table_reconciles_highlights_and_omissions_beyond_the_short_list(self):
+        shutil.copytree(ROOT / "examples" / "del64", self.folder)
+        meta = self.folder / "report.json"
+        report = json.loads(meta.read_text())
+        audit = report["analysis"]["sampling"]
+        audit["singleton_count"] -= 1
+        meta.write_text(json.dumps(report))
+        with self.assertRaisesRegex(ValueError, "sampling table"):
+            verify_bundle(self.folder)
+        audit["singleton_count"] += 1
+        audit["flags"][0]["length"] += 1
+        meta.write_text(json.dumps(report))
+        with self.assertRaisesRegex(ValueError, "sampling table"):
+            verify_bundle(self.folder)
+
+    def test_legacy_panel_does_not_claim_to_have_counted_singletons(self):
+        shutil.copytree(ROOT / "examples" / "del64", self.folder)
+        meta = self.folder / "report.json"
+        report = json.loads(meta.read_text())
+        for field in ("omitted_count", "singleton_count", "omitted_by_kind", "can_show_all"):
+            del report["analysis"]["sampling"][field]
+        del report["preflight"]["support_sha256"]["sampling.tsv"]
+        meta.write_text(json.dumps(report))
+        with self.assertRaises(ValueError):
+            verify_bundle(self.folder)
+        (self.folder / "sampling.tsv").unlink()
+        proof = verify_bundle(self.folder)
+        self.assertIsNone(proof["panels"][0]["sampling_singletons"])
+
     def test_digest_and_counts(self):
         src = ROOT / "examples" / "del64"
         proof = verify_bundle(src)
@@ -102,6 +131,10 @@ class BundleTest(unittest.TestCase):
             ("preflight.fidelity.stacked_depth", 0),
             ("preflight.fidelity.depth_positions", 360.0),
             ("analysis.sampling.incomplete", 0),
+            ("analysis.sampling.omitted_count", 0),
+            ("analysis.sampling.singleton_count", 119),
+            ("analysis.sampling.omitted_by_kind", {"I": 118}),
+            ("analysis.sampling.can_show_all", False),
             ("analysis.sampling.flags", []),
             ("analysis.qc.eligible", 1),
             ("analysis.phase_sets", []),

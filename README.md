@@ -10,6 +10,8 @@
 
 **Why do some blue lines continue into the gap?** Among the 120 eligible HP1 alignments, 78 have a deletion with exactly the marked boundaries. The other 42 have different endpoints. This drawing shows 32 exact matches and 13 other deletions among 45 HP1 rows. The depth trace uses all 240 eligible alignments across both groups. [Open the SVG](examples/del64/figure.svg) · [Inspect the report](examples/del64/report.json)
 
+**Want to see every row?** Select **Show all reads** in Studio or Desktop, then **Restore row limits** to return to the same selection. For a compact answer for scripts and AI assistants, add `--brief` to a single render. The [command guide](docs/cli.md#read-the-json-answer) explains how to check for missing patterns.
+
 ## Start here
 
 **We recommend the command line for reproducible analyses.** Keep the command, settings and input versions together to rerun a figure. The CLI is optional. Desktop and Local Studio use the same engine and work without a terminal.
@@ -43,7 +45,7 @@ After [installation](docs/installation.md), run one of these pairs from the Read
 .venv/bin/python -m readplate --verify results/first-figure --json
 ~~~
 
-Expect `report.status` to be `matched` with **90 of 240 rows, 201 aligned blocks and 360 depth positions**. The export passes verification even though the display sample omits all four `57D` alignments at 1157–1213. One of the six sampling alerts records that omission. [Find those four reads](docs/first-figure.md#find-the-omitted-57d).
+Expect `report.status` to be `matched` with **90 of 240 rows, 201 aligned blocks and 360 depth positions**. The export passes verification even though the display sample omits all four `57D` alignments at 1157–1213. The [sampling table](examples/del64/sampling.tsv) records that omission and others supported by just one alignment. [Find those four reads](docs/first-figure.md#find-the-omitted-57d).
 
 ## Choose an example
 

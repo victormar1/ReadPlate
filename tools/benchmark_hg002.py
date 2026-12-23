@@ -12,7 +12,7 @@ import os
 import subprocess
 import sys
 import tempfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -233,27 +233,43 @@ def check_insertions(ids, rows, first, last, prefix="panel-1-"):
     return len(expected)
 
 
-def check_sampling(pile, event, groups, exact):
-    """Audit the three stress cases where no exact insertion survives the cap."""
+def check_sampling(pile, groups, rows, first, last):
+    """Independently check every pooled HP loss for D and I, including singletons."""
     audit = pile["analysis"]["sampling"]
     require(audit["subsampled"] == (pile["available"] != pile["shown"]), "Sampling status mismatch")
-    if exact or event[0] != "I":
-        return
-    _, after, length = event
-    counts = {hp: sum(event in indels(r) for r in reads) for hp, reads in groups.items()}
-    if not sum(counts.values()):
-        return
-    require(not audit["incomplete"] and not audit["truncated"], "Incomplete insertion audit")
-    omitted = {
-        str(flag["hp"]): flag["full"]
-        for flag in audit["flags"]
-        if flag["kind"] == "I"
-        and flag["after"] == after
-        and flag["length"] == length
-        and flag["reason"] == "omitted"
-        and flag["selected"] == 0
-    }
-    require(omitted == {hp: n for hp, n in counts.items() if n >= 2}, "Missing insertion alert")
+    require(not audit["incomplete"], "Incomplete indel audit")
+
+    def signatures(hp, read):
+        return {
+            (hp, op, pos, size)
+            for op, pos, size in indels(read)
+            if (op == "I" and size >= 5 and first <= pos <= last)
+            or (op == "D" and pos < last and pos + size > first)
+        }
+
+    displayed = {key for hp, read in rows for key in signatures(hp, read)}
+    expected = Counter(
+        key
+        for hp, reads in groups.items()
+        for read in reads
+        for key in signatures(hp, read)
+        if key not in displayed
+    )
+    observed = {}
+    for flag in csv.DictReader(io.StringIO(pile["sampling_tsv"]), delimiter="\t"):
+        op = flag["kind"]
+        if flag["ps"] or flag["reason"] != "omitted" or op not in ("D", "I", "target"):
+            continue
+        # The target can replace a generic D when both denominators agree.
+        # A target-only loss may also leave a non-qualifying raw D on screen.
+        pos = int(flag["after"]) if op == "I" else int(flag["start"]) - 1
+        key = flag["hp"], "D" if op == "target" else op, pos, int(flag["length"])
+        if op == "target" and (key in displayed or int(flag["eligible"]) != len(groups[key[0]])):
+            continue
+        require(int(flag["selected"]) == 0, "Omission with displayed support")
+        observed[key] = int(flag["full"])
+    require(observed == expected, "Indel omissions differ from the independently ranked rows")
+    return len(expected), sum(n == 1 for n in expected.values())
 
 
 def audit(task):
@@ -272,9 +288,11 @@ def audit(task):
     total, by_hp = independent_depth(path, region, groups, first, last)
     available = {hp: len(reads) for hp, reads in groups.items()}
     result = dict(anchor=anchor, platform=tech, depth_positions=len(total))
+    omissions = {}
     for mode, (per_hp, unphased) in VIEWS.items():
         settings = Settings(
             region=region,
+            all_reads=mode == "full",
             per_hp=per_hp,
             unphased=unphased,
             depth_scale=True,
@@ -295,7 +313,7 @@ def audit(task):
         require(pile["available"] == available and pile["shown"] == expected, "Count mismatch")
         require(pile["coverage"] == total and pile["coverage_hp"] == by_hp, "Depth mismatch")
         exact = sum(event in indels(r) for _, r in rows)
-        check_sampling(pile, event, groups, exact)
+        omissions[mode] = check_sampling(pile, groups, rows, first, last)
         if job["op"] == "D":
             shown = pile["analysis"]["target"]["shown_by_hp"]
             require(exact == sum(v["exact"] for v in shown.values()), "Exact deletion mismatch")
@@ -318,7 +336,7 @@ def audit(task):
         result[mode + "_exact"] = exact
         result[mode + "_blocks"] = nblocks
         result[mode + "_ticks"] = check_insertions(ids, rows, first, last)
-    return result
+    return result, omissions
 
 
 def compare(path, actual):
@@ -365,9 +383,10 @@ def main():
     os.environ["MPLCONFIGDIR"] = str(work / "mpl")
     sys.path.insert(0, str(ROOT))
     tasks = [(work, tech, row) for row in targets for tech in URLS]
-    results = []
+    results, losses = [], []
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        for i, row in enumerate(pool.map(audit, tasks), 1):
+        for i, (row, omissions) in enumerate(pool.map(audit, tasks), 1):
+            losses.append(omissions)
             results.append(row)
             if i % 25 == 0:
                 print(f"Verified {i}/{len(tasks)} locus-platform pairs.", flush=True)
@@ -381,7 +400,9 @@ def main():
     for mode in VIEWS:
         counts = {k: sum(r[f"{mode}_{k}"] for r in results) for k in ("rows", "blocks", "ticks")}
         lost = sum(0 == r[f"{mode}_exact"] < r["full_exact"] for r in results)
+        total, singletons = (sum(x[mode][i] for x in losses) for i in (0, 1))
         print(f"{mode}: {counts}, {lost} panels lost all exact matches during sampling")
+        print(f"{total} pooled indel omissions verified, including {singletons} singletons")
 
 
 if __name__ == "__main__":
