@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "Cite the release used to generate the figure. For development builds, record the exact Git commit as well."
+type: software
+title: "ReadPlate: Haplotype-aware alignment figures for scientific manuscripts"
+authors:
+  - family-names: "Marin"
+    given-names: "Victor"
+    orcid: "https://orcid.org/0009-0000-7439-192X"
+version: "0.1.0"
+date-released: "2026-12-23"
+license: GPL-3.0-or-later
+repository-code: "https://github.com/victormar1/ReadPlate"
+keywords:
+  - bioinformatics
+  - haplotypes
+  - alignment visualization
+  - scientific figures
+  - reproducible research

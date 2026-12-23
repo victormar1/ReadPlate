@@ -1,0 +1,107 @@
+ReadPlate 0.1.0  |  Your first manuscript plate
+
+On Windows, start ReadPlate.cmd without arguments. This guide follows
+the English desktop. Press Ctrl+1 through Ctrl+4 to switch workspaces.
+For setup, see docs/installation.md. For the local browser interface,
+launch ReadPlate Studio.cmd and follow docs/local-studio.md.
+
+1. Try six synthetic panels
+
+   Open Compose and choose A–F example. Panel F magnifies A while
+   keeping the same alignment rows. All six panels share a depth scale.
+   Open Export and check dimensions and warnings. Choose the formats
+   and click Prepare article files. Select an existing parent folder.
+   ReadPlate creates a new subfolder. The files stay on your computer.
+
+2. Open one interval
+
+   In Explore, select New panel. Drop a coordinate-sorted BAM
+   onto the window or use the file picker. An absent index is built in
+   temporary storage. The original source stays in place.
+
+   Enter a 1-based inclusive region such as syn1:1001-1360. Use Contigs
+   to check names or Gene or variant to search a local BED, VCF, GTF
+   or GFF3 file. Choose a transcript, exon and flank as needed.
+
+   Add the matching reference FASTA for base differences. BED3/4 exon
+   features use a zero-based start and an exclusive end. HP1 appears
+   in blue, HP2 in orange and unassigned reads in grey.
+
+   Adding a VCF annotates sites. To assign reads, select WhatsHap and
+   supply a phased VCF and matching FASTA. The supported read span must
+   contain one phase block. Check sample identity and all warnings.
+
+   Adjust Filters and Figure. Choose Render preview (Ctrl+Enter).
+   Use Load to open settings.json. Style only keeps the locus and filters.
+   Archive panel saves the three figures and five companion files.
+
+3. Check what the drawing represents
+
+   Hover over a base for depth. Click to count bases. Drag across a gap
+   to mark a target or enter its precise endpoints in Analyze.
+   Compare up to 16 selected positions. Inspect the reported phase sets.
+   HP1 and HP2 do not establish parental origin.
+
+   Press Ctrl+I (Inspect alignments). Compare the eligible rows with
+   the figure. Select a group, move to a line and choose Pin.
+   Read the CIGAR, strand, MAPQ and phase set. Omitted means the
+   row was left out of the display sample. Use the original panel for
+   base differences. The comparison view omits substitutions.
+
+   This local check rescans the parent interval. If you exceed 20,000
+   alignments or the 16 MiB inspection budget, narrow the parent region
+   and render again. A linked zoom preserves the original selection.
+   Keep inspection screens and worker messages private.
+
+   With the 64 bp example, 78 of 120 eligible HP1 alignments match
+   both deletion boundaries. At the default settings, 32 of the 45
+   displayed HP1 rows match. Report the full counts in the caption.
+
+   In Inspect alignments, choose Locate alert and select the HP1
+   deletion at 1157–1213. All four matching reads were omitted. Use
+   Find… (Ctrl+F) to search by operation, position and length even
+   when no alert was raised. A single observation can go unflagged.
+
+   Internal gaps can mark CIGAR D. Thin bridges denote N. Dots project
+   terminal soft clips. Vertical marks denote insertions. See
+   docs/methods.md and docs/special.md for counting rules.
+
+   Aligners can cut a large deletion into two segments of one read.
+   ReadPlate then warns that supplementary alignments are not counted.
+   Tick Join split reads in Filters. Dashes link the segments.
+
+4. Compose and export
+
+   Add to plate saves the panel settings. Linked zoom preserves the
+   parent selection. In Compose, double-click a panel to edit it,
+   regenerate the preview, choose Replace with preview and recompose.
+
+   Save creates a new revision. Keep the entire revision and its
+   original inputs. To restore it, choose Open and select project.json.
+   Check any warnings about changed files before composing the plate.
+
+   Keep sources.local.json, private revisions and analysis outputs off
+   Git. Inspect titles, coordinates, annotations and legends before
+   sending article files. Use local storage outside sync folders.
+
+5. Verify the original files
+
+   Include SVG in the export. ReadPlate checks aligned blocks, skips,
+   clip projections and full depth in the finished SVG. Inspect labels,
+   insertions, substitutions and each output format at print size.
+   A successful check cannot confirm phase or genotype.
+
+   In PowerShell, try the included synthetic example from the app folder.
+
+   .\ReadPlate.cmd --verify examples\del64 --json
+
+   For your figure, replace examples\del64 with the complete original
+   export folder. This compares all recorded file hashes and reported row
+   counts without reopening the BAM. Preserve trusted reports and save artwork
+   edits separately. See docs/validation.md for limits.
+
+To let an AI assistant make the figure, see docs/ai-assistants.md. Its
+instructions are in AGENTS.md. Check your data rules first.
+
+For automation, see docs/cli.md. For installation checks, use
+Check installation or run .\ReadPlate.cmd --diagnose --json.

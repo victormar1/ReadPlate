@@ -1,0 +1,9 @@
+id	bam	fasta	region	deletion	title	anchor	tolerance
+A	data/ont.bam	data/chr20.fa	chr20:37361629-37362045	37361787-37361886	ONT   /   100 bp target	0	5
+B	data/hifi.bam	data/chr20.fa	chr20:37361629-37362045	37361787-37361886	HiFi   /   100 bp target	0	5
+C	data/ont.bam	data/chr20.fa	chr20:61950890-61951880	61951233-61951537	ONT   /   305 bp target	0	5
+D	data/hifi.bam	data/chr20.fa	chr20:61950890-61951880	61951233-61951537	HiFi   /   305 bp target	0	5
+E	data/ont.bam	data/chr20.fa	chr20:245404-245483	245444-245445	ONT   /   2 bp target	0	5
+F	data/hifi.bam	data/chr20.fa	chr20:245404-245483	245444-245445	HiFi   /   2 bp target	0	5
+G	data/ont.bam	data/chr20.fa	chr20:20295860-20296350	20296017-20296117	ONT   /   101 bp target	0	5
+H	data/hifi.bam	data/chr20.fa	chr20:20295860-20296350	20296017-20296117	HiFi   /   101 bp target	0	5

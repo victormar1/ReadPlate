@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bam binary
+*.bai binary
+*.png binary
+*.ttf binary
+*.pdf binary
+*.svg -text -diff
+examples/data/* -text

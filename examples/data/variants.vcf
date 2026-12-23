@@ -1,0 +1,13 @@
+##fileformat=VCFv4.2
+##source=ReadPlateSimulation
+##contig=<ID=syn1,length=6000>
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=PS,Number=1,Type=Integer,Description="Phase set">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	SYNTHETIC
+syn1	801	.	G	A	60	PASS	.	GT:PS	1|0:801
+syn1	909	.	G	A	60	PASS	.	GT:PS	0|1:801
+syn1	2801	.	T	C	60	PASS	.	GT:PS	0|1:2801
+syn1	2909	.	T	C	60	PASS	.	GT:PS	1|0:2801
+syn1	4801	.	T	C	60	PASS	.	GT:PS	1|0:4801
+syn1	4909	.	A	G	60	PASS	.	GT:PS	1|0:4801
+syn1	5291	.	G	A	60	PASS	.	GT:PS	0|1:4801

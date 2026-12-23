@@ -1,0 +1,65 @@
+# Security and research data
+
+ReadPlate processes BAMs locally. Use only synthetic examples in issues, pull requests, tests and demonstrations. Treat the full contents of a real analysis as sensitive, including outputs that omit read names.
+
+## Reporting a problem
+
+Report a security or privacy concern through **GitHub private vulnerability reporting**. On the repository's main page, open the [Security and quality tab](https://github.com/victormar1/ReadPlate/security) and choose **Report a vulnerability**. Only you and the maintainers can read the report. You need a GitHub account.
+
+If the button is missing, [open an issue](https://github.com/victormar1/ReadPlate/issues) that only asks for a private channel. Leave every detail of the problem out of it.
+
+Include the affected version, platform, interface and impact. Reproduce the problem with a bundled example if possible. Keep identifiers, sequences, private paths, credentials, screenshots and unredacted logs out of the report.
+
+If sensitive material enters a commit or log, stop further transfers, restrict access and tell the maintainers through the same private channel. Follow the relevant incident process and rotate exposed credentials. Deleting a file from the latest commit leaves earlier copies in history, existing clones and backups.
+
+## What stays off GitHub
+
+| Material | Handling |
+| --- | --- |
+| Research inputs, indexes, read names and sample identifiers | Keep them on approved local storage outside the checkout and synced folders. Use a separate private workspace for each analysis. |
+| Figures, labels, captions and coordinates | Inspect every file before sharing. Even a small window can disclose sensitive information. |
+| Project revisions, batch output, logs and screenshots | Keep locally. The source bindings in `sources.local.json` can include file paths, aliases and sample names. |
+| Reports and reusable settings | Check regions, titles, probes and user-entered values before reuse. Removing paths alone cannot anonymize these files. |
+| Inspection screens and worker responses | Keep private. CIGARs, orientations, MAPQ, phase sets and target categories can reveal sample-specific patterns. Avoid recording worker input and output. |
+| Installation caches and offline kits | Keep separate from analysis outputs. Check hashes and the exact source revision before use. |
+
+### Public benchmark boundary
+
+The [HG002 study](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002) and its [100-window extension](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002/expanded) are the only public genomic case included in the repository. The pinned figures, tables and recipes show real public alignment patterns and coordinates. Keep their attribution, source checksums and reuse conditions with them. Both application kits exclude this study and its replay tools.
+
+For an optional replay, follow each study's download and reuse instructions in a separate workspace. Keep its inputs, logs and intermediate files out of Git.
+
+## Local processing
+
+Desktop starts a worker over standard input and output in WSL. Local Studio uses the same worker protocol and opens a temporary listener on `127.0.0.1` at a random port. Rendering requires no external service. Missing indexes are created in working storage. Mounts and sync clients can still transfer files. The Windows installer restricts `.private/`. Source directories, outputs, Git metadata and backups have separate access controls.
+
+**Inspect alignments** rescans the parent interval. The transient response excludes read names, sequence strings, base-quality strings and ranking digests. The saved panel and plate reports omit per-row inspection data but can contain precise event positions, aggregate counts and phase information. The SVG checksum can identify matching copies of a figure.
+
+[Export verification](docs/validation.md#verify-a-saved-export) compares files and counts with the saved report without reopening genomic inputs. Keep a trusted reference copy separately. The check cannot establish authorship or detect coordinated replacement of a bundle and its reports.
+
+After an interruption, inspect `.private/preview-*`, `.private/special-*`, `.private/tmp/` and temporary `.readplate-*` directories near the output. Close active jobs before cleanup. Preserve `.private/annotations/`, original sources and saved revisions needed for replay. ReadPlate provides no secure erasure or additional disk encryption.
+
+### AI assistants
+
+ReadPlate contacts no AI service. If you ask an assistant to run it, that assistant can send commands, coordinates, counts and figures to its provider. `--inspect` and `--json` leave out sample names, read names and sequences, but an assistant with access to your files can open them directly. Follow the rules of your institution. See [AI assistants](docs/ai-assistants.md#before-you-share-patient-data).
+
+### Local Studio sessions
+
+Open **ReadPlate Studio.cmd** on a trusted workstation. A private launch file submits a single-use ticket. Authenticated requests from the original tab use a temporary session key. Neither key appears in the address bar. Picker choices stay with the host. The browser receives session handles, file basenames and scientific results. Local Studio requests no external browser assets and sets no cookies or persistent application storage.
+
+Use a trusted browser profile. Extensions, synchronized clipboards, operating-system file histories and screen capture can expose data. Browser translation and enhanced spell checking send page text to the browser vendor. Local Studio marks its page as untranslatable and turns spell checking off. Do not override these settings on a page that shows patient data. The browser may record a local startup filename or loopback address. The protocol cannot protect against a compromised local account. Do not serve Local Studio to a network, proxy its port or forward it to a remote computer.
+
+Save your work, then choose **End session** to close the companion. Closing the tab requests shutdown. If the tab is gone, press **Ctrl+C** in the companion window or close that window. Unused launch tickets expire after 90 seconds and sessions after 30 minutes without requests. The tab sends requests only during a calculation or while you type, click or scroll, so an unattended session still closes.
+
+Ending the session, by any of these routes, deletes the figures and reports that it rendered into `.private/studio-*`. After a crash, a forced stop or a power cut, the next start deletes them. It never touches the folder of another open companion. The companion reports a folder that has no owner record and leaves it in place. Close every Studio window, then check and delete it yourself.
+
+### Standalone demo
+
+The [online demo](https://readplate.pubmatcher.fr/) uses five embedded synthetic examples and offers no file upload. The web host or proxy can record the initial page request, including the visitor's IP address. Use synthetic annotations only. Downloads can include labels you enter. To avoid a web request, open [demo.html](docs/demo.html) from disk. [Deployment instructions](docs/web-studio.md#hosting-the-synthetic-demo) cover the standalone file only.
+
+## Development and network access
+
+- Installing from source downloads [pinned wheels](wheels.lock) from PyPI. The offline kit needs no download. Preparing the separate [browser test](CONTRIBUTING.md#browser-checks) installs a locked driver from npm.
+- The [repository checks](CONTRIBUTING.md#check-outgoing-history) inspect staged blobs, permitted paths, modes, synthetic fixtures and pinned public derivatives. They flag common credential and private path patterns. They cannot reliably recognize identifying free text. Inspect outgoing metadata, names and messages yourself.
+- The [optional maintainer hooks](CONTRIBUTING.md#optional-private-destination-checks) use GitHub CLI to check the destination before a push. An unconfigured clone or web edit can bypass local checks. Ignored files may still exist in a checkout.
+- The [CI workflow](.github/workflows/ci.yml) runs after transfer on GitHub-hosted Linux and Windows runners. It uses read-only repository permissions, requires no project secrets and includes no publishing or artifact upload step. Keep real inputs and private diagnostic output out of workflow inputs and logs.

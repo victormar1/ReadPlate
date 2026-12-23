@@ -1,0 +1,133 @@
+# Reproducing and checking a figure
+
+ReadPlate counts eligible alignments, selects rows for display and draws those rows. Each step raises a different question.
+
+| Question | Where to check |
+| --- | --- |
+| Did sampling leave out an event? | Compare [eligible and displayed rows](#compare-the-selected-and-eligible-rows) and read the [sampling alerts](#read-the-sampling-alerts). |
+| Are the selected blocks in the right place? | Include SVG and inspect the [geometry checks](#what-export-checks-cover). |
+| Do the saved files still match their reports? | [Verify the complete export](#verify-a-saved-export) against a trusted record. |
+| How closely do the figures match independent counts? | [Replay the synthetic cases](#replay-the-synthetic-cases) or examine the [HG002 benchmarks](#public-hg002-validation). |
+
+## Compare the selected and eligible rows
+
+Render the 64 bp synthetic example in **Explore** on Desktop and choose **Inspect alignments**. Select a group and pin a row to inspect its endpoints, strand, CIGAR, MAPQ, HP, numeric PS when available and position in the figure. **Omitted** means that the row passed the filters but was left out of the drawing. The comparison view omits base substitutions. Use the reference-backed panel and count table for those.
+
+In the default example, 78 of 120 eligible HP1 alignments match both deletion boundaries. The panel shows 32 matches among 45 HP1 rows. Four other HP1 alignments carry a 57 bp deletion at 1157–1213. None appears in the figure. [Find the omitted alignments](first-figure.md#find-the-omitted-57d).
+
+Inspection rescans the parent window locally, including when you preview a linked detail. The preview and source metadata must still match. If they change, render again. Inspection stops above 20,000 eligible alignments or the 16 MiB response budget. Choose a smaller **parent** region if necessary. A linked zoom retains the parent selection. The inspection rows stay out of exported reports.
+
+## Read the sampling alerts
+
+Use **Locate alert** in the alignment inspector to step through supporting rows. To check a pattern independently of alerts, choose **Find…**. Enter the first affected base for D or N, or the preceding base for I, then the operation length. The result counts matching rows across groups before and after sampling. This is an exact CIGAR search on the parent interval. It does not impose target anchors, compare inserted sequences or merge neighboring operations. The minimum insertion length still applies.
+
+Open `analysis.sampling` in [report.json](../examples/del64/report.json) or in each entry of `panels.json`. ReadPlate compares alignments bearing the same CIGAR event in HP1, HP2 and unassigned groups separately. Each alignment counts once per distinct event.
+
+When multiple phase sets occur, including a mixture of known and missing PS tags, look for the optional `ps` on a flag. A flag with `ps` describes one block and HP label. A flag without it uses the pooled group. The same event can appear at both levels. Two opposite changes within blocks can cancel in the pooled counts. Compare `analysis.target.by_ps` with `shown_by_ps` when available. [Worked regression cases](../tests/test_ps_sampling.py)
+
+- D and N use full operation boundaries. I and terminal S use the anchor and length, plus the side for S. The default length thresholds are 5 bp for I and 30 bp for S.
+- The generic comparison uses all eligible and displayed alignments in the parent window for that group. A named deletion gets its own comparison of **exact** matches with the target overlap and anchor rules.
+
+| Report field | How to read it |
+| --- | --- |
+| `full / eligible` and `selected / shown` | Fraction carrying the event before and after display sampling. `delta_pp` gives the latter minus the former in percentage points, or null if no row is shown. |
+| `reason = omitted` | No selected row carries the event. At least two eligible rows carried it in that group, or at least one matched the named deletion exactly. |
+| `reason = shift` | The absolute difference reaches 10 percentage points, inclusive, and the omission rule did not apply. |
+| `flag_count`, `flag_count_by_hp`, `truncated` | Counts cover all detected alerts. The report lists up to 25, prioritizing the named target and omissions. |
+| `incomplete` | At least one screen exceeded its budget. The pooled screen and the combined per-block screen each retain up to 4,096 distinct signatures. Explicit target counts are checked separately. |
+
+These are descriptive thresholds. A singleton may disappear without an alert. If an event matters, inspect all eligible rows, keep the preselected seed and report the full counts. Display fractions cannot establish an allele frequency.
+
+## What export checks cover
+
+When a regular alignment panel or plate includes SVG, ReadPlate reads the finished SVG and independently projects the selected rows into the plotted window. It checks each continuous aligned rectangle by HP and row, including its height and endpoints. Adjacent aligned operations share a rectangle. Real deletion gaps remain empty between blocks. The check also covers N bridges, projected soft clip endpoints, clipping rectangles, and the depth outline and filled areas, including stacked depth by HP. Depth uses all eligible alignments before sampling. Linked details retain their parent row positions, including blank rows. A mismatch stops the export before the staged files are published.
+
+Find the evidence in `report.json → preflight.fidelity`, `plate.json → panels[i].fidelity` and `panels.json → [i].preflight.fidelity`. Each verified entry records the SHA-256 of the entire SVG, row and block counts, skips, projected clips, depth span and drawing tolerances in points. The default tolerance is 0.000003 pt. The horizontal check allows additional floating-point rounding at large reference coordinates. A plate exported without SVG records `not_checked` with reason `svg_not_requested`.
+
+The reference for this check is the analysis in memory. Upstream alignment quality, variant calling, haplotype assignment, sampling representativeness, individual insertion and mismatch symbols, colour, text and obscuration by labels remain outside its scope. The separate additional tracks have their own counting rules. PDF and PNG receive file and dimension checks. Inspect every format at final size.
+
+## Verify a saved export
+
+Keep the complete, original export directory and a trusted copy of its reports. ReadPlate uses `report.json` for one panel or `plate.json` for a plate. It checks every requested PDF, SVG and PNG plus the accompanying files. These include the methods, panel settings and tables for one panel, or the legend, methods and per-panel reports for a plate. Use regular files in a directory containing a single export. Each JSON report has a 64 MiB input limit. From the project root, try the [synthetic example](../examples/del64).
+
+~~~powershell
+.\ReadPlate.cmd --verify examples\del64 --json
+~~~
+
+The command verifies the recorded SHA-256 digests and checks group counts, regions and depth spans. It requires no BAM or reference and exits nonzero on a mismatch. A matching result establishes consistency with those reports. It cannot authenticate coordinated replacement of a bundle and its reports. Matching a PDF or PNG digest does not assess the accuracy of its content. It cannot repeat the geometry check or establish which input produced the figure. To repeat the geometry check, render from the preserved inputs and recipe.
+
+For this example, expect `report.status` to be `matched`, with 90 displayed rows, 201 aligned blocks and 360 depth positions. A plate exported without SVG can pass a digest check without a geometric audit. Keep artwork edits in a separate file. Even a formatting-only SVG change can alter the digest.
+
+## Replay the synthetic cases
+
+Run these commands from a [configured Linux or WSL checkout](installation.md#linux-engine). Choose a fresh output directory for the plate.
+
+~~~bash
+.venv/bin/python -m readplate --diagnose --json
+.venv/bin/python -m readplate --verify examples/del64 --json
+.venv/bin/python -m unittest discover -s tests -q
+.venv/bin/python -m readplate --compose examples/plate.json --out results/verification
+.venv/bin/python -m readplate --verify results/verification --json
+~~~
+
+Compare the six panels with the expected counts for the [synthetic plate](../examples/plate.json). F retains the parent selection from A. Its block count covers only the detail window.
+
+| Panel | Window | Eligible | Displayed | Aligned blocks |
+| --- | --- | ---: | ---: | ---: |
+| A · 64 bp deletion | syn1:1001–1360 | 240 | 90 | 201 |
+| B · 4 bp deletion | syn1:3001–3096 | 240 | 90 | 147 |
+| C · Soft clips | syn1:5001–5420 | 240 | 100 | 166 |
+| D · Without HP tags | syn1:5001–5420 | 240 | 90 | 151 |
+| E · WhatsHap reassignment | syn1:1001–1360 | 240 | 90 | 201 |
+| F · Linked detail of A | syn1:1121–1280 | 240 | 90 | 158 |
+
+On Windows, run `.\tools\check.ps1` for the repository checks, engine suite, Qt workflows, diagnostic and TSV validation. The Qt workflows automate file selection while using the real WSL engine. The unsorted-BAM test intentionally triggers an htslib indexing error. Check the final test result and exit code.
+
+| Check | Expected observation | Evidence |
+| --- | --- | --- |
+| Synthetic references | All five presets regenerate eight matching files each under the pinned environment | [Replay test](../tests/test_reference_panels.py) and [locked files](../examples.lock) |
+| Drawing geometry | Proportional 87 bp and 5 bp gaps, a separate N bridge, partial reads, projected clips and 80% row height | [Coordinates extracted from the SVG](../tests/test_figure_fidelity.py) |
+| Export-time verification | A shifted block, bridge, clip, depth trace or fill fails the check. A linked detail can legitimately contain blank rows. | [SVG audit tests](../tests/test_svg_audit.py) |
+| Depth before sampling | The depth TSV and SVG trace agree with hand-derived per-position counts across 130 bases, including positions beyond the displayed reads | [Independent synthetic CIGAR fixture](../tests/test_figure_fidelity.py) |
+| Sampling | In the 64 bp example, all four eligible HP1 rows carrying a 57 bp deletion are absent at seed 0 | [Example report](../examples/del64/report.json) and [sampling tests](../tests/test_inspection.py) |
+| Split reads | Two records of one read restore the flanking depth and share a row. Microhomology, inversions, duplications and filtered segments follow the [stated rules](methods.md#split-reads) | [Split read tests](../tests/test_split_reads.py) |
+| Annotation and phase | A VCF alone leaves untagged reads grey. WhatsHap assigns groups in the separate phased example | [Phase tests](../tests/test_phasing.py) and [integration tests](../tests/test_plate.py) |
+| File integrity | Exports have the requested dimensions, vector geometry and readable PNG data | [Export checks](../readplate/proof.py) and [negative tests](../tests/test_proof.py) |
+| Local workflows | Project replay, cache invalidation, batch resume, cancellation and selective export | [Engine session](../tests/test_session.py) and [desktop workflows](../tests/studio_flow.py) |
+
+The independent geometry test uses a separate synthetic BAM. The reference replay test catches changes to familiar exports, including incidental differences in fonts, compression or metadata. When bytes differ, inspect the reported filename, compare the numerical evidence and check the rendered result before considering a baseline update. Reproducing a simulation does not establish accuracy on an arbitrary biological sample.
+
+## Public HG002 validation
+
+Both benchmarks use public Oxford Nanopore and PacBio HiFi alignments from HG002 on GRCh38 chromosome 20. They assess how faithfully a figure represents the input alignments. They cannot establish genotype, phase or genome-wide performance.
+
+**Four illustrated windows.** In the [eight-panel comparison](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002), 500 of 511 eligible rows appeared at the default caps. All 1,541 sampled blocks and 1,593 full-view blocks matched the BAM-derived expectations. Depth matched `samtools depth` at all 3,958 positions across both platforms. At the 101 bp benchmark deletion, neither BAM contained a qualifying alignment with that exact CIGAR gap.
+
+**100 windows at three display settings.** The [expanded benchmark](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002/expanded) checked blocks and insertion markers in 600 SVGs. This independent check includes insertion marks beyond the routine export audit. Depth agreed with `samtools depth` at all 47,480 positions counted across the two platforms, once per window and platform.
+
+| View, seed 0 | Displayed rows | Aligned blocks | Insertion marks | Panels retaining an exact match |
+| --- | ---: | ---: | ---: | ---: |
+| Default | 12,172 | 22,982 | 4,643 | 167 / 167 |
+| All eligible rows | 12,362 | 23,413 | 4,717 | 167 / 167 |
+| 12 per group | 4,882 | 8,971 | 1,904 | 164 / 167 |
+
+The denominator includes only the 167 of 200 locus–platform pairs with an exact CIGAR match before sampling. At 12 rows per group, three panels lost their last exact match. Two were singleton insertions below the generic omission threshold. A complete depth trace can therefore accompany a figure that omits an event.
+
+These are recorded benchmark results. To check a specific build, follow the [four-window replay](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002#replay-outside-the-checkout) and [100-window replay](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002/expanded#replay-outside-the-checkout) from a repository checkout. Both require a separate workspace. See the [source datasets and reuse terms](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002#sources-and-reuse). The built-in demos and automated tests use synthetic data.
+
+## Inspect the plate at final size
+
+1. Open `plate.pdf` at the intended print dimensions. Check the 4 bp deletion in B and verify that the boundary variation in A is still visible in F. A linked zoom preserves row order, including rows with no aligned bases inside the detail.
+2. Compare the soft clip projections in C with the unassigned reads in D. Confirm that the legend and the shared depth scale can be read at the final size.
+3. Check `panels.json` for eligible and displayed counts, phase method, phase-set warnings, read filters and export checks. Compare with `legend.txt` and `methods.txt`. Inspect the SVG in the editor used for submission because text metrics can change.
+4. Save the original exports alongside any manually edited version. Document changes to typography, composition or labels.
+
+## Keep a reproducible record
+
+- Record the software tag, `git rev-parse HEAD`, any uncommitted changes, the reference assembly and the versions from `--diagnose --json`. Retain the matching dependency locks.
+- Preserve the original inputs and their indexes privately. Record content digests when exact identity matters. A batch supports `--digest-inputs`. A saved revision uses source size and modification time by default.
+- Keep the recipe, settings, original full reports and methods. Choose the sampling seed before inspection. Document exclusions, anchor and tolerance, and whether the target also contributed to haplotagging.
+- Save the entire revision directory to replay a Studio project. `project.json` references aliases. `sources.local.json` holds private paths and any sample names. `checksums.json` covers revision files. Preserve any required local annotations.
+- Reopen a revision with **Open** or [replay it from the CLI](cli.md). If an integrity check fails, investigate before rebuilding. Match regions and source identities before comparing panels by position.
+
+Use [CITATION.cff](../CITATION.cff) for the tagged release. Include the methodological details needed to reproduce the figure under the applicable data-sharing arrangements.

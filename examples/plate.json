@@ -1,0 +1,11 @@
+{
+  "jobs": [
+    {"demo": "del64", "settings": {"title": "64 bp deletion"}},
+    {"demo": "del4", "settings": {"title": "4 bp deletion"}},
+    {"demo": "clips", "settings": {"title": "Soft clips"}},
+    {"demo": "unphased", "settings": {"title": "Without HP tags"}},
+    {"demo": "whatshap", "settings": {"title": "Reassigned with WhatsHap"}},
+    {"demo": "del64", "zoom": "syn1:1121-1280", "settings": {"title": "64 bp deletion"}}
+  ],
+  "options": {"columns": 2, "width_mm": 180, "panel_height_mm": 46, "dpi": 600, "shared_depth": true, "legend": true}
+}

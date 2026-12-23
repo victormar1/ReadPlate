@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" translate="no" spellcheck="false">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#101214">
+  <meta name="referrer" content="no-referrer">
+  <meta name="google" content="notranslate">
+  <title>ReadPlate Studio</title>
+  <link rel="icon" href="data:image/svg+xml;base64,@ICON@">
+  <style>@CSS@</style>
+</head>
+<body>
+  <header>
+    <div class="brand"><img width="36" height="36" alt="" src="data:image/svg+xml;base64,@ICON@">ReadPlate</div>
+    <nav></nav>
+    <div id="utility"></div>
+  </header>
+  <main>
+    <div id="top"></div>
+    <div id="message" role="status" hidden></div>
+    <div id="panel"></div>
+  </main>
+  <template id="sample"><img src="data:image/png;base64,@SAMPLE@" alt="HP1 / HP2 · syn1:1001–1360"></template>
+  <dialog id="editor" aria-labelledby="editorTitle"></dialog>
+  <dialog id="expiry" role="alertdialog" aria-labelledby="expiryTitle" aria-describedby="expiryText"></dialog>
+  <dialog id="busy" aria-labelledby="statusTitle"><div class="stack"><div class="spinner"></div><h2 id="statusTitle"></h2><p id="step" role="status"></p><button id="cancel" data-do="cancel"></button></div></dialog>
+  <script nonce="@NONCE@">
+  (()=>{"use strict";
+    const config=@CONFIG@
+    @JS@
+  })()
+  </script>
+</body>
+</html>

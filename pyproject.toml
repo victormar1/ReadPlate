@@ -1,0 +1,11 @@
+[tool.ruff]
+target-version = "py310"
+line-length = 108
+extend-exclude = [".desktop", ".venv", ".private", ".runtime", "dist", "build", "results"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+ignore = ["E402"]
+
+[tool.ruff.format]
+line-ending = "lf"

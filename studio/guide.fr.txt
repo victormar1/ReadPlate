@@ -1,0 +1,123 @@
+ReadPlate 0.1.0   •   Votre première planche
+
+Double-cliquez sur ReadPlate.cmd, puis sur Français pour ouvrir une
+nouvelle fenêtre en français. L’autre fenêtre conserve le travail en
+cours. Les exemples livrés sont synthétiques.
+
+Essai en une minute
+
+  1. Ouvrez Composer, puis Exemple A–F. Six panneaux apparaissent.
+     Le détail F reprend exactement les lignes de A. La profondeur
+     utilise la même échelle dans les six panneaux.
+  2. Dans Exporter, vérifiez l’épreuve, la taille et les avertissements.
+     Choisissez PDF, SVG ou PNG puis Préparer les fichiers de l’article.
+     ReadPlate crée un nouveau dossier local. Aucun fichier n’est envoyé.
+  3. Dans Analyser, examinez les effectifs de la démo de 64 pb.
+     Parmi les 120 alignements HP1 éligibles, 78 présentent une délétion
+     aux bornes exactes. Avec les réglages par défaut, 32 des 45 lignes
+     HP1 affichées la présentent. Décrivez le résultat avec les effectifs
+     complets. La figure seule ne donne pas de fréquence allélique.
+
+Relire les alignements
+
+  • Dans Explorer ou Analyser, choisissez Relire les alignements (Ctrl+I).
+    La démo de 64 pb contient 240 lignes éligibles et en affiche 90.
+    Survolez une ligne, cliquez pour la figer et lisez le CIGAR complet.
+    Utilisez le numéro de ligne pour parcourir même les piles très denses.
+    Hors figure isole les lectures retirées par le tirage.
+    Le numéro correspond à la vue de gauche, ou à la figure en mode Figure.
+  • Repérer une alerte ouvre le groupe concerné. Sur la démo, choisissez
+    HP1 et la délétion 1157–1213. La flèche parcourt les quatre lignes
+    porteuses qui manquent à la figure. Le tirage du panneau ne change pas.
+  • Avec Chercher (Ctrl+F), recherchez une opération D, I ou N par position
+    et longueur même si elle n’a pas déclenché d’alerte. Pour D et N,
+    donnez la première base de l’intervalle. Pour I, indiquez la base qui
+    précède l’insertion. Le compteur passe des lignes éligibles qui portent
+    cette opération aux lignes affichées qui la portent.
+  • Dans chaque groupe, une alerte signale la disparition d’une opération
+    D, N, I ou S portée par au moins deux lignes ou un écart de 10 points
+    de pourcentage. Une délétion exacte ciblée est signalée dès la perte
+    de son seul support. Une opération isolée peut passer inaperçue.
+    Les seuils de longueur I et S s’appliquent même sans tracé de ces marques.
+    Jusqu’à 4 096 signatures sont examinées et 25 alertes sont détaillées.
+  • La relecture est locale. Au-delà de 20 000 lignes ou de 16 Mio de
+    données d’inspection, réduisez la fenêtre mère. Aucun identifiant,
+    aucune séquence ni fiche de lecture ne sont enregistrés.
+  • Dans Exporter, le rapport de fidélité décrit les tracés SVG vérifiés
+    à la génération. Pour contrôler les fichiers et les compteurs d’une
+    archive de confiance, lancez ReadPlate.cmd --verify examples\del64
+    en remplaçant le chemin par celui de l’archive complète. Le contrôle
+    ne valide ni le phasage ni le génotype. Les empreintes couvrent
+    tous les formats produits et leurs fichiers annexes.
+
+Préparer un panneau
+
+  • Dans Explorer, cliquez sur Nouveau panneau. Déposez un BAM local
+    trié par coordonnées ou cliquez sur « … ». Un seul échantillon par
+    BAM. Un index absent est créé temporairement sans modifier la source.
+  • Saisissez par exemple syn1:1001-1360, première base 1 et fin incluse.
+    Contigs lit le dictionnaire du BAM. Gène ou variant recherche dans
+    un BED, un VCF, un GTF ou un GFF3 local. Choisissez un transcrit,
+    un exon et une marge si nécessaire.
+  • Ajoutez le FASTA du même assemblage pour afficher les différences
+    de bases et un BED3/4 pour les exons. En BED, début 0 et fin exclue.
+  • Les tags HP du BAM donnent HP1 en bleu et HP2 en orange. Sans HP,
+    les lignes restent grises. Le VCF seul ajoute des repères. Pour une
+    réattribution, choisissez WhatsHap, un VCF phasé et son FASTA.
+    Un seul bloc de phase sur la portée des lectures est pris en charge.
+  • Ajustez Filtres et Figure puis Générer l’aperçu ou Ctrl + Entrée.
+    Charger reprend un fichier settings.json. Style seul garde le locus
+    et les filtres actuels. Archiver le panneau garde les trois images,
+    les tableaux, les réglages, les méthodes et le rapport.
+
+Interroger le dessin
+
+  • Survolez une position pour lire sa profondeur. Cliquez pour compter
+    les bases ou glissez d’une borne à l’autre pour définir une délétion.
+    Saisissez les coordonnées exactes dans Analyser si les bases sont
+    trop rapprochées. Il est possible de comparer jusqu’à 16 positions.
+  • Les blancs internes peuvent correspondre à des délétions D. Les
+    sauts N portent un trait fin. Les pointillés des soft clips indiquent
+    une longueur projetée. Les insertions sont des repères verticaux.
+  • Une grande délétion peut être découpée par l’aligneur en deux
+    segments d’une même lecture. ReadPlate avertit alors que des
+    alignements supplémentaires ne sont pas comptés. Cochez Réunir les
+    lectures scindées dans Filtres. Des tirets relient les segments.
+  • Analyser donne les effectifs avant tirage, les cas partiels et les
+    motifs observés. Consultez les blocs de phase séparément. HP1 et HP2
+    ne désignent pas des parents. Les comptages décrivent les alignements.
+  • Les pistes N, SA et MM/ML utilisent une analyse séparée du BAM
+    initial. Essayez Voir la démo des trois pistes pour comprendre
+    les symboles.
+
+Composer et exporter une planche
+
+  • Ajouter à la planche conserve les réglages du panneau. Zoom lié
+    conserve le tirage de la fenêtre mère. Double-cliquez sur une ligne
+    dans Composer, modifiez-la, régénérez, revenez dans Composer et
+    choisissez Remplacer par l’aperçu. Recomposez la planche.
+  • Enregistrer crée une révision privée. Gardez le dossier entier et
+    les sources d’origine. Pour la reprendre, cliquez sur Ouvrir et
+    sélectionnez project.json. Vérifiez les éventuels avertissements
+    sur les fichiers modifiés avant de recomposer la planche.
+  • Chaque dossier de révision conserve ses chemins dans sources.local.json.
+    Ne remettez jamais ce dossier comme figure d’article. Relisez aussi
+    les titres, libellés, coordonnées et légendes des figures exportées.
+    Travaillez dans un emplacement local privé hors synchronisation.
+
+Confier la figure à un assistant IA
+
+  • Ouvrez votre assistant dans le dossier ReadPlate et envoyez-lui
+    « Lis AGENTS.md et suis-le », puis le chemin du BAM, la région,
+    votre question et le dossier de sortie. Un exemple de message se
+    trouve dans docs/ai-assistants.md.
+  • La plupart des assistants transmettent à leur fournisseur ce qu’ils
+    lisent, y compris les coordonnées et les effectifs. Vérifiez les
+    règles de votre établissement avant d’utiliser des données de patients.
+  • Relisez les nombres, les réglages et les avertissements. Une figure
+    juste peut être accompagnée d’une phrase fausse.
+
+Les raccourcis Ctrl + 1 à 4 ouvrent Explorer, Analyser, Composer et Exporter.
+Vérifier l’installation rejoue un dessin et un vrai haplotagging synthétiques.
+Le moteur utilise WSL. Pour une nouvelle copie, lisez docs/installation.md.
+Les commandes reproductibles sont dans docs/cli.md. Voir aussi README.md.

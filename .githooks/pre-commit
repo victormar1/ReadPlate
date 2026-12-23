@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+if [ -x .desktop/Scripts/python.exe ]; then
+    exec .desktop/Scripts/python.exe -B tools/repo_check.py
+fi
+exec python3 -B tools/repo_check.py

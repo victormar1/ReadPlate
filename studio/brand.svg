@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="ReadPlate">
+  <rect x="1" y="1" width="62" height="62" rx="9" fill="#c2fb50"/>
+  <g fill="#101214" transform="translate(6 0) skewX(-9)">
+    <path d="M10 12H43L50 19H10ZM10 23H25V30H10ZM34 23H50V30H34ZM10 34H50L43 41H10ZM10 45H25V52H10ZM32 45H44L51 52H39Z"/>
+  </g>
+</svg>

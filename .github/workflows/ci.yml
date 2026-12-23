@@ -1,0 +1,94 @@
+name: Synthetic checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: readplate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Linux engine, figure fidelity and browser workflows (Python ${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.10"]
+    env:
+      MPLBACKEND: Agg
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Check tracked paths and synthetic file hashes
+        run: python -B tools/repo_check.py --all
+      - name: Check each new commit, including merged work
+        if: github.event_name != 'workflow_dispatch'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          TIP: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python -B tools/push_check.py --range "$BASE" "$TIP"
+      - name: Check formatting and lint
+        run: |
+          python -m pip install --no-deps --only-binary=:all: --require-hashes -r quality.lock
+          ruff check --no-cache desktop.py readplate studio tests tools
+          ruff format --check --no-cache desktop.py readplate studio tests tools
+      - name: Bootstrap the pinned Linux engine
+        run: PYTHON=python bash setup-linux.sh
+      - name: Test the engine and exported geometry
+        run: .venv/bin/python -m unittest discover -s tests -q
+      - name: Test Local Studio and the offline demo in Chrome with synthetic inputs
+        run: python -B tools/browser_test.py --install
+      - name: Exercise the CLI and check the synthetic batch
+        run: |
+          .venv/bin/python -B tests/cli_flow.py
+          .venv/bin/python -m readplate --diagnose --json
+          .venv/bin/python -m readplate --verify examples/del64 --json
+          .venv/bin/python -m readplate --batch examples/batch.tsv --validate-only
+          git diff --exit-code --stat
+          git diff --cached --exit-code --stat
+
+  windows:
+    name: Windows desktop environment and launcher (without WSL)
+    runs-on: windows-2025
+    timeout-minutes: 15
+    env:
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUTF8: "1"
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Check tracked paths and synthetic file hashes
+        run: python -B tools/repo_check.py --all
+      - name: Download the pinned Windows wheels
+        run: python -I -B tools/fetch_wheels.py --windows-only
+      - name: Install the desktop environment
+        run: python -I -B tools/install.py --desktop
+      - name: Test the launcher, Studio host and offscreen desktop window
+        run: >-
+          .desktop/Scripts/python.exe -B -m unittest -q
+          tests.test_badges tests.test_bootstrap tests.test_desktop_language tests.test_doc_links
+          tests.test_git_policy tests.test_kit tests.test_locus tests.test_messages
+          tests.test_projects tests.test_repository tests.test_webhost
+      - name: Check that the source tree is unchanged
+        run: git diff --exit-code --stat

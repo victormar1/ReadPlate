@@ -1,0 +1,101 @@
+{
+  "jobs": [
+    {
+      "bam": "data/ont.bam",
+      "fasta": "data/chr20.fa",
+      "settings": {
+        "region": "chr20:37361629-37362045",
+        "deletion": "37361787-37361886",
+        "title": "ONT   /   100 bp target",
+        "anchor": 0,
+        "tolerance": 5
+      }
+    },
+    {
+      "bam": "data/hifi.bam",
+      "fasta": "data/chr20.fa",
+      "settings": {
+        "region": "chr20:37361629-37362045",
+        "deletion": "37361787-37361886",
+        "title": "HiFi   /   100 bp target",
+        "anchor": 0,
+        "tolerance": 5
+      }
+    },
+    {
+      "bam": "data/ont.bam",
+      "fasta": "data/chr20.fa",
+      "settings": {
+        "region": "chr20:61950890-61951880",
+        "deletion": "61951233-61951537",
+        "title": "ONT   /   305 bp target",
+        "anchor": 0,
+        "tolerance": 5
+      }
+    },
+    {
+      "bam": "data/hifi.bam",
+      "fasta": "data/chr20.fa",
+      "settings": {
+        "region": "chr20:61950890-61951880",
+        "deletion": "61951233-61951537",
+        "title": "HiFi   /   305 bp target",
+        "anchor": 0,
+        "tolerance": 5
+      }
+    },
+    {
+      "bam": "data/ont.bam",
+      "fasta": "data/chr20.fa",
+      "settings": {
+        "region": "chr20:245404-245483",
+        "deletion": "245444-245445",
+        "title": "ONT   /   2 bp target",
+        "anchor": 0,
+        "tolerance": 5
+      }
+    },
+    {
+      "bam": "data/hifi.bam",
+      "fasta": "data/chr20.fa",
+      "settings": {
+        "region": "chr20:245404-245483",
+        "deletion": "245444-245445",
+        "title": "HiFi   /   2 bp target",
+        "anchor": 0,
+        "tolerance": 5
+      }
+    },
+    {
+      "bam": "data/ont.bam",
+      "fasta": "data/chr20.fa",
+      "settings": {
+        "region": "chr20:20295860-20296350",
+        "deletion": "20296017-20296117",
+        "title": "ONT   /   101 bp target",
+        "anchor": 0,
+        "tolerance": 5
+      }
+    },
+    {
+      "bam": "data/hifi.bam",
+      "fasta": "data/chr20.fa",
+      "settings": {
+        "region": "chr20:20295860-20296350",
+        "deletion": "20296017-20296117",
+        "title": "HiFi   /   101 bp target",
+        "anchor": 0,
+        "tolerance": 5
+      }
+    }
+  ],
+  "options": {
+    "columns": 2,
+    "width_mm": 190,
+    "panel_height_mm": 50,
+    "dpi": 600,
+    "shared_depth": false,
+    "legend": true,
+    "title": "HG002   /   GRCh38   /   Chromosome 20"
+  }
+}

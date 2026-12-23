@@ -1,0 +1,238 @@
+# Command-line guide
+
+The CLI is optional. We recommend it for manuscript figures, repeated analyses and pipelines. [Desktop](../Guide.txt) and [Local Studio](local-studio.md) can also save a private revision that you can [replay here](#replay-a-studio-revision).
+
+Run the examples from the ReadPlate directory after [installation](installation.md). They use only the [synthetic fixtures](../examples/data). In PowerShell, `.\ReadPlate.cmd` launches the desktop without arguments and runs the CLI with arguments. On Linux or in WSL, use `.venv/bin/python -m readplate` and forward slashes.
+
+[Counting rules](methods.md) · [Sampling alerts](validation.md#read-the-sampling-alerts) · [Additional tracks](special.md) · [Plate recipe](../examples/plate.json) · [Batch template](../examples/batch.tsv)
+
+## Render, replay and verify
+
+Choose one shell. Start with two unused output directories. The second command reuses the saved settings and supplies the same synthetic inputs explicitly.
+
+**Windows PowerShell**
+
+~~~powershell
+.\ReadPlate.cmd --demo del64 --out results/original
+.\ReadPlate.cmd --config results/original/settings.json --bam examples/data/demo.bam --fasta examples/data/reference.fa --bed examples/data/exons.bed --out results/replay
+.\ReadPlate.cmd --verify results/replay --json
+~~~
+
+**Linux or WSL**
+
+~~~bash
+.venv/bin/python -m readplate --demo del64 --out results/original
+.venv/bin/python -m readplate --config results/original/settings.json \
+  --bam examples/data/demo.bam --fasta examples/data/reference.fa \
+  --bed examples/data/exons.bed --out results/replay
+.venv/bin/python -m readplate --verify results/replay --json
+~~~
+
+Look for `report.status` equal to `matched`, 90 displayed rows out of 240 and 201 aligned blocks. Open `results/replay/figure.pdf` to see the panel. Verification checks the saved bundle. To compare the two runs, compare the files themselves. The [CLI test](../tests/cli_flow.py) checks all eight files byte for byte within the same installation.
+
+## Check the installation
+
+~~~powershell
+.\ReadPlate.cmd --version
+.\ReadPlate.cmd --diagnose --json
+.\ReadPlate.cmd --help
+~~~
+
+A successful diagnostic returns `ok: true` with both `report.render` and `report.whatshap` true. It renders two synthetic panels with PDF, SVG and PNG output, checks the expected group counts and exact deletion count, and runs WhatsHap on a BAM without HP tags. The diagnostic uses temporary local files.
+
+## Verify an existing export
+
+~~~powershell
+.\ReadPlate.cmd --verify examples\del64
+.\ReadPlate.cmd --verify examples\del64 --json
+~~~
+
+Give `--verify` a complete, trusted panel or plate directory. ReadPlate checks SHA-256 hashes for the requested graphics, legend and supporting files against the report. It also checks the consistency of panel counts without opening the sources. Check `unverified_formats` for any graphics without a recorded hash. A mismatch returns a nonzero exit code. Keep edited artwork separately. To repeat the geometry checks against the analysis, render a fresh export from your inputs. See [verification limits](validation.md#verify-a-saved-export).
+
+For `examples\del64`, expect `ok` to be true and `report.status` to be `matched`. The first entry in `report.panels` summarizes 90 displayed rows out of 240 eligible alignments, 201 aligned blocks and 360 depth positions. Six sampling alerts coexist with a matching SVG. They describe the effects of row selection.
+
+## Look before drawing
+
+~~~powershell
+.\ReadPlate.cmd --inspect --bam examples\data\demo.bam
+.\ReadPlate.cmd --inspect --bam examples\data\demo.bam --region syn1:1001-1360
+~~~
+
+`--inspect` draws nothing and saves nothing. With a BAM alone, it lists the first 100 contigs and says whether an index exists. It names the assembly if chromosome 1 has the length used in GRCh38, GRCh37, T2T-CHM13v2.0, GRCm39 or GRCm38.
+
+With a region, it also counts the eligible alignments of each group and lists the deletions of 20 bp or more seen on at least two alignments. It considers D operations and the gaps between [split segments](methods.md#split-reads). Deletions that overlap by more than half of both lengths are listed together under their most frequent boundaries. Each entry ends with the options that draw it. The list describes the reads. It is not a variant call.
+
+`--mapq` and the `--exclude-*` filters apply here as they do to a figure.
+
+## Render a panel
+
+~~~powershell
+.\ReadPlate.cmd --demo del64 --out results\panel-A
+.\ReadPlate.cmd --demo del4 --zoom syn1:3040-3070
+.\ReadPlate.cmd --demo clips --per-hp 30 --depth-by-hp --depth-scale
+.\ReadPlate.cmd --bam examples\data\demo.bam --region syn1:1001-1360
+~~~
+
+For a region with annotations, deletion support and base observations, run the following command.
+
+~~~powershell
+.\ReadPlate.cmd --bam examples\data\demo.bam --fasta examples\data\reference.fa --bed examples\data\exons.bed --region syn1:1001-1360 --deletion 1157-1220 --anchor 5 --tolerance 2 --probes "1120,1190,1300" --title "Synthetic deletion"
+~~~
+
+The Windows launcher resolves relative command-line paths from its own directory. Quote paths containing spaces, titles and comma-separated lists. Use a period as the decimal separator. Use local paths on private storage. URLs and UNC paths are rejected.
+
+**Choose a new directory for `--out`.** Render, compose, track and batch commands create a timestamped directory under `results` when the option is omitted. Only a batch with `--resume` can reuse an existing output directory.
+
+Open `report.json` after rendering. Under `analysis.sampling`, compare `full / eligible` with `selected / shown` for flagged events. Check `incomplete` and `truncated` before drawing conclusions. Under `preflight.fidelity`, inspect the row, block and depth counts checked against the SVG. The [validation guide](validation.md#read-the-sampling-alerts) explains each threshold and scope.
+
+### Panel settings
+
+| Option | Default and use |
+|---|---|
+| `--region` | `contig:start-end`, 1-based inclusive, up to 100,000 bp. Match the exact BAM contig name. |
+| `--bam`, `--fasta`, `--bed`, `--vcf` | A sorted single-sample BAM is required outside demos. Optional inputs add a reference, a feature track and site anchors. |
+| `--mapq` | Minimum mapping quality, 20. Use `--exclude-duplicates`, `--exclude-qcfail` and `--exclude-mapq255` to tighten filtering. |
+| `--split-reads` | Off. Count supplementary alignments and draw the segments of one read on a shared row. Use it for deletions too large for a single alignment. See [split reads](methods.md#split-reads). |
+| `--per-hp`, `--unphased`, `--seed` | Display cap per HP, 45. The unassigned cap is automatic unless supplied. Seed defaults to 0. Depth uses all eligible alignments. |
+| `--deletion`, `--anchor`, `--tolerance` | Target interval `start-end` within the window, required aligned flank length on each side and allowed endpoint discrepancy for a separate near-match count. Both thresholds default to 0 bp. |
+| `--probes` | One to 16 distinct positions within the window. Pair counts require callable bases on the same alignment. |
+| `--min-depth`, `--min-alt`, `--min-fraction`, `--min-baseq` | Mismatch thresholds. Defaults are 20 callable bases, 5 combined non-reference bases, fraction 0.10 and base quality 0. Requires FASTA. |
+| `--min-clip`, `--min-ins`, `--clip-after` | Show terminal soft clips from 30 bp and insertions from 5 bp. An optional guide marks the boundary after a specified base. |
+| `--zoom` | Subregion on the same contig. Rows and analysis counts come from the parent region. A row can have no aligned bases in the detail. |
+| `--depth-by-hp`, `--depth-scale`, `--depth-max` | Stack groups, display the scale or set a ceiling. A ceiling below the observed peak is rejected. |
+| `--width-mm`, `--height-mm`, `--dpi` | Defaults of 90 × 44.5 mm and 600 dpi. The PNG is limited to 45 million pixels per panel. |
+| `--row-fill`, `--font-pt`, `--tick-step` | Relative row height (default 0.8), font size in points and axis interval in bases. |
+| `--hp1`, `--hp2`, `--grey`, `--grayscale` | Quote colors such as `"#1F77B4"`. In grayscale, use the base tables to distinguish substitutions. |
+
+Use `--no-clips`, `--no-insertions`, `--no-mismatches` or `--no-labels` to disable individual layers. See [settings.py](../readplate/settings.py) for all field names, types and bounds.
+
+### Reuse a configuration
+
+~~~powershell
+.\ReadPlate.cmd --config examples\del64\settings.json --bam examples\data\demo.bam --fasta examples\data\reference.fa --bed examples\data\exons.bed --width-mm 88 --font-pt 6 --dpi 600
+~~~
+
+`settings.json` includes the region and its guides. Supply source paths again. If changing regions, remove or update any target, probes and clip guide in a private copy of the preset. Supply a linked zoom separately. Explicit flags override preset values. JSON uses underscores where CLI names use hyphens, as in `depth_by_hp` and `--depth-by-hp`. A demo accepts setting overrides but cannot be combined with `--config` or input files.
+
+### Files to keep
+
+| Panel output | Use |
+|---|---|
+| `figure.pdf`, `figure.svg`, `figure.png` | Vector PDF for print, editable SVG and raster preview or submission. Check SVG fonts on the destination system. |
+| `settings.json`, `methods.txt` | Reusable panel settings and an English methods record. |
+| `report.json` | Versions, phase method, index status, eligible and displayed counts, exclusions, observations under `analysis` and rendering checks under `preflight`. |
+| `depth.tsv`, `mismatches.tsv` | Total depth at each base, plus per-group depth where phase sets permit. A separate table lists callable A/C/G/T counts at retained mismatch sites. |
+
+## Distinguish annotation from assignment
+
+~~~powershell
+.\ReadPlate.cmd --demo unphased
+.\ReadPlate.cmd --demo whatshap
+.\ReadPlate.cmd --bam examples\data\untagged.bam --region syn1:1001-1360 --phase whatshap --fasta examples\data\reference.fa --vcf examples\data\variants.vcf --no-annotate-vcf
+~~~
+
+The first demo shows VCF anchors on a BAM without HP tags. The second runs WhatsHap. The final command supplies the files explicitly and hides the VCF diamonds. In the default `--phase hp` mode, adding a VCF leaves BAM assignments unchanged.
+
+`--phase whatshap` requires a matching reference and phased VCF. Choose `--sample` for a multi-sample VCF. Only one phase block is accepted across the eligible read span. The source BAM stays untouched. See the [marker and read group requirements](methods.md#haplotype-assignment-and-annotation) before enabling `--ignore-rg`.
+
+To check dependence on the target, add `--exclude-target` in WhatsHap mode. This removes markers whose REF overlaps `--deletion` or, without a deletion, the first listed probe. See `phase.excluded_markers` and `phase.comparison` in the report. The operation fails if no informative marker remains.
+
+## Render additional tracks
+
+~~~powershell
+.\ReadPlate.cmd --demo-tracks --out results\tracks
+.\ReadPlate.cmd --special --bam examples\data\demo.bam --region syn1:1001-1360 --mapq 20 --min-ml 128 --out results\empty-tracks
+~~~
+
+The dedicated synthetic demo exercises reference skips, reciprocal supplementary segments and explicit MM/ML annotations. The ordinary deletion example in the second command has no displayable observations on these tracks. See [additional tracks](special.md) for counting rules and display limits.
+
+## Validate and resume a batch
+
+~~~powershell
+.\ReadPlate.cmd --batch examples\batch.tsv --validate-only
+.\ReadPlate.cmd --batch examples\batch.tsv --out results\series --digest-inputs
+.\ReadPlate.cmd --batch examples\batch.tsv --out results\series --digest-inputs --resume
+~~~
+
+A UTF-8 TSV describes one panel per row. The following example uses literal tabs. If saved in the project root, its file paths point to the supplied fixtures.
+
+~~~text
+id	bam	fasta	region	deletion	zoom
+A	examples/data/demo.bam	examples/data/reference.fa	syn1:3001-3096	3052-3055	syn1:3040-3070
+~~~
+
+Use absolute paths or paths relative to the TSV. The [bundled batch](../examples/batch.tsv) uses `demo` in place of input files. Settings use JSON field names. Leave cells blank for defaults and use `true` or `false` for booleans. Optional `id` values are case-insensitively unique ASCII aliases of 1–48 characters, starting with a letter or digit and allowing hyphens and underscores thereafter. Keep aliases generic.
+
+Validation checks every row, settings, paths and BAM dictionary bounds before rendering. Other compatibility and phasing checks occur during analysis. A failed render leaves successful panels available. Inspect `batch.json` for the TSV digest, ordering, progress and row errors. Changes to the TSV during a run make that run incomplete. Resume with the desired TSV. Removed aliases and failed replacements stay out of the active results.
+
+A resumed batch reuses a panel only if the job, ReadPlate version, source and index metadata, and hashes of all eight products match. `--digest-inputs` additionally computes full SHA-256 hashes of the source files and their indexes, which can take time on large BAMs. Once enabled this mode persists on resume. Run a single writer per output directory. Changes produce a new panel directory and preserve earlier results.
+
+## Compose a vector plate
+
+~~~powershell
+.\ReadPlate.cmd --compose examples\plate.json --out results\plate-A-F
+~~~
+
+The [A–F recipe](../examples/plate.json) combines five examples and a linked detail. To create a two-panel plate with a shared legend, save the following as `plan.json` and run `.\ReadPlate.cmd --compose plan.json --out results\detail`.
+
+~~~json
+{
+  "jobs": [
+    {"demo": "del64"},
+    {"demo": "del64", "zoom": "syn1:1121-1280"}
+  ],
+  "options": {
+    "columns": 2, "width_mm": 180, "panel_height_mm": 46, "dpi": 600,
+    "shared_depth": true, "legend": true, "title": "Synthetic alignments",
+    "formats": ["pdf", "svg"]
+  }
+}
+~~~
+
+Supply 1–26 jobs and 1–4 columns. A file-based job accepts `bam`, optional `fasta`, `bed`, `vcf` and `sample`, and a `settings` object including `region`. Put `zoom` alongside `settings`. The JSON file's directory anchors relative paths. For a linked parent and detail, keep sources, scientific settings and seed identical. A shared legend requires compatible palettes. With `shared_depth` disabled, compare numeric depth maxima across panels.
+
+The default formats are `plate.pdf`, `plate.svg` and `plate.png`. The example above selects only the two vector formats. The output `plate.json` describes layout and `panels.json` contains panel settings and reports. Retain the **input recipe** separately for replay. `legend.txt` and `methods.txt` are in English.
+
+Each entry of `panels.json` includes the parent-window sampling audit at `analysis.sampling` and the plotted-window SVG result at `preflight.fidelity`. The same SVG result appears under `panels[i].fidelity` in `plate.json`. All panels share the whole plate's SVG digest. Omitting SVG sets `status` to `not_checked`.
+
+### Replay a Studio revision
+
+Use **Compose → Save** in Desktop or **Save revision** in Local Studio. Keep the entire revision together, including `project.json`, `sources.local.json` and `checksums.json`. Preserve the original source files and any referenced local annotations. The CLI checks revision integrity and input metadata before rendering. A warning blocks automatic replay. Open the revision in the desktop app to inspect differences.
+
+~~~powershell
+$revision = Read-Host "Full path to project.json"
+.\ReadPlate.cmd --compose "$revision" --out results\studio-replay
+~~~
+
+## Automate locally
+
+### Read the JSON answer
+
+Use `--json` on a run to return structured output on stdout. Check the process exit code, the `ok` field, warnings and any per-row errors. A failure gives a `code` and an `error` that names the option to correct without repeating its value.
+
+| Field | Content |
+|---|---|
+| `ok` | `true` if the command succeeded |
+| `out` | The output directory, for commands that write files |
+| `summary` | For a panel, eligible and displayed counts, excluded alignments, target counts per group, warnings and a draft `caption` |
+| `report` | The full report, as saved in `report.json` |
+
+`summary.target` gives five counts per group. `matching` adds exact deletions, near matches within `--tolerance` and joined segments that match the target. `other_deletion` has other boundaries, `no_deletion` is aligned across the interval and `undetermined` covers partial, complex, skipped and unanchored alignments. Together they equal `overlapping`. The [counting rules](methods.md#deletion-support) define each class. With several phase sets, the counts are given for `all` groups together.
+
+For an AI assistant, see [AI assistants](ai-assistants.md).
+
+Keep logs private. Titles, coordinates, aliases and aggregates can be sensitive even in reports without read identifiers.
+
+The desktop uses a local JSON Lines worker in WSL. Start it with `.venv/bin/python -u -m readplate --worker`. Send one UTF-8 object per line, each with a unique string or integer `id` and an `op`. The worker echoes the ID on progress messages and on the final response containing `ok`. A failed request includes `code` and `error`. Messages are in English by default. Set `READPLATE_LANG=fr` in the worker's environment for French.
+
+~~~jsonl
+{"id":1,"op":"inspect","bam":"examples/data/demo.bam"}
+{"id":2,"op":"render","job":{"bam":"examples/data/demo.bam","settings":{"region":"syn1:1001-1360","deletion":"1157-1220"},"out":"results/worker-panel"}}
+{"id":3,"op":"clear"}
+~~~
+
+`render` takes `out` inside `job`. Other operations take the destination at the request root. `compose` accepts `jobs` and `options` with actual source paths in place of the CLI's demo shorthand. `batch` takes `manifest` and optional `resume`, `digest_inputs` and `validate_only`. `special` takes `bam`, `region` and optionally `mapq`, `min_ml` and `dpi`. `diagnose` runs the two synthetic checks.
+
+For private row inspection, use the same worker session. After a successful `render`, send `op: "inspect_rows"` with a fresh request ID, the matching `job` and the returned `inspection_token` at the request root. This rescans the parent region. It can return up to 20,000 eligible alignments within a 16 MiB budget. Keep the transient response private and disable logging of request and response bodies. Use `inspect` for the contig list alone.
+
+Requests run sequentially. Send `{"id":3,"op":"cancel"}` to cancel an active or queued request with that ID. `clear` drops cached session data. Close stdin to exit after pending work finishes.

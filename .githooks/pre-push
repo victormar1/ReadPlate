@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+if [ -x .desktop/Scripts/python.exe ]; then
+    exec .desktop/Scripts/python.exe -B tools/push_check.py "$1" "$2"
+fi
+exec python3 -B tools/push_check.py "$1" "$2"

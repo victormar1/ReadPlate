@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+if [ -x .desktop/Scripts/python.exe ]; then
+    .desktop/Scripts/python.exe -B tools/repo_check.py --message "$1"
+else
+    python3 -B tools/repo_check.py --message "$1"
+fi
+head -n 1 "$1" | grep -Eq '^(feat|fix|docs|test|build|chore|ci|refactor|perf|style|revert)(\([A-Za-z0-9._/-]+\))?!?: .{3,100}$|^(Merge |Revert |fixup! |squash! )' || {
+    echo 'ReadPlate: use a Conventional Commits subject such as "feat(plot): add shared axes".' >&2
+    exit 1
+}
