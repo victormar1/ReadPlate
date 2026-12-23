@@ -177,10 +177,11 @@ def independent_depth(path, region, groups, first, last):
     cmd = ["samtools", "depth", *flags, "-r", region, path]
     raw = subprocess.run(cmd, check=True, capture_output=True, text=True).stdout.splitlines()
     require(len(raw) == last - first, "Incomplete samtools output")
+    contig = region.split(":")[0]
     total = []
     for pos, line in enumerate(raw, first + 1):
         chrom, base, depth = line.split()
-        require(chrom == CHROM and pos == int(base), "Bad samtools coordinate")
+        require(chrom == contig and pos == int(base), "Bad samtools coordinate")
         total.append(int(depth))
     by_hp = {hp: [0] * len(raw) for hp in GROUPS}
     for hp, reads in groups.items():
@@ -201,11 +202,11 @@ def indels(read):
             cursor += size
 
 
-def check_insertions(ids, rows, first, last):
+def check_insertions(ids, rows, first, last, prefix="panel-1-"):
     """Independently recover every visible insertion marker's span and row."""
     from verify_hg002 import frame, points
 
-    left, right, top, base = frame(ids["panel-1-alignments"])
+    left, right, top, base = frame(ids[prefix + "alignments"])
     pitch = (base - top) / max(len(rows), 12)
     scale = (right - left) / (last - first)
     half = max(0.44, (last - first) / 670)
@@ -219,7 +220,7 @@ def check_insertions(ids, rows, first, last):
                 if a <= pos <= b:
                     expected.append((i, max(a, pos - half), min(b, pos + half)))
                     break
-    paths = ids.get("panel-1-base-and-insertion-marks", [])
+    paths = ids.get(prefix + "base-and-insertion-marks", [])
     require(len(paths) == len(expected), "Wrong number of insertion marks")
     for path, (row, a, b) in zip(paths, expected):
         xx, yy = zip(*points(path))

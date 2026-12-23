@@ -18,6 +18,7 @@ try {
     $python = '.\.desktop\Scripts\python.exe'
     $distro = if ($env:READPLATE_WSL) { $env:READPLATE_WSL } else { 'Ubuntu' }
     $sourceTree = @('desktop.py', 'readplate', 'studio', 'tools', 'tests')
+    if (Test-Path -LiteralPath 'validation/atlas') { $sourceTree += 'validation/atlas' }
     if (Test-Path -LiteralPath '.git') {
         Write-Host 'Checking Git and synthetic fixtures'
         Invoke-ReadPlateCheck 'git' @('diff','--check')

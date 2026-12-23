@@ -72,11 +72,14 @@ class KitTest(unittest.TestCase):
         if command == "rev-parse":
             return self.head.encode()
         if command == "show":
+            if args == (self.head + ":README.md",):
+                return b"# ReadPlate\n![Public panels](validation/atlas/overview.png)\n[Atlas](validation/atlas/README.md)\n"
             self.assertEqual(args, (self.head + ":readplate/__init__.py",))
             return APP
         self.assertEqual(command, "archive")
         self.assertIn(self.head, args)
         self.assertIn("--prefix=" + NAME + "/", args)
+        self.assertIn(":(exclude,top)README.md", args)
         for path in ("validation/", "tools/verify_hg002.py", "tools/benchmark_hg002.py"):
             self.assertIn(":(exclude)" + path, args)
         stream = io.BytesIO()
@@ -98,6 +101,9 @@ class KitTest(unittest.TestCase):
                     revision = NAME + "/REVISION.txt"
                     self.assertEqual(archive.namelist().count(revision), 1)
                     self.assertEqual(archive.read(revision), (self.head + "\n").encode())
+                    readme = archive.read(NAME + "/README.md").decode()
+                    self.assertNotIn("overview.png", readme)
+                    self.assertIn(f"/blob/{self.head}/validation/atlas/README.md)", readme)
                     self.assertEqual(NAME + "/wheels/" + kit.PIP in archive.namelist(), kind == "offline")
                     self.assertEqual(archive.read(NAME + "/LICENSE"), self.files["LICENSE"])
                     self.assertEqual(NAME + "/THIRD-PARTY.md" in archive.namelist(), kind == "offline")

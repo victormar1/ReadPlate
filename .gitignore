@@ -135,3 +135,27 @@ REVISION.txt
 !/validation/hg002/full.svg
 !/validation/hg002/expanded/targets.tsv
 !/validation/hg002/expanded/results.tsv
+
+# Public atlas. Raw inputs, recipes and working directories stay outside Git.
+/validation/atlas/*
+!/validation/atlas/README.md
+!/validation/atlas/acquire.py
+!/validation/atlas/replay.py
+!/validation/atlas/encode.pdf
+!/validation/atlas/giab.pdf
+!/validation/atlas/overview.pdf
+!/validation/atlas/overview.png
+!/validation/atlas/records.sha256
+!/validation/atlas/results.tsv
+!/validation/atlas/sources.sha256
+!/validation/atlas/split.pdf
+!/validation/atlas/split.png
+!/validation/atlas/SvimAsm00161479.pdf
+!/validation/atlas/SvimAsm00161636.pdf
+!/validation/atlas/SvimAsm00161750.pdf
+!/validation/atlas/SvimAsm00162212.pdf
+!/validation/atlas/SvimAsm00163411.pdf
+!/validation/atlas/SvimAsm00164060.pdf
+!/validation/atlas/SvimAsm00164424.pdf
+!/validation/atlas/SvimAsm00165005.pdf
+!/validation/atlas/targets.tsv

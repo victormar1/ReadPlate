@@ -1,5 +1,6 @@
-"""Synthetic example integrity, licence metadata and the pinned public validation case."""
+"""Synthetic example integrity, licence metadata and the pinned public studies."""
 
+import csv
 import hashlib
 import re
 import struct
@@ -7,7 +8,7 @@ import unittest
 import zlib
 
 from readplate.examples import ROOT
-from tools.repo_check import HG002, check, check_text, locked_examples, verify_example
+from tools.repo_check import ATLAS, ATLAS_FILES, HG002, check, check_text, locked_examples, verify_example
 
 LEAK = "D:" + r"\Someone\study\sample.bam"
 
@@ -20,6 +21,34 @@ def png(*chunks):
 
 
 class RepositoryTest(unittest.TestCase):
+    @unittest.skipUnless((ROOT / "validation").is_dir(), "public studies are excluded from kits")
+    def test_atlas_counts_and_illustrations(self):
+        atlas = ROOT / "validation" / "atlas"
+        with (atlas / "targets.tsv").open(encoding="utf-8", newline="") as stream:
+            targets = list(csv.DictReader(stream, delimiter="\t"))
+        with (atlas / "results.tsv").open(encoding="utf-8", newline="") as stream:
+            rows = list(csv.DictReader(stream, delimiter="\t"))
+        self.assertEqual(len(targets), 18)
+        self.assertEqual(len({t["region"] for t in targets}), 17)
+        self.assertEqual(len(rows), 100)
+        self.assertEqual(len({(r["plate"], r["panel"]) for r in rows}), 100)
+        self.assertEqual(len({r["plate"] for r in rows}), 10)
+        for target in targets:
+            members = [r for r in rows if r["id"] == target["id"]]
+            expected = 10 if target["study"] == "vienna" else 2
+            self.assertEqual(len(members), expected)
+            self.assertEqual(len({r["sample"] for r in members}), expected)
+            for r in members:
+                self.assertEqual((r["region"], r["operation"]), (target["region"], target["op"]))
+                self.assertIn(f"validation/atlas/{r['plate']}.pdf", ATLAS)
+                self.assertLessEqual(int(r["shown_with_op"]), min(int(r["shown"]), int(r["with_op"])))
+                self.assertLessEqual(max(int(r["shown"]), int(r["with_op"])), int(r["eligible"]))
+        columns = "eligible shown positions blocks insertion_marks skip_bridges".split()
+        totals = [sum(int(row[k]) for row in rows) for k in columns]
+        self.assertEqual(totals, [35636, 4026, 464636, 68119, 1212, 4040])
+        doc = (ROOT / "docs" / "validation.md").read_text(encoding="utf-8")
+        self.assertIn("| **100** | " + " | ".join(f"**{n:,}**" for n in totals) + " |", doc)
+
     def test_denies_private_payloads(self):
         for path in (
             "other.bam",
@@ -45,6 +74,13 @@ class RepositoryTest(unittest.TestCase):
             "validation/hg002/standard/plate.svg",
             "validation/hg002/panels.json",
             "validation/other/results.tsv",
+            "validation/atlas/data/ont.bam",
+            "validation/atlas/HG00513.hg38.cram",
+            "validation/atlas/other.pdf",
+            "validation/atlas/overview.svg",
+            "validation/atlas/plate.json",
+            "validation/atlas/extra.tsv",
+            "validation/atlas/extra.py",
         ):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 check(path, b"dummy")
@@ -149,7 +185,11 @@ class RepositoryTest(unittest.TestCase):
         for name in HG002:
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, "unapproved HG002"):
                 check(name, b"other content under an approved name")
-        # Application ZIPs deliberately omit both this study and its verifier.
+        self.assertEqual(len(ATLAS), 18)
+        for name in ATLAS:
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "unapproved atlas"):
+                check(name, b"other content under an approved name")
+        # Application ZIPs deliberately omit the studies and their verifiers.
         if (ROOT / "validation").exists() or (ROOT / ".git").exists():
-            for name in HG002:
+            for name in HG002.keys() | ATLAS_FILES:
                 check(name, (ROOT / name).read_bytes())

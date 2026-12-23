@@ -20,7 +20,8 @@ Start with [your first figure](first-figure.md). It takes one synthetic deletion
 - [Inspect sampling alerts](validation.md#read-the-sampling-alerts) and [find four omitted reads](first-figure.md#find-the-omitted-57d) before interpreting a compact sample.
 - [Verify a saved export](validation.md#verify-a-saved-export) and distinguish checksum agreement from geometric fidelity.
 - [Prepare a manuscript](manuscript.md) with an example caption, a methods paragraph and print checks.
-- [Explore the public HG002 results](validation.md#public-hg002-validation). The study and its replay scripts are separate from the application kit.
+- [Browse 100 public DNA and RNA panels](../README.md#public-long-reads) and [check the measurements](validation.md#public-long-read-atlas). Compare platforms, samples, RNA replicates and split-read settings.
+- [Explore the HG002 sampling benchmarks](validation.md#public-hg002-validation). Public datasets and replay scripts stay separate from the application kits.
 
 ## Project resources
 

@@ -33,6 +33,32 @@ HG002 = {
     "validation/hg002/standard.svg": "22ed5a7f2edb22c7a6837d56093c53f7b7844aedb93cb9c18f604d428b6d1165",
     "validation/hg002/full.svg": "c66f50eed4605e7e046e8fe743f24e62da7f6fd899f4addf4db3ddf38fe1d8a8",
 }
+# Only the reviewed public figures, aggregate tables and input fingerprints.
+ATLAS = {
+    "validation/atlas/encode.pdf": "4a2e95f79564ce7f614601531234b2f53614ae41fbb530f10185e1a7d8bb9507",
+    "validation/atlas/giab.pdf": "9900253f24a78f12807b498aa4a47e43e9d1f4dff1838ebf3cb2765c42c3dfd3",
+    "validation/atlas/overview.pdf": "c530cc1e5e6d0fbca7108257ca16cc0587e8b436cdb3ffeecb9a169cd17dc50a",
+    "validation/atlas/overview.png": "a557517331e4899b46e70eb7ca7dc06ba8bdd7515844ea239315269852395037",
+    "validation/atlas/records.sha256": "cf6f788fbaba825ca5d079b443aa8807679a806bcf4259f23319a85382c96541",
+    "validation/atlas/results.tsv": "72dffa8dae486e8819e8e85c8e2ce5712c72dd98225b0a8792a3340e7b7ca73d",
+    "validation/atlas/sources.sha256": "137851c4ed6e0fcb018ba594333a1a56cf8996b853e9a58c447d6043479664d7",
+    "validation/atlas/split.pdf": "1458baf585fa3c9069bf20dba16d662c9ee35ad820f7fd81eb13dcb6bb7c713c",
+    "validation/atlas/split.png": "c0c940a355a00f71d16feae221ab2b5e719a6f3ab00a381fcb209697b0656133",
+    "validation/atlas/SvimAsm00161479.pdf": "16775a68b01b0597daabaf0f717a83d69b7e8f80b4e55d4243ab15e74d0c9899",
+    "validation/atlas/SvimAsm00161636.pdf": "51e8fff83c11ea5ef860f2de613523b74a0941d2eae49aaa5f45b023e19b79ef",
+    "validation/atlas/SvimAsm00161750.pdf": "265441990684b0db0fc28bcf305f34b8c76e148759455e87714a12eb49943d8f",
+    "validation/atlas/SvimAsm00162212.pdf": "73162538a2ef4461cf91818013513ee12b9c739d13b1ec46a1b9a428b2efc7ba",
+    "validation/atlas/SvimAsm00163411.pdf": "dffcac4ad933e0b2710db733acab5bba43bb5edbc3f82964bd781e1c924149cf",
+    "validation/atlas/SvimAsm00164060.pdf": "e5403f80415a38eaf9a35c9a428c591ea6981c0011647aefa753c024122f78c0",
+    "validation/atlas/SvimAsm00164424.pdf": "4a559f8a1686ab216a386833a244f9bb37853dbc6a181d9b02d9b244ae7f16b3",
+    "validation/atlas/SvimAsm00165005.pdf": "6b7c1b6c667f16cb7efd751330ef07c3717e1f15483828d2947171c0361b5a52",
+    "validation/atlas/targets.tsv": "f7848a134e944b116c5faddf4318afc022d07cab0c6fd4802f902cf5a70f0e93",
+}
+ATLAS_FILES = ATLAS.keys() | {
+    "validation/atlas/README.md",
+    "validation/atlas/acquire.py",
+    "validation/atlas/replay.py",
+}
 FONTS = {
     "studio/fonts/BarlowSemiCondensed-SemiBold.ttf": "bd299f4bc5b44d30be8d42e9bad3a5df7d66af1cd55d0ed72a8b8916360a1424",
     "studio/fonts/IBMPlexMono-Regular.ttf": "6a3412f058c7d8dfd9170c41e85ade48e5156ecb89356110ca57a0a27734af46",
@@ -185,7 +211,10 @@ def check(name, data):
     if name in HG002:
         if hashlib.sha256(data).hexdigest() != HG002[name]:
             raise ValueError("unapproved HG002 derivative")
-    elif not ALLOWED.fullmatch(name) or len(data) > MAX_BLOB:
+    elif name in ATLAS:
+        if hashlib.sha256(data).hexdigest() != ATLAS[name]:
+            raise ValueError("unapproved atlas derivative")
+    elif len(data) > MAX_BLOB or (name not in ATLAS_FILES and not ALLOWED.fullmatch(name)):
         raise ValueError("not a source or approved example")
     check_text(name)
     if name.endswith((".png", ".pdf")):
@@ -233,7 +262,11 @@ def entries(commit=None):
         raise ValueError("missing repository hooks or example lock")
     if not FONTS.keys() <= result.keys():
         raise ValueError("missing interface font or license")
-    if {n for n in result if n.startswith("validation/")} != STUDY:
+    # The original release predates the atlas. Keep its exact file policy
+    # when checking old Git objects, including the initial push.
+    original = result.get("tools/repo_check.py") == "502f9fbeb5a27aede2f90f9d0b308cd680dab863"
+    expected = STUDY if original else STUDY | ATLAS_FILES
+    if {n for n in result if n.startswith("validation/")} != expected:
         raise ValueError("changed public validation file list")
     return result
 

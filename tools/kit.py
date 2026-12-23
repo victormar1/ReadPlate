@@ -149,6 +149,14 @@ def make():
     require_new_directory(destination)
     prefix = name + "/"
     # The public-data validation has its own source terms and stays in the repository.
+    # Keep the catalogue links in the kits without an orphaned inline preview.
+    readme = git("show", head + ":README.md")
+    check("README.md", readme)
+    readme = re.sub(rb"^!\[[^\n]*\]\(validation/atlas/overview\.png\)\r?\n", b"", readme, flags=re.M)
+    readme = readme.replace(
+        b"](validation/atlas/",
+        f"](https://github.com/victormar1/ReadPlate/blob/{head}/validation/atlas/".encode("ascii"),
+    )
     source = git(
         "archive",
         "--format=zip",
@@ -156,12 +164,15 @@ def make():
         head,
         "--",
         ".",
+        ":(exclude,top)README.md",
         ":(exclude)validation/",
         ":(exclude)tools/verify_hg002.py",
         ":(exclude)tools/benchmark_hg002.py",
     )
     links = {}
     with zipfile.ZipFile(io.BytesIO(source)) as archive:
+        if prefix + "README.md" in archive.namelist():
+            raise ValueError("Unexpected duplicate application README.")
         check_metadata(
             version, archive.read(prefix + "CITATION.cff"), archive.read(prefix + "CHANGELOG.md")
         )
@@ -215,6 +226,7 @@ def make():
         kit = tmp / (name + "-offline.zip")
         src.write_bytes(source)
         with zipfile.ZipFile(src, "a") as archive:
+            write_extra(archive, prefix + "README.md", readme, date)
             write_extra(archive, prefix + "REVISION.txt", (head + "\n").encode("ascii"), date)
         shutil.copyfile(src, kit)
         with zipfile.ZipFile(kit, "a") as archive:

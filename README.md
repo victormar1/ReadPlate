@@ -4,7 +4,7 @@
 
 **Turn a BAM file and a genomic interval into a compact, haplotype-aware figure.** ReadPlate draws selected alignments to scale, calculates depth across all eligible reads and lets you inspect omitted rows. Export a vector PDF, editable SVG and high-resolution PNG with the methods and counts.
 
-[**Try the demo**](https://readplate.pubmatcher.fr/) · [Install](docs/installation.md) · [Command line](docs/cli.md) · [AI assistants](docs/ai-assistants.md) · [Local Studio](docs/local-studio.md) · [First figure](docs/first-figure.md) · [Documentation](docs/README.md) · [Methods](docs/methods.md) · [Validation](docs/validation.md) · [Changelog](CHANGELOG.md)
+[**Try the demo**](https://readplate.pubmatcher.fr/) · [100 public panels](#public-long-reads) · [Install](docs/installation.md) · [Command line](docs/cli.md) · [AI assistants](docs/ai-assistants.md) · [Local Studio](docs/local-studio.md) · [First figure](docs/first-figure.md) · [Documentation](docs/README.md) · [Methods](docs/methods.md) · [Validation](docs/validation.md) · [Changelog](CHANGELOG.md)
 
 [![Synthetic 64 bp deletion. Several blue HP1 segments continue into the gap from the right guide. Orange HP2 reads span the target. Depth is calculated before sampling.](examples/del64/figure.png)](examples/del64/figure.pdf)
 
@@ -71,6 +71,20 @@ The [six-panel recipe](examples/plate.json) adds a linked detail that retains th
 - **Phase.** Existing HP tags group reads. A VCF alone annotates sites. Request `--phase whatshap` with a suitable phased VCF and matching reference to reassign reads on a working copy. HP labels are local to phase blocks.
 - **Interpretation.** D leaves a gap, N has a thin bridge and dotted extensions project unaligned sequence. Visible row proportions cannot establish allele frequency or genotype. [Counting rules and limits](docs/methods.md)
 
+## Public long reads
+
+**What does a gap mean?** Compare a deletion in genomic DNA with a reference skip in RNA. The [public atlas](validation/atlas/README.md) contains 100 panels across 17 GRCh38 windows. Each plate pairs the figure with the [counts before and after sampling](validation/atlas/results.tsv).
+
+![Six GRCh38 panels. HG002 on two sequencing platforms, two 1000 Genomes samples at a 6,065 bp deletion target, and two K562 long-read RNA replicates at MYL6.](validation/atlas/overview.png)
+
+| Overview | What to look for | Full plate |
+| --- | --- | --- |
+| A–B · HG002 | Compare the 1,917 bp gap on Oxford Nanopore and PacBio HiFi reads. HP colours follow each file's own tags. | [Four targets on two platforms](validation/atlas/giab.pdf) |
+| C–D · 1000 Genomes | Ten HG00513 alignments contain the exact 6,065 bp CIGAR deletion. None in NA12878 does. Both panels show every eligible primary alignment. | [Ten samples at this locus](validation/atlas/SvimAsm00161479.pdf) |
+| E–F · ENCODE | Thin bridges across MYL6 mark reference skips (`N`). The 90 rows in each panel were selected from 1,323 and 2,003 eligible alignments. | [Six genes in two RNA replicates](validation/atlas/encode.pdf) |
+
+[Overview PDF](validation/atlas/overview.pdf) · [Primary vs split reads](validation/atlas/split.pdf) · [Data sources and citations](validation/atlas/README.md#sources-and-reuse) · [How the figures were checked](docs/validation.md#public-long-read-atlas)
+
 ## How well does the drawing preserve rare events?
 
 In the [100-window public HG002 study](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002/expanded), 167 locus–platform pairs had at least one exact CIGAR match. All 167 retained a match at the default display caps. At 12 rows per group, three lost their last match. The [four-window study](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002) shows the original layouts at two densities. Both studies remain separate from application kits.
@@ -100,6 +114,7 @@ These parts have their own terms.
 | Part | Terms |
 | --- | --- |
 | [Interface fonts](studio/fonts/README.md) | SIL Open Font License 1.1, also for the copies embedded in the demo |
+| [Public long-read atlas](validation/atlas/README.md#sources-and-reuse) | Follow the source-specific terms and credits. The HG002 Oxford Nanopore material is CC BY-NC 4.0. |
 | [HG002 figures and tables](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002) | The [terms of each data source](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002#sources-and-reuse). Oxford Nanopore data are CC BY-NC 4.0, which excludes commercial use. |
 | PyQt5, used by Desktop | GPL v3. It is installed separately. |
 | WhatsHap, used for optional phasing | MIT. It is installed separately and runs as a separate program. |

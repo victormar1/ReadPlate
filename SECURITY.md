@@ -25,7 +25,7 @@ If sensitive material enters a commit or log, stop further transfers, restrict a
 
 ### Public benchmark boundary
 
-The [HG002 study](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002) and its [100-window extension](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002/expanded) are the only public genomic case included in the repository. The pinned figures, tables and recipes show real public alignment patterns and coordinates. Keep their attribution, source checksums and reuse conditions with them. Both application kits exclude this study and its replay tools.
+The [HG002 benchmarks](docs/validation.md#public-hg002-validation) and [public long-read atlas](docs/validation.md#public-long-read-atlas) include real public alignment patterns, coordinates and public dataset identifiers. The repository checks pin the reviewed figures and tables by digest. Keep their attribution, source checksums and reuse conditions with them. Both application kits exclude the public studies and their replay tools. The built-in examples remain synthetic.
 
 For an optional replay, follow each study's download and reuse instructions in a separate workspace. Keep its inputs, logs and intermediate files out of Git.
 

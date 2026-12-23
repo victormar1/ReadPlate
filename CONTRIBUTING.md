@@ -61,7 +61,7 @@ python3 -B tools/repo_check.py --all
 
 The [repository checker](tools/repo_check.py) reads the Git index. It checks allowed paths and modes, likely credentials, local paths and email addresses, including those in PNG and PDF metadata, and the hashes in [examples.lock](examples.lock). Change a fixture hash only after checking the regenerated file, its metadata and its provenance. Use the bytes stored in the Git index.
 
-The [HG002 figures](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002) and [100-window study](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002/expanded) are a separate set of pinned results from public data. Reproduce them outside the checkout. Preserve the source attribution, checksums and reuse conditions. Never stage the alignments, replay workspace or intermediate files.
+The [public long-read atlas](docs/validation.md#public-long-read-atlas), [HG002 figures](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002) and [100-window study](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002/expanded) contain pinned results from public data. Reproduce them outside the checkout. Preserve the source attribution, checksums and reuse conditions. Never stage the alignments, replay workspace or intermediate files. Keep downloads opt-in and out of CI. Review every changed derivative and its metadata before updating the allowlist in `tools/repo_check.py`.
 
 Before pushing, inspect every commit since the intended base. In this example `origin/main` is your up-to-date base. Substitute the corresponding branch if yours differs.
 

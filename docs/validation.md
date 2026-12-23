@@ -7,7 +7,7 @@ ReadPlate counts eligible alignments, selects rows for display and draws those r
 | Did sampling leave out an event? | Compare [eligible and displayed rows](#compare-the-selected-and-eligible-rows) and read the [sampling alerts](#read-the-sampling-alerts). |
 | Are the selected blocks in the right place? | Include SVG and inspect the [geometry checks](#what-export-checks-cover). |
 | Do the saved files still match their reports? | [Verify the complete export](#verify-a-saved-export) against a trusted record. |
-| How closely do the figures match independent counts? | [Replay the synthetic cases](#replay-the-synthetic-cases) or examine the [HG002 benchmarks](#public-hg002-validation). |
+| How closely do the figures match independent counts? | [Replay the synthetic cases](#replay-the-synthetic-cases), [compare public DNA and RNA](#public-long-read-atlas) or examine the [HG002 benchmarks](#public-hg002-validation). |
 
 ## Compare the selected and eligible rows
 
@@ -96,6 +96,36 @@ On Windows, run `.\tools\check.ps1` for the repository checks, engine suite, Qt 
 | Local workflows | Project replay, cache invalidation, batch resume, cancellation and selective export | [Engine session](../tests/test_session.py) and [desktop workflows](../tests/studio_flow.py) |
 
 The independent geometry test uses a separate synthetic BAM. The reference replay test catches changes to familiar exports, including incidental differences in fonts, compression or metadata. When bytes differ, inspect the reported filename, compare the numerical evidence and check the rendered result before considering a baseline update. Reproducing a simulation does not establish accuracy on an arbitrary biological sample.
+
+## Public long-read atlas
+
+The [illustrated atlas](../README.md#public-long-reads) tests whether the drawing reproduces alignments in public files. It covers **100 file–window pairs** in ten plates. The 18 entries in the target list span 17 distinct GRCh38 windows because two collections share the same 2,682 bp target. These purposefully chosen examples include low and high coverage, partial alignments, missing HP tags and zero exact matches.
+
+| Input | Panels | Eligible | Shown | Depth positions | Aligned blocks | Insertion marks | N bridges |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1000 Genomes Vienna ONT · 8 targets × 10 samples | 80 | 2,452 | 2,366 | 326,340 | 58,156 | 1,063 | 0 |
+| HG002 · 4 targets × 2 platforms | 8 | 677 | 580 | 44,640 | 4,950 | 116 | 0 |
+| ENCODE K562 · 6 windows × 2 RNA replicates | 12 | 32,507 | 1,080 | 93,656 | 5,013 | 33 | 4,040 |
+| **Total** | **100** | **35,636** | **4,026** | **464,636** | **68,119** | **1,212** | **4,040** |
+
+Each alignment and reference position counts once per panel in which it occurs. The six-panel overview repeats selected examples. A separate four-panel comparison changes the supplementary alignment policy. Both are excluded from these totals.
+
+### What was checked
+
+1. **Inputs.** The online replay verifies 19 downloaded files, the chromosome 20 sequence, DNA anchors and reference alleles, HG002 benchmark intervals and GENCODE transcript spans. Both online and offline replays verify the ordered SAM record digests of all 14 extracted BAMs. Whole remote DNA archives are accessed by range and have no whole-file digest in this study.
+2. **Rows.** A separate reader filters primary alignments at MAPQ ≥20, ranks them at seed 0, reconstructs the display caps and compares counts per HP group. It derives intervals from `pysam.get_blocks()` and checks each rectangle in the final SVG for group, row, height and both endpoints. It also checks the row and extent of each visible insertion mark of at least 5 bp and both endpoints of each clipped reference skip.
+3. **Depth.** Every base in each full window is compared across summed aligned blocks, `samtools depth -aa -q 0 -Q 20 -g 0x600 -G 0x800`, the SVG outline and its fill. The integer counts must agree exactly. The SVG check allows rounding in point coordinates, capped at 0.001 depth units even at the 6,134× peak. Each panel has its own vertical scale.
+4. **Outputs.** The replay verifies every complete export bundle and compares the rebuilt table byte for byte with the [100 recorded rows](https://github.com/victormar1/ReadPlate/blob/main/validation/atlas/results.tsv). The independent geometry checks operate on SVG. The PDFs are for visual inspection. Rendering and verification both use htslib for alignment decoding, so this cannot detect a shared decoding error.
+
+### Reading the results
+
+In the 80 Vienna panels, **49 had no exact match** to the target CIGAR operation. The targets come from a study-wide catalogue. They do not predict what each sample should contain. Insertions match on anchor and length alone. An exact boundary search can miss alternative placements, combinations of operations and split alignments. The denominator for `eligible` includes partial reads. For an anchored target analysis use the [target counting rules](methods.md).
+
+Sampling raised **405 alerts across 15 panels**. An alert can concern any screened event in the panel. In the second RPS24 replicate, 90 of 6,201 eligible alignments were drawn. Of those 90 rows, 88 contained at least one reference skip and produced 112 bridges. These quantities describe different things. No isoform assignment or variant calling was performed.
+
+The [split-read comparison](https://github.com/victormar1/ReadPlate/blob/main/validation/atlas/split.pdf) checks depth again with supplementary records included and verifies that the number of dashed links equals the displayed split count. It does not independently establish whether segments should be joined. See [split-read rules](methods.md#split-reads).
+
+[Replay the atlas outside the checkout](https://github.com/victormar1/ReadPlate/tree/main/validation/atlas#replay-the-atlas) · [Citations and reuse terms](https://github.com/victormar1/ReadPlate/tree/main/validation/atlas#sources-and-reuse)
 
 ## Public HG002 validation
 

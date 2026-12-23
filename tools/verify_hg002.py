@@ -104,10 +104,10 @@ def priority(read):
     return hashlib.sha256(key.encode()).digest()
 
 
-def alignments(path, first, last):
+def alignments(path, first, last, chrom=CHROM):
     groups = {hp: [] for hp in GROUPS}
     with pysam.AlignmentFile(path, "rb") as bam:
-        for read in bam.fetch(CHROM, first, last):
+        for read in bam.fetch(chrom, first, last):
             if read.flag & (4 | 256 | 2048) or read.mapping_quality < 20 or not read.cigartuples:
                 continue
             tag = read.get_tag("HP") if read.has_tag("HP") else None
@@ -191,15 +191,18 @@ def frame(node):
 def check_depth(ids, prefix, counts):
     left, right, top, base = frame(ids[prefix + "coverage"])
     scale = "".join(ids[prefix + "depth-scale"].itertext()).strip()
-    require(scale == f"Max {max(counts)}×", "Depth scale mismatch")
+    require(scale == f"Max {max(counts):,}×", "Depth scale mismatch")
     outline = points(ids[prefix + "depth-outline"].find("./{*}path"))
     use = ids[prefix + "depth-fill"].find(".//{*}use")
     target = use.attrib["{http://www.w3.org/1999/xlink}href"]
     require(target.startswith("#") and "transform" not in use.attrib, "Unexpected fill")
     fill = points(ids[target[1:]], (float(use.get("x", "0")), float(use.get("y", "0"))))
+    # Axis edges, path vertices and the fill's <use> offset are each rounded
+    # to six decimals in points. Bound their combined error in depth units.
+    peak = max(counts)
+    depth_tol = min(0.001, max(TOL, 2e-6 * peak * HEADROOM / (base - top)))
     for path in (outline, fill):
         decoded = []
-        peak = max(counts)
         values = [
             ((x - left) * len(counts) / (right - left), (base - y) * peak * HEADROOM / (base - top))
             for x, y in path
@@ -211,12 +214,12 @@ def check_depth(ids, prefix, counts):
             if a == b:
                 continue
             if b < a:
-                require(path is fill and max(abs(y0), abs(y1)) < TOL, "Unexpected backwards line")
+                require(path is fill and max(abs(y0), abs(y1)) < depth_tol, "Unexpected backwards line")
                 continue
             require(a == len(decoded) and abs(y0 - y1) < TOL, "Sloping or discontinuous step")
             decoded.extend([y0] * (b - a))
         require(len(decoded) == len(counts), "Missing bases in SVG")
-        require(all(abs(a - b) < TOL for a, b in zip(decoded, counts)), "SVG depth differs from BAM")
+        require(all(abs(a - b) < depth_tol for a, b in zip(decoded, counts)), "SVG depth differs from BAM")
 
 
 def check_rows(ids, prefix, rows, first, last):
@@ -224,7 +227,7 @@ def check_rows(ids, prefix, rows, first, last):
         (hp, i, a, b) for i, (hp, read) in enumerate(rows) for a, b in blocks(read, first, last)
     )
     left, right, top, base = frame(ids[prefix + "alignments"])
-    pitch = (base - top) / len(rows)
+    pitch = (base - top) / max(12, len(rows))
     actual = Counter()
     for hp in GROUPS:
         for path in ids.get(prefix + "reads-hp" + hp, []):
