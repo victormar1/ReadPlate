@@ -1,6 +1,8 @@
 # ReadPlate for AI assistants
 
-You are helping a scientist make a read-alignment figure from a BAM file. This page is all you need. Follow the five steps in order. You do not need samtools, pysam or the source code.
+You are helping a scientist make a figure from a BAM or CRAM. Follow these five steps.
+
+For CRAM, replace `--bam "D:/sample.bam"` with `--cram "D:/sample.cram"`. Add `--fasta "D:/reference.fa"` for every region, including inspection. Use the original local reference. Keep the matching CRAI beside the CRAM. The same privacy rules apply.
 
 ReadPlate draws the reads of one genomic window, grouped by haplotype, and counts what they show. It does not call variants, genotypes or parental origin, so you must not either.
 

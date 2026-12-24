@@ -38,7 +38,7 @@ Look for `report.status` equal to `matched`, 90 displayed rows out of 240 and 20
 .\ReadPlate.cmd --help
 ~~~
 
-A successful diagnostic returns `ok: true` with both `report.render` and `report.whatshap` true. It renders two synthetic panels with PDF, SVG and PNG output, checks the expected group counts and exact deletion count, and runs WhatsHap on a BAM without HP tags. The diagnostic uses temporary local files.
+A successful diagnostic returns `ok: true` with `report.render`, `report.cram` and `report.whatshap` true. It renders three synthetic panels with PDF, SVG and PNG output, checks CRAM 3.1 decoding, CRAI access, the reference checksum, group counts and the exact deletion count, and runs WhatsHap on a BAM without HP tags. The diagnostic uses temporary local files.
 
 ## Verify an existing export
 
@@ -51,6 +51,23 @@ Give `--verify` a complete, trusted panel or plate directory. ReadPlate checks S
 
 For `examples\del64`, expect `ok` to be true and `report.status` to be `matched`. The first entry in `report.panels` summarizes 90 displayed rows out of 240 eligible alignments, 201 aligned blocks and 360 depth positions. The 118 sampling alerts include 112 omitted patterns supported by a single row. The SVG matches the selected rows.
 
+## Read a CRAM directly
+
+Use the coordinate-sorted CRAM and the original local FASTA. The installed engine reads CRAM 2.1, 3.0 and 3.1. You can list the contigs without a reference. Every regional operation needs the FASTA, even with embedded bases or `--no-mismatches`.
+
+~~~powershell
+.\ReadPlate.cmd --inspect --cram "data/reads.cram" --json
+.\ReadPlate.cmd --inspect --cram "data/reads.cram" --fasta "data/reference.fa" --region chr20:1000001-1000400 --json
+.\ReadPlate.cmd --cram "data/reads.cram" --fasta "data/reference.fa" --region chr20:1000001-1000400 --out results/cram-panel --brief --json
+.\ReadPlate.cmd --verify results/cram-panel --json
+~~~
+
+Replace the example paths and coordinates with your own. Keep `reads.cram.crai` or `reads.crai` next to the CRAM. The installed engine can build a temporary index if necessary. The first request on a chromosome may take longer while the engine checks the [reference sequence](methods.md#coordinates-and-inputs).
+
+Use the same options for `--special`, `--split-reads` and WhatsHap. For a saved Web preset, add `--config settings.json` in place of `--region`. Either `--bam` or `--cram` supplies the alignment input. Use only one. TSV columns, JSON jobs, desktop revisions and the worker keep the keys `bam` for the alignment path and `fasta` for the reference. A plate can mix both formats.
+
+A full CRAM report records `alignment_format`, `bam_index` (the CRAI status), `fasta_index` and `cram_m5_matched`. A false M5 result indicates a missing header checksum. A checksum mismatch stops the analysis.
+
 ## Look before drawing
 
 ~~~powershell
@@ -58,7 +75,7 @@ For `examples\del64`, expect `ok` to be true and `report.status` to be `matched`
 .\ReadPlate.cmd --inspect --bam examples\data\demo.bam --region syn1:1001-1360
 ~~~
 
-`--inspect` draws nothing and saves nothing. With a BAM alone, it lists the first 100 contigs and says whether an index exists. It names the assembly if chromosome 1 has the length used in GRCh38, GRCh37, T2T-CHM13v2.0, GRCm39 or GRCm38.
+`--inspect` draws nothing and saves nothing. With a BAM or CRAM alone, it lists the first 100 contigs and says whether an index exists. It names the assembly if chromosome 1 has the length used in GRCh38, GRCh37, T2T-CHM13v2.0, GRCm39 or GRCm38.
 
 With a region, it also counts the eligible alignments of each group and lists the deletions of 20 bp or more seen on at least two alignments. It considers D operations and the gaps between [split segments](methods.md#split-reads). Deletions that overlap by more than half of both lengths are listed together under their most frequent boundaries. Each entry ends with the options that draw it. The list describes the reads. It is not a variant call.
 
@@ -100,8 +117,8 @@ Compare `summary.shown` with `summary.eligible`. The two panels contain 90 and 2
 
 | Option | Default and use |
 |---|---|
-| `--region` | `contig:start-end`, 1-based inclusive, up to 100,000 bp. Match the exact BAM contig name. |
-| `--bam`, `--fasta`, `--bed`, `--vcf` | A sorted single-sample BAM is required outside demos. Optional inputs add a reference, a feature track and site anchors. |
+| `--region` | `contig:start-end`, 1-based inclusive, up to 100,000 bp. Match the exact alignment contig name. |
+| `--bam`, `--cram`, `--fasta`, `--bed`, `--vcf` | Supply one sorted single-sample BAM or CRAM. The reference is required for CRAM and WhatsHap. BED and VCF add a feature track and site anchors. |
 | `--mapq` | Minimum mapping quality, 20. Use `--exclude-duplicates`, `--exclude-qcfail` and `--exclude-mapq255` to tighten filtering. |
 | `--split-reads` | Off. Count supplementary alignments and draw the segments of one read on a shared row. Use it for deletions too large for a single alignment. See [split reads](methods.md#split-reads). |
 | `--all-reads` | Show all eligible rows. Stops above 500 rows in either HP group or 1,000 unassigned rows. Omit explicit row caps. Use `--no-all-reads` or supply a cap to override a saved full view. |
@@ -144,9 +161,9 @@ Use `--no-clips`, `--no-insertions`, `--no-mismatches` or `--no-labels` to disab
 .\ReadPlate.cmd --bam examples\data\untagged.bam --region syn1:1001-1360 --phase whatshap --fasta examples\data\reference.fa --vcf examples\data\variants.vcf --no-annotate-vcf
 ~~~
 
-The first demo shows VCF anchors on a BAM without HP tags. The second runs WhatsHap. The final command supplies the files explicitly and hides the VCF diamonds. In the default `--phase hp` mode, adding a VCF leaves BAM assignments unchanged.
+The first demo shows VCF anchors on a BAM without HP tags. The second runs WhatsHap. The final command supplies the files explicitly and hides the VCF diamonds. In the default `--phase hp` mode, adding a VCF leaves existing HP assignments unchanged.
 
-`--phase whatshap` requires a matching reference and phased VCF. Choose `--sample` for a multi-sample VCF. Only one phase block is accepted across the eligible read span. The source BAM stays untouched. See the [marker and read group requirements](methods.md#haplotype-assignment-and-annotation) before enabling `--ignore-rg`.
+`--phase whatshap` requires a matching reference and phased VCF. Choose `--sample` for a multi-sample VCF. Only one phase block is accepted across the eligible read span. The original alignment file stays untouched. See the [marker and read group requirements](methods.md#haplotype-assignment-and-annotation) before enabling `--ignore-rg`.
 
 To check dependence on the target, add `--exclude-target` in WhatsHap mode. This removes markers whose REF overlaps `--deletion` or, without a deletion, the first listed probe. See `phase.excluded_markers` and `phase.comparison` in the report. The operation fails if no informative marker remains.
 
@@ -176,7 +193,7 @@ A	examples/data/demo.bam	examples/data/reference.fa	syn1:3001-3096	3052-3055	syn
 
 Use absolute paths or paths relative to the TSV. The [bundled batch](../examples/batch.tsv) uses `demo` in place of input files. Settings use JSON field names. Leave cells blank for defaults and use `true` or `false` for booleans. Optional `id` values are case-insensitively unique ASCII aliases of 1–48 characters, starting with a letter or digit and allowing hyphens and underscores thereafter. Keep aliases generic.
 
-Validation checks every row, settings, paths and BAM dictionary bounds before rendering. Other compatibility and phasing checks occur during analysis. A failed render leaves successful panels available. Inspect `batch.json` for the TSV digest, ordering, progress and row errors. Changes to the TSV during a run make that run incomplete. Resume with the desired TSV. Removed aliases and failed replacements stay out of the active results.
+Validation checks every row, settings, paths, required CRAM reference paths and alignment dictionary bounds before rendering. Other compatibility and phasing checks occur during analysis. A failed render leaves successful panels available. Inspect `batch.json` for the TSV digest, ordering, progress and row errors. Changes to the TSV during a run make that run incomplete. Resume with the desired TSV. Removed aliases and failed replacements stay out of the active results.
 
 A resumed batch reuses a panel only if the job, ReadPlate version, source and index metadata, and hashes of all nine products match. `--digest-inputs` additionally computes full SHA-256 hashes of the source files and their indexes, which can take time on large BAMs. Once enabled this mode persists on resume. Run a single writer per output directory. Changes produce a new panel directory and preserve earlier results.
 
@@ -202,7 +219,7 @@ The [A–F recipe](../examples/plate.json) combines five examples and a linked d
 }
 ~~~
 
-Supply 1–26 jobs and 1–4 columns. A file-based job accepts `bam`, optional `fasta`, `bed`, `vcf` and `sample`, and a `settings` object including `region`. Put `zoom` alongside `settings`. The JSON file's directory anchors relative paths. For a linked parent and detail, keep sources, scientific settings and seed identical. A shared legend requires compatible palettes. With `shared_depth` disabled, compare numeric depth maxima across panels.
+Supply 1–26 jobs and 1–4 columns. A file-based job accepts `bam` (BAM or CRAM), `fasta` (required for CRAM), optional `bed`, `vcf` and `sample`, and a `settings` object including `region`. Put `zoom` alongside `settings`. The JSON file's directory anchors relative paths. For a linked parent and detail, keep sources, scientific settings and seed identical. A shared legend requires compatible palettes. With `shared_depth` disabled, compare numeric depth maxima across panels.
 
 The default formats are `plate.pdf`, `plate.svg` and `plate.png`. The example above selects only the two vector formats. The output `plate.json` describes layout and `panels.json` contains panel settings and reports. Retain the **input recipe** separately for replay. `legend.txt` and `methods.txt` are in English.
 
@@ -248,7 +265,7 @@ The desktop uses a local JSON Lines worker in WSL. Start it with `.venv/bin/pyth
 {"id":3,"op":"clear"}
 ~~~
 
-`render` takes `out` inside `job`. Other operations take the destination at the request root. `compose` accepts `jobs` and `options` with actual source paths in place of the CLI's demo shorthand. `batch` takes `manifest` and optional `resume`, `digest_inputs` and `validate_only`. `special` takes `bam`, `region` and optionally `mapq`, `min_ml` and `dpi`. `diagnose` runs the two synthetic checks.
+`render` takes `out` inside `job`. Other operations take the destination at the request root. `compose` accepts `jobs` and `options` with actual source paths in place of the CLI's demo shorthand. `batch` takes `manifest` and optional `resume`, `digest_inputs` and `validate_only`. `special` takes `bam`, `region`, `fasta` for CRAM and optionally `mapq`, `min_ml` and `dpi`. `diagnose` runs the three synthetic checks.
 
 For private row inspection, use the same worker session. After a successful `render`, send `op: "inspect_rows"` with a fresh request ID, the matching `job` and the returned `inspection_token` at the request root. This rescans the parent region. It can return up to 20,000 eligible alignments within a 16 MiB budget. Keep the transient response private and disable logging of request and response bodies. Use `inspect` for the contig list alone.
 

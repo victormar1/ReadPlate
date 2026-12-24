@@ -27,9 +27,15 @@ The short blue lines extending into the marked interval are aligned bases. Each 
 | `after`, `--clip-after` | Boundary after that many reference bases. Zero means before the first base. |
 | Internal drawing intervals | 0-based, half-open. Public target, junction and breakpoint tables give 1-based inclusive bases. |
 
-Supply a coordinate-sorted, single-sample BAM. Match the assembly and exact contig names across inputs. ReadPlate checks the requested contig and length against the FASTA when supplied. Matching lengths alone cannot verify assembly identity. There is no coordinate conversion between assemblies.
+Supply a coordinate-sorted, single-sample BAM or CRAM. Match the assembly and exact contig names across inputs. ReadPlate checks the requested contig and length against the FASTA when supplied. Matching lengths alone cannot verify assembly identity. There is no coordinate conversion between assemblies.
 
-ReadPlate tries existing, up-to-date CSI or BAI indexes, then builds a temporary CSI if necessary. An index older than its BAM counts as out of date. Each temporary index adds a warning to the report, since a large BAM can take time to index at every run. For a plain or BGZF FASTA, missing or stale indexes are built in temporary storage. A VCF may be plain text, gzip or indexed BGZF. An unindexed VCF can require a sequential scan. Temporary indexes belong to the local session. The source files stay in place.
+For BAM, ReadPlate tries existing, up-to-date CSI or BAI indexes, then builds a temporary CSI if necessary. An index older than its BAM counts as out of date. Each temporary index adds a warning to the report, since a large BAM can take time to index at every run. For a plain or BGZF FASTA, missing or stale indexes are built in temporary storage. A VCF may be plain text, gzip or indexed BGZF. An unindexed VCF can require a sequential scan. Temporary indexes belong to the local session. The source files stay in place.
+
+The installed engine decodes CRAM with pysam and HTSlib. It accepts a CRAI beside the CRAM (`reads.cram.crai` or `reads.crai`). A missing, older or structurally unreadable index triggers a temporary CRAI build. Confirm that the index belongs to the exact file. A plausible index from a different file can pass structural checks. Rebuilding an index on a large file can take time.
+
+Use the original plain or BGZF FASTA, including any decoys. For a regional query the FASTA must cover all CRAM contig names at matching lengths. ReadPlate checks the entire selected contig against the header M5 when present, caches the sequence digest for the current indexed FASTA in the session and rejects mismatches. Missing M5 produces a warning. A FASTA is required even with an embedded reference or when hiding mismatches. Only the header can be inspected without it.
+
+The analysis uses decoded records. CRAM may reconstruct CIGAR matches without the original distinction between M, = and X. Discarded read names, qualities or tags cannot be recovered. Check selection and split-read linkage when comparing encodings. WhatsHap works on a temporary regional BAM extracted from the original alignment file.
 
 ## From BAM records to depth and rows
 
@@ -115,7 +121,7 @@ Colored depth bars show the callable base composition at retained sites. Their s
 
 **Local reassignment.** `--phase whatshap` runs WhatsHap haplotag with linked-read propagation disabled. It removes HP, PS and PC from a temporary copy of eligible alignments, keeping their full lengths. Marker selection spans the outermost alignment coordinates, so a marker outside the panel can inform assignment.
 
-- Supply the matching FASTA and a phased VCF. Select `--sample` for a multi-sample VCF. A known BAM sample name must match. Use `--ignore-rg` only when read groups are incomplete and independent evidence establishes that both inputs describe the same single sample.
+- Supply the matching FASTA and a phased VCF. Select `--sample` for a multi-sample VCF. A known alignment sample name must match. Use `--ignore-rg` only when read groups are incomplete and independent evidence establishes that both inputs describe the same single sample.
 - Candidate markers require diploid phased `0|1` or `1|0`, biallelic A/C/G/T sequences, PASS or unfiltered record and sample status, and REF matching the FASTA. Duplicate or overlapping retained markers are rejected.
 - One phase block is allowed across the retained markers. Without PS, distinct PID values can still trigger rejection. In the absence of explicit block information, phased genotypes are treated as one implicit block. Reads can remain unassigned.
 - `--exclude-target` removes markers whose REF interval overlaps the deletion target, or the first listed probe when no deletion was specified. The job fails if no informative marker remains. `phase.comparison` reports aggregate assignments before and after exclusion when comparable. Removing a target marker tests dependence on that marker. It cannot establish independent biological validation.

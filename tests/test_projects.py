@@ -38,6 +38,17 @@ class ProjectsTest(unittest.TestCase):
         entry.unlink()
         self.assertIn("missing", projects.read_project(rev / "project.json")[2][-1])
 
+    def test_cram_needs_a_reference_in_every_recipe(self):
+        self.job.update(bam=str(self.tmp / "Demo.CRAM"), fasta="")
+        with self.assertRaisesRegex(ValueError, "CRAM needs its reference"):
+            projects.checked_job(self.job)
+        table = self.tmp / "panels.tsv"
+        table.write_text("bam\tregion\ndemo.cram\tsyn1:1-50\n")
+        with self.assertRaisesRegex(ValueError, "Invalid row 2 — CRAM needs its reference"):
+            projects.import_table(table)
+        table.write_text("bam\tfasta\tregion\ndemo.cram\treference.fa\tsyn1:1-50\n")
+        self.assertTrue(projects.import_table(table)[0]["bam"].endswith("demo.cram"))
+
     def test_output_is_atomic_and_allowlisted(self):
         def fail(dest):
             (dest / "partial").write_text("unfinished")

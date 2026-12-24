@@ -124,7 +124,7 @@ def _read_rows(path, snapshots):
                 settings = {k: _typed(k, row.pop(k)) for k in _TYPES if k in row}
                 job = _paths(dict(settings=settings, **row), path.parent)
                 if not job.get("bam"):
-                    raise ValueError(tr("A BAM file is required."))
+                    raise ValueError(tr("A BAM or CRAM file is required."))
                 base = {k: v for k, v in job.items() if k != "zoom"}
                 s, paths = validated_job(**base)
                 for role, source in paths.items():
@@ -138,7 +138,7 @@ def _read_rows(path, snapshots):
                 if paths["bam"] not in dictionaries:
                     dictionaries[paths["bam"]] = inspect_bam(paths["bam"])
                 if end > dictionaries[paths["bam"]].get(chrom, 0):
-                    raise ValueError(tr("Contig absent from BAM or region out of bounds."))
+                    raise ValueError(tr("Contig absent from alignment file or region out of bounds."))
                 jobs.append((number, alias, job, paths))
             except (ValueError, TypeError, OSError) as exc:
                 errors.append({"line": number, **error_info(exc)})

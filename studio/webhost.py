@@ -35,7 +35,7 @@ ACTIONS = frozenset(
 # These pass one atomic point in the engine. A later cancellation cannot undo them.
 COMMITTED = frozenset("render compose compare export save clear".split())
 TYPES = {
-    "bam": "BAM (*.bam)",
+    "bam": "BAM / CRAM (*.bam *.cram)",
     "bed": "BED (*.bed *.bed.gz)",
     "vcf": "VCF (*.vcf *.vcf.gz)",
     "fasta": "FASTA (*.fa *.fasta *.fna *.fa.gz *.fasta.gz)",

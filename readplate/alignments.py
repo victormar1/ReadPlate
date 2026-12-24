@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pysam
 
+from .cram import open_alignment
 from .inspection import InspectionRows, SamplingAudit
 from .messages import tr
 from .observations import EXCLUSIONS, Observations, exclusion, mixed_phase_sets
@@ -30,7 +31,7 @@ def _reference(fasta, contig, length, lo, hi):
         if contig not in ref.references:
             raise ValueError(tr("The selected contig is absent from the FASTA."))
         if ref.get_reference_length(contig) != length:
-            raise ValueError(tr("Contig lengths differ between the FASTA and BAM."))
+            raise ValueError(tr("Contig lengths differ between the FASTA and the alignment file."))
         sequence = ref.fetch(contig, lo, hi).upper()
     if len(sequence) != hi - lo:
         raise ValueError(tr("Incomplete FASTA sequence for this window."))
@@ -276,9 +277,11 @@ def extract(
     samples, groups = set(), set()
     unknown_sample = segments = joined = 0
     omitted_ends = []
-    with pysam.AlignmentFile(str(bam), "rb", require_index=True) as source:
+    with open_alignment(bam, fasta) as source:
         if contig not in source.references:
-            raise ValueError(tr("Contig absent from BAM. Check the exact name, including any chr prefix."))
+            raise ValueError(
+                tr("Contig absent from alignment file. Check the exact name, including any chr prefix.")
+            )
         length = source.get_reference_length(contig)
         if hi > length:
             raise ValueError(tr("The requested end exceeds the contig length ({} bp).", length))
@@ -329,7 +332,7 @@ def extract(
                     samples.update(rg_samples[rg])
                     if len(samples) > 1:
                         raise ValueError(
-                            tr("Multiple samples (SM) in this window. Split the BAM by sample.")
+                            tr("Multiple samples (SM) in this window. Split the file by sample.")
                         )
                 else:
                     unknown_sample += 1
@@ -459,7 +462,7 @@ def extract(
             tr("{} alignments with MAPQ 255 (quality unavailable) were included.", unavailable_mapq)
         )
     if missing_id:
-        warnings.append(tr("Unnamed reads were encountered. Their selection depends on BAM order."))
+        warnings.append(tr("Unnamed reads were encountered. Their selection depends on file order."))
     if missing_bases:
         warnings.append(
             tr(

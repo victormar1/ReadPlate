@@ -313,7 +313,7 @@ class WebEngine:
             raise WebError("comparison", "Match the parent region, detail and panel width first.")
         same_bam = os.path.samefile(a["bam"], b["bam"])
         if same_bam and a["settings"]["phase"] == b["settings"]["phase"]:
-            raise WebError("comparison", "Choose another BAM or compare HP with WhatsHap.")
+            raise WebError("comparison", "Choose another BAM or CRAM, or compare HP with WhatsHap.")
         if not a["fasta"] or not b["fasta"]:
             raise WebError("comparison", "Select the same reference FASTA for both tracks.")
         same_reference = os.path.samefile(a["fasta"], b["fasta"])
@@ -323,7 +323,7 @@ class WebEngine:
         if not same_bam:
             sizes = [self._call("inspect", bam=x["bam"])["contigs"].get(chrom) for x in (a, b)]
             if sizes[0] != sizes[1]:
-                raise WebError("comparison", "The selected contig differs between BAM headers.")
+                raise WebError("comparison", "The selected contig differs between the alignment files.")
 
         def aligned(report):
             self._current(id, "panel")

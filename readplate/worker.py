@@ -37,6 +37,7 @@ def error_info(exc):
             ("VCF", "vcf"),
             ("BAM", "bam"),
             ("FASTA", "fasta"),
+            ("CRAM", "cram"),
             ("BED", "bed"),
             ("région", "region"),
             ("region", "region"),
@@ -62,21 +63,44 @@ def error_info(exc):
 
 def diagnose(progress=None):
     """Run real indexed and haplotagged simulations, including vector exports."""
+    import pysam
+
     from .engine import Session
     from .examples import demo_job
 
-    report = dict(render=False, whatshap=False, versions={"readplate": __version__}, warnings=[])
+    report = dict(
+        render=False, cram=False, whatshap=False, versions={"readplate": __version__}, warnings=[]
+    )
     for package in ("pysam", "matplotlib", "whatshap"):
         try:
             report["versions"][package] = version(package)
         except PackageNotFoundError:
             report["versions"][package] = None
     with Session(progress) as session, tempfile.TemporaryDirectory(dir=session.root) as tmp:
-        for key, name in (("render", "del64"), ("whatshap", "whatshap")):
+        for key, name in (("render", "del64"), ("cram", "del64"), ("whatshap", "whatshap")):
             try:
                 session.progress(tr("Synthetic test · ") + key)
                 dest = Path(tmp) / key
-                result = session.render(dest, **demo_job(name))
+                job = demo_job(name)
+                if key == "cram":
+                    # Keep even the synthetic reference and its generated index private.
+                    fasta, cram = Path(tmp) / "reference.fa", Path(tmp) / "demo.cram"
+                    fasta.write_bytes(Path(job["fasta"]).read_bytes())
+                    pysam.faidx(str(fasta))
+                    pysam.view(
+                        "--no-PG",
+                        "-T",
+                        str(fasta),
+                        "-O",
+                        "CRAM,version=3.1",
+                        "-o",
+                        str(cram),
+                        job["bam"],
+                        catch_stdout=False,
+                    )
+                    pysam.index(str(cram))
+                    job.update(bam=str(cram), fasta=str(fasta))
+                result = session.render(dest, **job)
                 complete = all((dest / ("figure." + ext)).stat().st_size for ext in ("svg", "pdf", "png"))
                 if not complete or result["available"] != {"1": 120, "2": 120, "0": 0}:
                     raise ValueError(tr("Format or count check failed."))
@@ -84,6 +108,10 @@ def diagnose(progress=None):
                     raise ValueError(tr("Target boundary check failed."))
                 if key == "whatshap" and result["phase"]["method"] != "WhatsHap haplotag":
                     raise ValueError(tr("WhatsHap did not assign the reads."))
+                if key == "cram" and not (
+                    result["cram_m5_matched"] and result["bam_index"] == "existing .crai"
+                ):
+                    raise ValueError(tr("Format or count check failed."))
                 report[key] = True
             except Exception as exc:
                 report["warnings"].append(key + " — " + error_info(exc)["error"])
@@ -130,9 +158,10 @@ def process_request(session, request):
                 )
                 return dict(report=report)
         report = run(
-            input_file(request["bam"], "BAM"),
+            input_file(request["bam"], "BAM/CRAM"),
             request["region"],
             new_target(request["out"]),
+            fasta=request.get("fasta"),
             mapq=request.get("mapq", 20),
             min_ml=request.get("min_ml", 128),
             dpi=request.get("dpi", 600),
@@ -143,7 +172,7 @@ def process_request(session, request):
     if op == "survey":
         from .brief import survey
 
-        return dict(report=survey(session, request["bam"], request["settings"]))
+        return dict(report=survey(session, request["bam"], request["settings"], request.get("fasta")))
     if op == "inspect":
         from .sources import inspect_bam
 

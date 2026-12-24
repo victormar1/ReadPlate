@@ -262,6 +262,39 @@ class StudioServiceTest(unittest.TestCase):
             [row["index"] for row in parent["rows"]],
         )
 
+    @unittest.skipIf(os.name == "nt", "Synthetic CRAM construction uses the Linux engine environment")
+    def test_cram_contigs_reference_comparison_and_changed_index(self):
+        import pysam
+
+        from tests.cram_data import convert
+
+        cram = self.work / "demo.cram"
+        fasta = self.work / "reference.fa"
+        shutil.copyfile(DATA / "reference.fa", fasta)
+        convert(DATA / "demo.bam", fasta, cram)
+        Path(f"{cram}.crai").unlink()
+        job = self.call("demo", key="del64")["job"]
+        source = dict(job, bam=self.bind("bam", cram))
+        self.assertEqual(self.call("contigs", bam=source["bam"]), {"contigs": {"syn1": 6000}})
+        with self.assertRaises(WebError) as error:
+            self.call("render", job=dict(source, fasta=""))
+        self.assertIn("CRAM needs its reference", str(error.exception))
+        self.assertIn("Un CRAM nécessite sa référence", webpipe.french(str(error.exception)))
+        original = self.call("render", job=job)
+        track = self.call("compare", id=original["id"], job=source)
+        self.assertEqual(track["comparison"]["source"], "distinct_files")
+        self.assertEqual(track["report"]["phase"]["method"], "CRAM HP tags only")
+        self.assertEqual(track["report"]["analysis"], original["report"]["analysis"])
+        panel = self.call("render", job=source)
+        self.assertEqual(len(self.call("inspect", id=panel["id"])["rows"]), 240)
+        for index in (Path(f"{cram}.crai"), cram.with_suffix(".crai")):
+            with self.subTest(index=index.name):
+                self.assertFalse(index.exists())
+                panel = self.call("render", job=source)
+                pysam.index(str(cram), str(index))
+                self.rejected("stale", "inspect", id=panel["id"])
+                index.unlink()
+
     def test_changed_sidecar_and_swapped_valid_bundle_block_export(self):
         bam = self.work / "test local.bam"
         shutil.copyfile(DATA / "demo.bam", bam)

@@ -96,6 +96,11 @@ let filters = {},
     urls = [],
     lastSaved = null;
 const t = (en, fr) => (lang === "en" ? en : fr);
+const phaseLabel = (method) => {
+    if (method === "CRAM HP tags only") return t(method, "Tags HP du CRAM uniquement");
+    if (method === "BAM HP tags only") return t(method, "Tags HP du BAM uniquement");
+    return method;
+};
 function warnExpiry() {
     const time = new Date(renewed + idle).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
     expiry.innerHTML = `<div class="stack"><h2 id="expiryTitle">${t("Session closing soon", "Fermeture imminente")}</h2>
@@ -419,17 +424,17 @@ function go(next, focus = true) {
     }
 }
 const needPanel = () =>
-    `<section class="card stack"><h2>${t("Render a panel first", "Générez d’abord un panneau")}</h2><p>${t("Choose your BAM and an interval, or open the synthetic example.", "Choisissez un BAM et une région ou ouvrez l’exemple synthétique.")}</p><div class="line">${lastJob ? btn("again", t("Reopen the last settings", "Rouvrir les derniers réglages"), "primary major", "edit") + start("major") : start()}</div></section>`;
+    `<section class="card stack"><h2>${t("Render a panel first", "Générez d’abord un panneau")}</h2><p>${t("Choose your BAM or CRAM and an interval, or open the synthetic example.", "Choisissez un BAM ou un CRAM et une région ou ouvrez l’exemple synthétique.")}</p><div class="line">${lastJob ? btn("again", t("Reopen the last settings", "Rouvrir les derniers réglages"), "primary major", "edit") + start("major") : start()}</div></section>`;
 const start = (style = "primary major") =>
-    btn("new", t("Open BAM", "Ouvrir un BAM"), style, "open") +
+    btn("new", t("Open BAM or CRAM", "Ouvrir un BAM ou CRAM"), style, "open") +
     btn("demo:0", t("Run example", "Lancer l’exemple"), "major", "explore");
 function home() {
     const examples = demosText(),
         regions = ["1001–1360", "3001–3096", "5001–5420", "5001–5420", "1001–1360"];
     return `<div class="stack">${panel ? `<div class="between notice"><strong>${esc(panel.report.region)}</strong>${btn("nav:explore", t("Resume panel", "Reprendre"), "", "arrow")}</div>` : ""}
  <section class="hero"><div class="stack">
- <h2>${t("Start with a BAM and a region", "Choisissez un BAM et une région")}</h2>
- <p>${t("Open a BAM with or without an index. Inspect individual reads and export an editable figure. All processing stays on this computer.", "Ouvrez un BAM avec ou sans index, examinez les lectures et exportez une figure modifiable. Tous les calculs restent sur cet ordinateur.")}</p>
+ <h2>${t("Start with an alignment file and a region", "Choisissez un fichier d’alignement et une région")}</h2>
+ <p>${t("Open a BAM or CRAM with or without an index. A CRAM also needs its reference FASTA. Inspect individual reads and export an editable figure. All processing stays on this computer.", "Ouvrez un BAM ou un CRAM avec ou sans index. Un CRAM nécessite aussi son FASTA de référence. Examinez les lectures et exportez une figure modifiable. Tous les calculs restent sur cet ordinateur.")}</p>
  <div class="line">${start()}</div></div>
  <figure class="sample">${readout("syn1:1001–1360")}${$("#sample").innerHTML}<figcaption class="between sub">${t("Synthetic · 64 bp deletion", "Synthétique · délétion de 64 pb")} <b>90 / 240 ${t("shown", "affichées")}</b></figcaption></figure></section>
  <div class="between"><h2>${t("Synthetic examples", "Exemples synthétiques")}</h2>${btn("demoPlate", t("Compose all six panels", "Composer les six panneaux"), "bare", "studio")}</div>
@@ -515,7 +520,7 @@ function explore() {
  <div class="between"><small>${esc(p.job.names.bam)} · MAPQ ≥ ${s.mapq} · ${t("Seed", "Graine")} ${s.seed}</small>
  <div class="actions zoom">${square("less", t("Zoom out", "Réduire"), "minus")}${btn("fit", Math.round(zoom * 100) + "%", "small", "", `title="${t("Fit to width", "Ajuster à la largeur")}"`)}${square("more", t("Zoom in", "Agrandir"), "plus")}</div></div></div>
  ${display(panel, true)}<div class="between caption"><span id="position">${t("Hover for depth · Click a row to inspect", "Survolez pour la profondeur · Cliquez sur une ligne")}</span><b>${t("Peak", "Pic")} ${r.preflight.max_depth}×</b></div></section>
- <div class="between"><span class="sub">${s.width_mm} × ${s.height_mm} mm · ${s.dpi} dpi · ${esc(r.phase.method)}</span>${btn("detail", t("Linked detail", "Zoom lié"), "", "plus")}</div>
+ <div class="between"><span class="sub">${s.width_mm} × ${s.height_mm} mm · ${s.dpi} dpi · ${esc(phaseLabel(r.phase.method))}</span>${btn("detail", t("Linked detail", "Zoom lié"), "", "plus")}</div>
  ${notices(r)}</div>
  <aside class="card summary"><h2>${r.preflight.linked_zoom ? t("Parent alignments", "Alignements du parent") : t("Alignments", "Alignements")}</h2>${totals()}${groups()}${toggle}${btn("nav:evidence", t("Inspect all reads", "Examiner les lectures"), "primary", "evidence")}${btn("export:panel", t("Export panel", "Exporter le panneau"), "", "export")}</aside></div>
  ${flags()}</div>`;
@@ -756,13 +761,13 @@ function drawMatches(reuse = false) {
 function compare() {
     if (!panel) return needPanel();
     const track = (p, l) => `<div class="grid">
- <section class="stack"><div class="between"><div><h2>${l} · ${esc(p.job.names.bam)}</h2><p class="sub">${esc(p.report.phase.method)} · MAPQ ≥ ${p.job.settings.mapq} · ${t("Peak", "Pic")} ${p.report.preflight.max_depth}× · ${t("Scale", "Échelle")} 0–${p.report.preflight.depth_limit}×</p></div>${btn("export:" + (l === "A" ? "panel" : "comparison"), t("Export", "Exporter") + " " + l, "small", "export")}</div>
+ <section class="stack"><div class="between"><div><h2>${l} · ${esc(p.job.names.bam)}</h2><p class="sub">${esc(phaseLabel(p.report.phase.method))} · MAPQ ≥ ${p.job.settings.mapq} · ${t("Peak", "Pic")} ${p.report.preflight.max_depth}× · ${t("Scale", "Échelle")} 0–${p.report.preflight.depth_limit}×</p></div>${btn("export:" + (l === "A" ? "panel" : "comparison"), t("Export", "Exporter") + " " + l, "small", "export")}</div>
  <div class="card figure">${display(p)}</div>${notices(p.report)}</section>
  <aside class="card summary"><h3>${l} · ${esc(p.job.names.bam)}</h3>${totals(p)}${groups(p)}</aside>
  </div>`;
     return `<div class="stack"><div class="between"><div><strong class="mono">${esc(panel.report.preflight.region)}</strong><p class="sub">${t("Evidence shows the reads in track A.", "L’onglet Lectures concerne la piste A.")}</p></div><div class="actions">
  ${btn("trackB", t("Configure track B", "Configurer la piste B"), "primary", "plus")}${panel.job.settings.region === "syn1:1001-1360" && panel.job.settings.phase === "hp" ? btn("demoB", t("Synthetic B · WhatsHap", "B synthétique · WhatsHap")) : ""}</div></div>
- <div class="notice">${comparison ? t("Matched reference and interval. Independent depth scales. Rows and HP labels are not paired across tracks.", "Référence et région communes. Échelles de profondeur indépendantes. Les lignes et les HP ne sont pas appariés.") : t("Choose a second BAM with the same FASTA and interval or reassign a working copy with WhatsHap.", "Choisissez un second BAM avec les mêmes FASTA et région ou réassignez une copie de travail avec WhatsHap.")}</div>
+ <div class="notice">${comparison ? t("Matched reference and interval. Independent depth scales. Rows and HP labels are not paired across tracks.", "Référence et région communes. Échelles de profondeur indépendantes. Les lignes et les HP ne sont pas appariés.") : t("Choose a second BAM or CRAM with the same FASTA and interval or reassign a working copy with WhatsHap.", "Choisissez un second BAM ou CRAM avec les mêmes FASTA et région ou réassignez une copie de travail avec WhatsHap.")}</div>
  ${track(panel, "A")}${comparison ? track(comparison, "B") : ""}</div>`;
 }
 function control(key, label, type = "text", data = draft.settings, attr = "setting") {
@@ -921,16 +926,24 @@ function editor(job, action = "render", index = -1) {
     dialog.scrollTop = 0;
 }
 const files = () => keepFocus(drawFiles);
+// Only a hint. The engine reads the actual format from the file.
+const isCram = () => /\.cram$/i.test(draft.names.bam || "");
+const ROLES = { bam: "BAM / CRAM", fasta: "FASTA", bed: "BED", vcf: "VCF" };
 function drawFiles() {
+    const required = { bam: true, fasta: isCram() };
     $("#files").innerHTML =
         ["bam", "fasta", "bed", "vcf"]
             .map(
                 (
                     k,
-                ) => `<div class="line">${btn("pick:" + k, k.toUpperCase() + (k === "bam" ? " *" : "") + "    ·    " + (draft.names[k] || t("Choose…", "Choisir…")), "grow", "open")}
+                ) => `<div class="line">${btn("pick:" + k, ROLES[k] + (required[k] ? " *" : "") + "    ·    " + (draft.names[k] || t("Choose…", "Choisir…")), "grow", "open")}
  ${k === "bam" ? btn("contigs", "Contigs", "small", "", draft.bam ? "" : "disabled") : draft[k] ? square("unpick:" + k, t("Remove", "Retirer"), "close") : ""}</div>`,
             )
-            .join("") + '<div id="contigs" hidden></div>';
+            .join("") +
+        (required.fasta && !draft.fasta
+            ? `<p class="sub">${t("CRAM needs the reference FASTA used to create it. Contigs are available without it.", "Un CRAM nécessite le FASTA de référence utilisé pour le créer. Les contigs restent accessibles sans lui.")}</p>`
+            : "") +
+        '<div id="contigs" hidden></div>';
 }
 
 const defaults = () => ({
@@ -1072,8 +1085,8 @@ function setZoom(next) {
 function help() {
     modal(
         t("Quick guide", "Guide rapide"),
-        `<h3>${t("From BAM to figure", "Du BAM à la figure")}</h3>
- <p>${t("Open BAM starts a local file dialog. Enter a region with both endpoints included. A missing index is built in temporary storage. Add the reference for base differences. Choose WhatsHap explicitly to reassign reads on a working copy.", "Ouvrir un BAM lance un sélecteur local. Les deux bornes de la région sont incluses. Un index manquant est créé en zone temporaire. Ajoutez la référence pour les différences de bases. Sélectionnez WhatsHap pour réassigner les lectures sur une copie de travail.")}</p>
+        `<h3>${t("From alignments to figure", "Des alignements à la figure")}</h3>
+ <p>${t("Open BAM or CRAM starts a local file dialog. Enter a region with both endpoints included. A missing index is built in temporary storage. Add the reference for base differences. It is required for CRAM. Choose WhatsHap explicitly to reassign reads on a working copy.", "Ouvrir un BAM ou CRAM lance un sélecteur local. Les deux bornes de la région sont incluses. Un index manquant est créé en zone temporaire. Ajoutez la référence pour les différences de bases. Elle est obligatoire pour un CRAM. Sélectionnez WhatsHap pour réassigner les lectures sur une copie de travail.")}</p>
  <p>${t("Run the 64 bp example. Under Evidence search for 57D, then choose Omitted. All four matches remain. Returning to Explore preserves the figure. D marks a deletion, N a reference skip, and dotted lines project unaligned sequence.", "Lancez l’exemple de 64 pb. Dans Lectures, recherchez 57D, puis choisissez Omises. Les quatre résultats restent. Le retour à Explorer préserve la figure. D désigne une délétion, N un saut, les pointillés projettent la séquence non alignée.")}</p>
  <p>${t("Add panels to Studio. Save a private revision to reproduce the plate. In Export save a complete bundle for verification. Keep your inputs, projects and exports on approved local storage.", "Ajoutez vos panneaux au Studio. Enregistrez une révision privée pour reproduire la planche. Dans Export, enregistrez l’archive complète pour la vérification. Conservez les fichiers sur un disque local autorisé.")}</p>
  <h3>${t("Keyboard", "Clavier")}</h3><p>Alt + 1–6 · ${t("Navigate", "Naviguer")}<br>Ctrl + Enter · ${t("Apply settings", "Appliquer les paramètres")}<br>← → · ${t("Browse matches", "Parcourir les résultats")}<br>+ / − · Zoom</p>
@@ -1163,7 +1176,7 @@ async function action(key) {
             const { contigs } = await run(
                 "contigs",
                 { bam: draft.bam },
-                t("Reading the BAM header", "Lecture de l’en-tête du BAM"),
+                t("Reading the file header", "Lecture de l’en-tête du fichier"),
             );
             const box = $("#contigs");
             box.hidden = false;
@@ -1181,7 +1194,14 @@ async function action(key) {
             for (const el of $$("[data-setting]")) draft.settings[el.dataset.setting] = readValue(el);
             for (const el of $$("[data-source]")) draft[el.dataset.source] = readValue(el);
             if (!draft.bam || !draft.settings.region)
-                throw Error(t("Select a BAM and enter a region.", "Sélectionnez un BAM et une région."));
+                throw Error(t("Select a BAM or CRAM and enter a region.", "Sélectionnez un BAM ou un CRAM et une région."));
+            if (isCram() && !draft.fasta)
+                throw Error(
+                    t(
+                        "CRAM needs its reference. Select the FASTA used to create the file.",
+                        "Un CRAM nécessite sa référence. Sélectionnez le FASTA utilisé pour créer le fichier.",
+                    ),
+                );
             if (mode === "job") {
                 jobs[editIndex] = copy(draft);
                 dialog.close();

@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import shlex
 
-import pysam
-
+from .cram import is_cram
 from .inspection import MAX_ROWS
 from .observations import mixed_phase_sets
 from .settings import Settings, region_parts
 from .sidecars import sidecars
-from .sources import input_file, inspect_bam
+from .sources import alignment_header, input_file
 from .splits import recurrence
 
 GROUPS = (("1", "HP1"), ("2", "HP2"), ("0", "unassigned"))
@@ -121,7 +120,7 @@ def _caption(result, stats, s):
     elif s.phase == "whatshap":
         text.append(f"Haplotypes were assigned with WhatsHap {stats['phase']['version']}.")
     else:
-        text.append("Haplotypes come from the HP tags of the BAM.")
+        text.append(f"Haplotypes come from the HP tags of the {stats.get('alignment_format', 'BAM')}.")
     if (
         phased
         and not s.grayscale
@@ -250,13 +249,15 @@ def _options(group, chrom, start, end, length, filters):
     return shlex.join([*words, "--deletion", f"{a}-{b}"])
 
 
-def survey(session, bam, settings):
-    """Contigs and assembly of a BAM, then the groups and deletions observed in a window."""
-    path = input_file(bam, "BAM")
-    contigs = inspect_bam(bam)
-    with pysam.AlignmentFile(str(path), "rb") as source:
-        groups = source.header.to_dict().get("RG", [])
+def survey(session, bam, settings, fasta=None):
+    """List contigs without a reference. Require it for regional CRAM queries."""
+    path = input_file(bam, "BAM/CRAM")
+    header = alignment_header(path)
+    contigs = dict(zip(header.references, header.lengths))
+    cram = is_cram(path)
+    groups = header.to_dict().get("RG", [])
     report = dict(
+        alignment_format="CRAM" if cram else "BAM",
         assembly=assembly(contigs),
         contig_count=len(contigs),
         contigs=[dict(name=name, length=size) for name, size in list(contigs.items())[:100]],
@@ -269,7 +270,7 @@ def survey(session, bam, settings):
     # Supplementary records are needed to see a large deletion. Without one,
     # count as a figure drawn with the default settings would.
     for split in (True, False):
-        panel = session.prepare(bam, dict(settings, split_reads=split, mismatches=False))
+        panel = session.prepare(bam, dict(settings, split_reads=split, mismatches=False), fasta=fasta)
         pile = panel["pile"]
         found = candidates(pile["deletions"], pile["analysis"]["split_junctions"])
         if any(group["split_alignments"] for group in found):
@@ -281,6 +282,8 @@ def survey(session, bam, settings):
             filters += ["--" + key.replace("_", "-"), *([] if value is True else [str(value)])]
     for group in found:
         group["options"] = _options(group, chrom, start, end, contigs[chrom], filters)
+    if cram:
+        report["cram_m5_matched"] = panel["stats"]["cram_m5_matched"]
     report.update(
         region=f"{chrom}:{start}-{end}",
         eligible=named(pile["available"]),

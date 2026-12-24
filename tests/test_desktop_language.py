@@ -66,6 +66,13 @@ class DesktopLanguageTest(unittest.TestCase):
                 self.assertIn(aligned, fidelity_text([report]))
                 self.assertEqual(event_row(flag)[2:], ["1157–1213", "4/120", "0/45", omitted])
 
+    def test_cram_tags_are_named_in_both_languages(self):
+        report = json.loads((ROOT / "examples/del64/report.json").read_text(encoding="utf-8"))
+        report["phase"]["method"] = "CRAM HP tags only"
+        for lang, phase in (("en", "CRAM HP tags only"), ("fr", "tags HP du CRAM uniquement")):
+            with self.subTest(lang=lang), patch.object(language, "LANGUAGE", lang):
+                self.assertIn("Phase · " + phase, analysis_html(report))
+
     def test_demo_warning_keeps_its_original_report(self):
         report = json.loads((ROOT / "examples/unphased/report.json").read_text(encoding="utf-8"))
         with patch.object(language, "LANGUAGE", "fr"):

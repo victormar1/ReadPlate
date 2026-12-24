@@ -271,6 +271,8 @@ def analysis_html(report):
     method = report["phase"]["method"]
     if method == "BAM HP tags only":
         method = ui("BAM HP tags only")
+    elif method == "CRAM HP tags only":
+        method = ui("CRAM HP tags only")
     parts.append("<h3>Phase · " + escape(method) + "</h3>")
     parts.append(
         table(

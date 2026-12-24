@@ -15,13 +15,13 @@ The browser controls a local engine. The file picker selects files on this compu
 4. Choose **Back to locus**. The same 90 rows and the same zoom remain. A different display seed requires a new render.
 5. In **Export**, click **Save verified bundle**. Pick a private parent folder. ReadPlate creates a new subfolder. Keep the nine original files together and [verify them independently](validation.md#verify-a-saved-export).
 
-## Open a local BAM
+## Open a local BAM or CRAM
 
-Use **Open BAM** on Home or **Edit panel** in Explore. The native picker may open behind the browser. Choose a local coordinate-sorted, single-sample BAM. Avoid network paths and redirected folders. A missing index is built in temporary storage.
+Use **Open BAM or CRAM** on Home or **Edit panel** in Explore. The native picker may open behind the browser. Choose a local coordinate-sorted, single-sample BAM or CRAM. For CRAM, select the original local FASTA. Keep the matching CRAI beside the alignment file. Avoid network paths and redirected folders. A missing index is built in temporary storage.
 
 | Control | How to use it |
 | --- | --- |
-| Contigs | Read the BAM header. Choosing a contig starts at base 1. Adjust both endpoints for your locus. |
+| Contigs | Read the BAM or CRAM header without a FASTA. Choosing a contig starts at base 1. Adjust both endpoints for your locus. |
 | Region | Use `contig:start-end`, 1-based inclusive, up to 100,000 bp. The optional target deletion uses `start-end` within that window. |
 | FASTA, BED, VCF | Match the reference assembly. FASTA supports mismatch display. BED3/4 uses 0-based half-open intervals. Adding a VCF can annotate sites without assigning phase. |
 | Phasing | Use existing HP tags or explicitly choose WhatsHap with a matching reference and phased VCF. Reassignment uses a working copy. Check sample and phase-block warnings. |
@@ -42,7 +42,7 @@ Press **Ctrl+Enter** to apply settings. The editor holds a draft until you apply
 
 ## Compare two panels
 
-**Compare** keeps the active panel as A. Configure B with another BAM or a different phasing mode for the same BAM. Both tracks need the same parent interval, linked detail, panel width and matching reference FASTA. When reference files differ, ReadPlate checks their bytes. Check assembly provenance yourself. Depth scales are independent. Compare the reported counts for each track. Vertical neighbours and HP labels across inputs do not establish correspondence. Evidence always refers to A.
+**Compare** keeps the active panel as A. Configure B with another BAM or CRAM, or a different phasing mode for the same file. Both tracks need the same parent interval, linked detail, panel width and matching reference FASTA. When reference files differ, ReadPlate checks their bytes. Check assembly provenance yourself. Depth scales are independent. Compare the reported counts for each track. Vertical neighbours and HP labels across inputs do not establish correspondence. Evidence always refers to A.
 
 ## Save and reopen a plate
 

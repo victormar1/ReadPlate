@@ -156,7 +156,7 @@ def _caption(panels, reports, common):
         if p.settings.phase == "whatshap":
             line += " Reads were assigned with WhatsHap."
         elif p.pile["available"]["1"] or p.pile["available"]["2"]:
-            line += " Grouping follows BAM HP tags."
+            line += f" Grouping follows {r.get('alignment_format', 'BAM')} HP tags."
         else:
             line += " No haplotype was assigned."
         if p.phase_note:
@@ -308,6 +308,8 @@ def compose(
             rectangle = (col * w, H - header - (row + 1) * h, w, h)
             info = paint(fig, p, rectangle, dpi=dpi, label=letter, depth=common, tracks=tracks)
             info["letter"] = letter
+            if kind := panels[i].get("stats", {}).get("alignment_format"):
+                info["alignment_format"] = kind
             reports.append(info)
             for message in dict.fromkeys(p.pile.get("warnings", []) + info["warnings"]):
                 warnings.append(f"{letter} · {message}")

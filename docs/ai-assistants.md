@@ -16,6 +16,8 @@ Save the figure in D:/figure-1
 Privacy: this sample is [public / not a patient / approved for this assistant].
 ~~~
 
+For a CRAM, supply its path and the original local reference FASTA. The assistant can use `--inspect --cram FILE` for the header and must add `--fasta REFERENCE` for every regional query.
+
 Approximate coordinates are fine. The assistant can look for the deletion with `--inspect`. If you have them, add the reference FASTA, a BED file with the exons and the width of the figure.
 
 ## Before you share patient data

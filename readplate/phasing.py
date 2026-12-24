@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pysam
 
+from .cram import open_alignment
 from .messages import tr
 from .observations import EXCLUSIONS, exclusion
 from .splits import breakpoints
@@ -22,18 +23,18 @@ class _Check(ValueError):
     """A validation message suitable for the user and free of input identifiers."""
 
 
-def _copy_reads(bam, target, chrom, lo, hi, length, ignore_rg, mapq, filters):
+def _copy_reads(bam, target, chrom, lo, hi, length, ignore_rg, mapq, filters, fasta):
     """Subset by alignment overlap, retaining full reads for flanking markers."""
     left, right, count = length, 0, 0
     omitted_ends = []
     excluded = dict.fromkeys(EXCLUSIONS, 0)
-    with pysam.AlignmentFile(str(bam), "rb", require_index=True) as src:
+    with open_alignment(bam, fasta) as src:
         if chrom not in src.references or src.get_reference_length(chrom) != length:
-            raise _Check(tr("Contig names or lengths differ between the BAM and FASTA."))
+            raise _Check(tr("Contig names or lengths differ between the alignments and FASTA."))
         groups = src.header.to_dict().get("RG", [])
         names = {rg["SM"] for rg in groups if rg.get("SM")}
         if len(names) > 1:
-            raise _Check(tr("WhatsHap requires a single-sample BAM here."))
+            raise _Check(tr("WhatsHap requires a single-sample alignment file here."))
         known = {rg["ID"] for rg in groups if rg.get("SM")}
         with pysam.AlignmentFile(str(target), "wb", template=src) as dst:
             for read in src.fetch(chrom, lo, hi):
@@ -46,7 +47,7 @@ def _copy_reads(bam, target, chrom, lo, hi, length, ignore_rg, mapq, filters):
                 if not ignore_rg and (not read.has_tag("RG") or read.get_tag("RG") not in known):
                     raise _Check(
                         tr(
-                            "Missing RG or SM. Ignore read groups only if the BAM and VCF are known to describe the same sample."
+                            "Missing RG or SM. Ignore read groups only if the alignments and VCF are known to describe the same sample."
                         )
                     )
                 if not read.is_supplementary:
@@ -99,7 +100,7 @@ def _markers(vcf, target, reference, chrom, left, right, sample, bam_sample, exc
         if sample not in names:
             raise _Check(tr("The selected sample is absent from the VCF."))
         if bam_sample and bam_sample != sample:
-            raise _Check(tr("The VCF sample name does not match the BAM SM tag."))
+            raise _Check(tr("The VCF sample name does not match the alignment SM tag."))
         if chrom in src.header.contigs:
             if src.header.contigs[chrom].length not in (None, length):
                 raise _Check(tr("Contig lengths differ between the VCF and FASTA."))
@@ -260,7 +261,7 @@ def haplotag(
     are one-based inclusive. Never move or index a source in place.
     """
     if not all(p and Path(p).is_file() for p in (bam, vcf, fasta)):
-        raise _Check(tr("WhatsHap requires an indexed BAM, a phased VCF and an indexed FASTA."))
+        raise _Check(tr("WhatsHap requires an indexed BAM or CRAM, a phased VCF and an indexed FASTA."))
     bam, vcf, fasta = (Path(p).absolute() for p in (bam, vcf, fasta))
     if not Path(str(fasta) + ".fai").is_file():
         raise _Check(tr("WhatsHap requires a FASTA index (.fai)."))
@@ -298,6 +299,7 @@ def haplotag(
                 ignore_rg,
                 mapq,
                 (exclude_duplicates, exclude_qcfail, exclude_mapq255, split_reads),
+                fasta,
             )
             n_markers, explicit_ps, removed = _markers(
                 vcf, variants, reference, chrom, left, right, sample, name, exclude_target

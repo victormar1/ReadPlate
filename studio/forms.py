@@ -7,6 +7,7 @@ from PyQt5.QtGui import QColor
 from PyQt5.QtWidgets import QCheckBox, QColorDialog, QComboBox, QFileDialog, QLineEdit, QScrollArea
 
 from readplate.settings import Settings
+from studio import projects
 from studio.language import ui
 
 from .widgets import box, button, label, pane, row, rule
@@ -68,7 +69,8 @@ class Forms:
 
     def sources(self):
         p = self.page("Sources")
-        self.file_entry(p, "bam", ui("BAM alignments"), "BAM (*.bam)")
+        self.file_entry(p, "bam", ui("BAM or CRAM alignments"), "BAM / CRAM (*.bam *.cram)")
+        self.inputs["bam"].textChanged.connect(self.reference_state)
         region = self.entry("region", ui("contig:start-end"))
         caption = label(ui("Genomic region"), "section")
         caption.setBuddy(region)
@@ -104,8 +106,13 @@ class Forms:
         self.sample = self.entry("sample", ui("Sample for a multisample VCF"))
         p.addWidget(self.sample)
         self.ignore = self.flag(p, "ignore_rg", ui("Ignore read groups (RG)"))
-        self.ignore.setToolTip(ui("Only if the BAM and VCF are known to describe the same sample."))
+        self.ignore.setToolTip(ui("Only if the alignments and VCF are known to describe the same sample."))
         p.addStretch()
+
+    def reference_state(self):
+        """Say that the reference is required as soon as a CRAM is chosen."""
+        cram = projects.is_cram(self.inputs["bam"].text())
+        self.inputs["fasta"].setPlaceholderText(ui("Required for CRAM") if cram else ui("Optional"))
 
     def toggle_phase(self):
         wh = self.phase.currentIndex() == 1
@@ -259,5 +266,9 @@ class Forms:
             k: self.inputs[k].text().strip().strip('"') for k in ("bam", "vcf", "fasta", "bed", "sample")
         }
         if not files["bam"]:
-            raise ValueError(ui("Select a BAM file."))
+            raise ValueError(ui("Select a BAM or CRAM file."))
+        if projects.lacks_reference(files):
+            self.tabs.setCurrentIndex(0)
+            self.inputs["fasta"].setFocus()
+        projects.check_reference(files)
         return dict(settings=data, **files)

@@ -257,7 +257,7 @@ class Window(Forms, Backend, Board, QWidget):
         p.addWidget(
             label(
                 ui(
-                    "Analyze the original BAM separately. Only the region, MAPQ and PNG resolution carry over."
+                    "Analyze the original alignment file separately. Only the region, MAPQ and PNG resolution carry over."
                 ),
                 "hint",
                 True,
@@ -365,6 +365,7 @@ class Window(Forms, Backend, Board, QWidget):
             "special",
             done,
             bam=job["bam"],
+            fasta=job["fasta"],
             region=s["region"],
             out=str(out),
             mapq=s["mapq"],
@@ -504,7 +505,7 @@ class Window(Forms, Backend, Board, QWidget):
         self.analysis_view.clear()
         self.dirty()
         self.head.setText(ui("New panel"))
-        self.info.setText(ui("Sorted BAM · Temporary index if needed"))
+        self.info.setText(ui("Sorted BAM or CRAM · Temporary index if needed"))
         self.detail.setText(ui("Source files remain unchanged."))
         for swatch, num in self.counts.values():
             swatch.setStyleSheet("")
@@ -578,7 +579,8 @@ class Window(Forms, Backend, Board, QWidget):
             self.head.fontMetrics().elidedText(name, Qt.ElideMiddle, max(300, self.width() - 610))
         )
         self.state.setText(ui("Synthetic example") if self.mode else ui("Local analysis"))
-        phase = "WhatsHap" if s.phase == "whatshap" else ui("BAM HP tags")
+        tags = ui("CRAM HP tags") if stats["phase"]["method"].startswith("CRAM") else ui("BAM HP tags")
+        phase = "WhatsHap" if s.phase == "whatshap" else tags
         self.info.setText(
             f"{phase}  ·  MAPQ ≥ {s.mapq}  ·  {s.width_mm:g}\u00a0×\u00a0{s.height_mm:g}\u00a0mm  ·  {s.dpi}\u00a0dpi"
         )
@@ -735,7 +737,7 @@ class Window(Forms, Backend, Board, QWidget):
             report = reply["report"]
             self.health.setText(
                 ui("Installation verified")
-                if report["render"] and report["whatshap"]
+                if report["render"] and report["cram"] and report["whatshap"]
                 else ui("Incomplete check")
             )
             self.show_text(
@@ -745,6 +747,7 @@ class Window(Forms, Backend, Board, QWidget):
                     f"{name}    {'OK' if report[k] else ui('Failed')}"
                     for k, name in (
                         ("render", ui("Coverage, target and rendering")),
+                        ("cram", "CRAM 3.1 / CRAI / FASTA"),
                         ("whatshap", "WhatsHap"),
                     )
                 )
@@ -760,7 +763,7 @@ class Window(Forms, Backend, Board, QWidget):
         def done(reply):
             names = reply["contigs"]
             if not names:
-                return self.message(ui("This BAM has no contigs."))
+                return self.message(ui("This file has no contigs."))
             choice, ok = QInputDialog.getItem(self, "Contigs", ui("Contig name"), list(names), 0, True)
             if ok and choice in names:
                 last = names[choice]
@@ -814,7 +817,7 @@ class Window(Forms, Backend, Board, QWidget):
                 (
                     k
                     for k, endings in {
-                        "bam": (".bam",),
+                        "bam": projects.ALIGNMENTS,
                         "fasta": (".fa", ".fna", ".fasta", ".fa.gz", ".fasta.gz"),
                         "vcf": (".vcf", ".vcf.gz", ".vcf.bgz"),
                         "bed": (".bed", ".bed.gz"),
@@ -826,7 +829,9 @@ class Window(Forms, Backend, Board, QWidget):
             if not key:
                 continue
             if key in data:
-                return self.message(ui("Choose one file per input. For multiple BAMs, import a TSV."))
+                return self.message(
+                    ui("Choose one file per input. For multiple alignment files, import a TSV.")
+                )
             data[key] = path
         if data:
             if "bam" in data:

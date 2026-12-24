@@ -1,6 +1,6 @@
 /* Optional browser test. The browser talks to a real local worker on synthetic data only. */
 const { chromium } = require("playwright-core");
-const { spawn } = require("node:child_process");
+const { execFileSync, spawn } = require("node:child_process");
 const { once } = require("node:events");
 const { readFile, utimes } = require("node:fs/promises");
 const { createInterface } = require("node:readline");
@@ -30,6 +30,9 @@ with tempfile.TemporaryDirectory(dir=PRIVATE,prefix="test studio é ") as tmp:
             return work
         if kind=="project":
             return next(work.glob("*/project.json"))
+        cram=data/"demo.cram"
+        if kind=="bam" and cram.exists():
+            return cram
         return data/{"bam":"demo.bam","fasta":"reference.fa","bed":"exons.bed","vcf":"variants.vcf"}[kind]
     host=StudioHost(WebEngine,pick)
     try:
@@ -756,12 +759,61 @@ async function checkSplitReads(browser) {
     }
 }
 
+/* A CRAM takes the same role as a BAM, but the page must ask for its reference first. */
+async function checkCram(browser) {
+    const studio = await openStudio(browser);
+    const { page, act, click, expect, errors } = studio;
+    try {
+        const inputs = path.join(await studio.launch(), "inputs");
+        const files = ["demo.bam", "reference.fa", "demo.cram"].map((name) =>
+            path.relative(root, path.join(inputs, name)).replaceAll("\\", "/"));
+        const engine = win
+            ? ["wsl.exe", "-d", process.env.READPLATE_WSL || "Ubuntu", "--cd", root, "--exec", ".venv/bin/python"]
+            : [path.resolve(root, python)];
+        execFileSync(engine[0], [...engine.slice(1), "-B", "tests/cram_data.py", ...files], { cwd: root });
+
+        await click("new");
+        await expect("demo.cram");
+        assert.match(await act("pick:fasta").innerText(), /FASTA \*/);
+        await expect("Contigs are available without it");
+        await click("contigs");
+        assert.equal(await page.locator("#contig option").nth(1).innerText(), "syn1 · 6000");
+        await page.fill("[data-setting=region]", "syn1:1001-1360");
+        await click("apply");
+        await page.locator("#editorError", { hasText: "CRAM needs its reference" }).waitFor();
+        await click("pick:fasta");
+        assert.equal(await page.getByText("Contigs are available without it").count(), 0);
+        await page.fill("[data-setting=deletion]", "1157-1220");
+        await click("apply");
+        await page.locator("#drawing").waitFor();
+        await expect("CRAM HP tags only");
+        await click("nav:evidence");
+        await page.locator("#observations").waitFor();
+        await click("nav:explore");
+        await click("lang");
+        await expect("Tags HP du CRAM uniquement");
+        await click("edit");
+        await click("unpick:fasta");
+        await expect("Les contigs restent accessibles sans lui");
+        await click("apply");
+        await page.locator("#editorError", { hasText: "Un CRAM nécessite sa référence" }).waitFor();
+        await studio.snap("cram");
+        assert.deepEqual(errors, []);
+        console.log("PASS CRAM: contigs, required reference, HP tags and evidence");
+    } catch (e) {
+        await studio.report();
+        throw e;
+    } finally {
+        await studio.stop();
+    }
+}
+
 async function main() {
     const browser = await chromium.launch({
         channel: process.env.BROWSER_CHANNEL || (win ? "chrome" : undefined),
         headless: true,
     });
-    const checks = { workflow: checkWorkflow, recovery: checkRecovery, expiry: checkExpiry, controls: checkControls, split: checkSplitReads, demo: checkStandaloneDemo };
+    const checks = { workflow: checkWorkflow, recovery: checkRecovery, expiry: checkExpiry, controls: checkControls, split: checkSplitReads, cram: checkCram, demo: checkStandaloneDemo };
     // Name one or more checks to run only those, for example: node tests/web_flow.cjs demo
     const chosen = process.argv.slice(2).filter((name) => name in checks);
     try {

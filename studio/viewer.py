@@ -47,7 +47,7 @@ class Preview(QLabel):
     def rescale(self):
         if self.image.isNull():
             if not self.text():
-                self.setText(ui("Drop a BAM, enter a region and render the preview."))
+                self.setText(ui("Drop a BAM or CRAM, enter a region and render the preview."))
             self.setWordWrap(True)
         else:
             scale = self.devicePixelRatioF()

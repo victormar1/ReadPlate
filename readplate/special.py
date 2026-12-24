@@ -13,10 +13,18 @@ from pathlib import Path
 import pysam
 
 from . import __version__
+from .cram import (
+    check_reference,
+    is_cram,
+    open_alignment,
+    reference_methods,
+    reference_warnings,
+    require_reference,
+)
 from .engine import PRIVATE, RUNTIME, staged_output
 from .messages import tr
 from .settings import region_parts
-from .sources import index_warning, indexed_bam, input_file, new_target
+from .sources import index_warning, indexed_bam, indexed_fasta, input_file, new_target
 
 
 def _skips(read, lo, hi, junctions, counts):
@@ -156,7 +164,7 @@ def _links(primaries, supplements, qc):
     ]
 
 
-def _aggregate(bam, chrom, start, end, mapq, min_ml):
+def _aggregate(bam, chrom, start, end, mapq, min_ml, fasta=None):
     lo, hi = start - 1, end
     qc = Counter(
         {
@@ -176,7 +184,7 @@ def _aggregate(bam, chrom, start, end, mapq, min_ml):
     )
     primaries, supplements = {}, defaultdict(list)
     junctions, sites = defaultdict(Counter), defaultdict(Counter)
-    with pysam.AlignmentFile(str(bam), "rb", require_index=True) as src:
+    with open_alignment(bam, fasta) as src:
         rg = {r["ID"]: r.get("SM") for r in src.header.to_dict().get("RG", [])}
         samples = set()
         for r in src.fetch(chrom, lo, hi):
@@ -186,7 +194,7 @@ def _aggregate(bam, chrom, start, end, mapq, min_ml):
             if rg.get(group):
                 samples.add(rg[group])
                 if len(samples) > 1:
-                    raise ValueError(tr("Multiple SM samples. Split the BAM by sample."))
+                    raise ValueError(tr("Multiple SM samples. Split the file by sample."))
             if r.mapping_quality == 255:
                 qc["mapq255"] += 1
             key = (group, r.query_name, r.flag & 192)
@@ -390,7 +398,7 @@ def _draw(folder, report, dpi):
         fig.clear()
 
 
-def run(bam, region: str, out, *, mapq: int = 20, min_ml: int = 128, dpi: int = 600):
+def run(bam, region: str, out, *, fasta=None, mapq: int = 20, min_ml: int = 128, dpi: int = 600):
     """Render a separate local aggregate figure. Never persist read identities."""
     chrom, start, end = region_parts(region)
     if type(mapq) is not int or type(min_ml) is not int or not (0 <= mapq <= 255 and 0 <= min_ml <= 255):
@@ -404,9 +412,18 @@ def run(bam, region: str, out, *, mapq: int = 20, min_ml: int = 128, dpi: int = 
         # htslib otherwise prints read identifiers for malformed MM/ML records.
         old_verbosity = pysam.set_verbosity(0)
         try:
-            source = input_file(bam, "BAM")
+            source = input_file(bam, "BAM/CRAM")
+            require_reference(source, fasta)
             path, index = indexed_bam(source, Path(work), chrom, start, end)
-            report = _aggregate(path, chrom, start, end, mapq, min_ml)
+            reference = verified = None
+            if is_cram(path):
+                reference, fai = indexed_fasta(input_file(fasta, "FASTA"), Path(work))
+                verified = check_reference(path, reference, chrom, {})
+            report = _aggregate(path, chrom, start, end, mapq, min_ml, reference)
+            if reference:
+                report.update(alignment_format="CRAM", cram_m5_matched=verified, fasta_index=fai)
+                report["warnings"].extend(index_warning(fasta, fai, "fasta"))
+                report["warnings"].extend(reference_warnings(verified))
             report["bam_index"] = index
             report["warnings"].extend(index_warning(source, index))
         finally:
@@ -429,6 +446,8 @@ def run(bam, region: str, out, *, mapq: int = 20, min_ml: int = 128, dpi: int = 
         "Figure limits are six contained N intervals, five segment pairs and seven MM groups ranked "
         "by observation count, not ML. The report retains all groups.\n"
     )
+    if verified is not None:
+        methods += "\n" + reference_methods(verified) + "\n"
     with staged_output(target) as folder:
         _draw(folder, report, dpi)
         (folder / "report.json").write_text(
@@ -440,7 +459,11 @@ def run(bam, region: str, out, *, mapq: int = 20, min_ml: int = 128, dpi: int = 
 
 def main():
     parser = argparse.ArgumentParser(description="Local N, SA and MM/ML tracks from observed alignments.")
-    for name in ("bam", "region", "out"):
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--bam")
+    source.add_argument("--cram", dest="bam")
+    parser.add_argument("--fasta")
+    for name in ("region", "out"):
         parser.add_argument("--" + name, required=True)
     parser.add_argument("--mapq", type=int, default=20)
     parser.add_argument("--min-ml", type=int, default=128)
@@ -451,7 +474,7 @@ def main():
     except ValueError as exc:
         parser.error(str(exc))
     except (OSError, pysam.SamtoolsError):
-        parser.error("Cannot read or export. Check the BAM, permissions and free space.")
+        parser.error("Cannot read or export. Check the BAM or CRAM, permissions and free space.")
     print(f"{report['region']} · {report['primary_count']} primary alignments.")
     for warning in report["warnings"]:
         print(warning)

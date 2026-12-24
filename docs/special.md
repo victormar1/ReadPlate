@@ -14,7 +14,7 @@ In the desktop app, choose **Analyze → Try the three-track demo**. To keep the
 
 The fixture is generated locally in temporary storage. Expect 17 eligible primary alignments, four distinct supported skip intervals, one reciprocal segment pair and six modification groups. The fixture deliberately includes malformed tags and unmatched segments to exercise warnings.
 
-For another BAM, use `--special --bam PATH --region CONTIG:START-END`. Optional controls are `--mapq` (20), `--min-ml` (128), `--dpi` (600) and `--out`. The result includes vector `figure.pdf` and `figure.svg`, raster `figure.png`, all aggregates in `report.json` and an English `methods.txt`.
+Use `--special --bam PATH --region CONTIG:START-END` for BAM or `--special --cram PATH --fasta REFERENCE --region CONTIG:START-END` for CRAM. Optional controls are `--mapq` (20), `--min-ml` (128), `--dpi` (600) and `--out`. The result includes vector `figure.pdf` and `figure.svg`, raster `figure.png`, all aggregates in `report.json` and an English `methods.txt`.
 
 ## Which records enter this figure?
 

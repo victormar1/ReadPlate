@@ -17,6 +17,7 @@ from time import perf_counter
 from . import __version__
 from .alignments import extract
 from .audit import file_digest
+from .cram import check_reference, is_cram, reference_methods, reference_warnings, require_reference
 from .examples import ROOT
 from .inspection import InspectionRows
 from .messages import tr
@@ -44,20 +45,22 @@ STYLE = frozenset(
     "width_mm height_mm row_fill dpi hp1 hp2 grey labels depth_scale "
     "title tick_step clip_after depth_by_hp grayscale depth_max font_pt".split()
 )
-SOURCES = {"bam": "BAM", "fasta": "FASTA", "bed": "BED", "vcf": "VCF"}
+SOURCES = {"bam": "BAM/CRAM", "fasta": "FASTA", "bed": "BED", "vcf": "VCF"}
 
 
 def validated_job(bam, settings, fasta=None, vcf=None, bed=None, sample=None):
     s = Settings(**settings)
     s.validate()
     if not bam:
-        raise ValueError(tr("Select a BAM file."))
+        raise ValueError(tr("Select a BAM or CRAM file."))
     if s.phase == "whatshap" and not (vcf and fasta):
         raise ValueError(tr("WhatsHap requires a phased VCF and the reference FASTA."))
     if sample is not None and not isinstance(sample, str):
         raise ValueError(tr("Invalid sample name."))
     paths = dict(bam=bam, fasta=fasta, vcf=vcf, bed=bed)
-    return s, {key: input_file(path, SOURCES[key]) for key, path in paths.items() if path}
+    files = {key: input_file(path, SOURCES[key]) for key, path in paths.items() if path}
+    require_reference(files["bam"], files.get("fasta"))
+    return s, files
 
 
 def stamp(paths):
@@ -139,7 +142,9 @@ def _methods(s, stats):
                 f"({phase['excluded_markers']} excluded)."
             )
     else:
-        phase_text = "Groups were read from BAM HP tags. No phasing was performed."
+        phase_text = f"Groups were read from {stats.get('alignment_format', 'BAM')} HP tags. No phasing was performed."
+    if "cram_m5_matched" in stats:
+        phase_text = reference_methods(stats["cram_m5_matched"]) + " " + phase_text
     counts = ", ".join(
         f"{label} {stats['shown'][k]}/{stats['available'][k]}"
         for k, label in (("1", "HP1"), ("2", "HP2"), ("0", "unassigned"))
@@ -338,6 +343,7 @@ class Session:
     def __init__(self, progress=None):
         self.progress = progress or (lambda step: None)
         self._indices = OrderedDict()
+        self._reference_checks = {}
         self._analyses = OrderedDict()
         self.cached = False
         self.last_rows = []
@@ -353,6 +359,7 @@ class Session:
         self.clear()
 
     def clear(self):
+        self._reference_checks.clear()
         self._analyses.clear()
         self.last_rows = []
         self.inspection_token = self._inspection_identity = self._prepared_stamp = None
@@ -366,7 +373,9 @@ class Session:
         if key in self._indices:
             self._indices.move_to_end(key)
             return self._indices[key][0]
-        self.progress(tr("Checking the index for ") + role.upper())
+        self.progress(
+            tr("Checking the index for ") + ("CRAM" if role == "bam" and is_cram(path) else role.upper())
+        )
         temp = tempfile.TemporaryDirectory(prefix="index-", dir=self.root)
         try:
             if role == "bam":
@@ -378,7 +387,9 @@ class Session:
             temp.cleanup()
             raise
         if len(self._indices) > 8:
-            _, (_, expired) = self._indices.popitem(last=False)
+            _, ((alias, _), expired) = self._indices.popitem(last=False)
+            for entry in [key for key in self._reference_checks if key[0] == alias]:
+                del self._reference_checks[entry]
             expired.cleanup()
         return data
 
@@ -411,7 +422,12 @@ class Session:
         if "fasta" in files:
             fasta, fai = self._index("fasta", files["fasta"], region)
         bed, vcf = files.get("bed"), files.get("vcf")
-        phase = {"method": "BAM HP tags only"}
+        kind = "CRAM" if is_cram(bam) else "BAM"
+        verified = None
+        if kind == "CRAM":
+            self.progress(tr("Checking the CRAM reference sequence"))
+            verified = check_reference(bam, fasta, chrom, self._reference_checks)
+        phase = {"method": f"{kind} HP tags only"}
         with tempfile.TemporaryDirectory(prefix="job-", dir=self.root) as tmp:
             work = Path(tmp)
             if s.phase == "whatshap":
@@ -442,6 +458,7 @@ class Session:
                     pile["warnings"].append(tr("No PASS or unfiltered VCF sites in this window."))
         pile["warnings"].extend(index_warning(files["bam"], idx))
         pile["warnings"].extend(index_warning(files.get("fasta"), fai, "fasta"))
+        pile["warnings"].extend(reference_warnings(verified))
         if bed and not features:
             pile["warnings"].append(tr("No BED intervals in this region."))
         if not pile["available"]["1"] + pile["available"]["2"]:
@@ -473,6 +490,8 @@ class Session:
             has_vcf=bool(vcf),
             vcf_sites_1based=[x + 1 for x in variants],
         )
+        if verified is not None:
+            stats.update(alignment_format=kind, cram_m5_matched=verified)
         return dict(pile=pile, stats=stats, features=features, variants=variants)
 
     def render(self, out, **job):

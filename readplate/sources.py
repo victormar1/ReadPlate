@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pysam
 
+from .cram import check_cram, is_cram, valid_crai
 from .messages import tr
 from .sidecars import sidecars
 
@@ -51,15 +52,26 @@ def source_stamp(path, role):
     return tuple(stamp)
 
 
-def inspect_bam(path):
-    """Read the dictionary only. Do not fetch a region or create an index."""
+def alignment_header(path):
+    """Avoid HTSlib loading an unvalidated neighbouring index for a header query."""
+    path = input_file(path, "BAM/CRAM")
+    cram = is_cram(path)
+    if cram:
+        check_cram(path)
     try:
-        with pysam.AlignmentFile(str(input_file(path, "BAM")), "rb") as bam:
-            if not bam.is_bam:
-                raise ValueError(tr("Expected a BAM file."))
-            return dict(zip(bam.references, bam.lengths))
+        with path.open("rb") as stream, pysam.AlignmentFile(stream.fileno(), "rc" if cram else "rb") as bam:
+            if not (bam.is_cram if cram else bam.is_bam):
+                raise ValueError(tr("The alignment format does not match the file extension."))
+            return bam.header
     except (OSError, ValueError) as exc:
+        if cram:
+            raise ValueError(tr("Unreadable or truncated CRAM. Check the original file.")) from None
         raise ValueError(tr("Unreadable or truncated BAM, or missing contig dictionary.")) from exc
+
+
+def inspect_bam(path):
+    header = alignment_header(path)
+    return dict(zip(header.references, header.lengths))
 
 
 def known_as(name, contigs):
@@ -82,21 +94,38 @@ def input_file(value, label):
 
 
 def indexed_bam(path, work, chrom, start, end, progress=lambda step: None):
-    alias = work / "reads.bam"
+    cram = is_cram(path)
+    alias = work / ("reads.cram" if cram else "reads.bam")
     alias.symlink_to(path)
-    try:
-        source = pysam.AlignmentFile(str(alias), "rb")
-    except (OSError, ValueError) as exc:
-        raise ValueError(tr("Unreadable or truncated BAM. Check the file.")) from exc
-    with source as bam:
-        if not bam.is_bam:
-            raise ValueError(tr("Expected a BAM file."))
-        if chrom not in bam.references:
-            if known := known_as(chrom, bam.references):
-                raise ValueError(tr("Contig absent from BAM. This file calls it {}.", known))
-            raise ValueError(tr("Contig absent from BAM. Use the exact name, including any chr prefix."))
-        if end > bam.get_reference_length(chrom):
-            raise ValueError(tr("The requested end exceeds the contig length."))
+    contigs = inspect_bam(alias)
+    if chrom not in contigs:
+        if known := known_as(chrom, contigs):
+            raise ValueError(tr("Contig absent from alignment file. This file calls it {}.", known))
+        raise ValueError(
+            tr("Contig absent from alignment file. Use the exact name, including any chr prefix.")
+        )
+    if end > contigs[chrom]:
+        raise ValueError(tr("The requested end exceeds the contig length."))
+    if cram:
+        index = Path(str(alias) + ".crai")
+        stat = path.stat()
+        for candidate in (Path(str(path) + ".crai"), path.with_suffix(".crai")):
+            if not candidate.is_file() or candidate.stat().st_mtime_ns < stat.st_mtime_ns:
+                continue
+            if not valid_crai(candidate, stat.st_size, len(contigs)):
+                continue
+            index.symlink_to(candidate)
+            try:
+                with pysam.AlignmentFile(str(alias), "rc", require_index=True):
+                    return alias, "existing .crai"
+            except (OSError, ValueError):
+                index.unlink()
+        progress(tr("Building a temporary CRAI index"))
+        try:
+            pysam.index("-o", str(index), str(alias))
+        except pysam.SamtoolsError:
+            raise ValueError(tr("Indexing failed. Check CRAM integrity and coordinate sorting.")) from None
+        return alias, "temporary .crai"
     for ext in (".csi", ".bai"):
         for candidate in (Path(str(path) + ext), path.with_suffix(ext)):
             if not candidate.is_file() or candidate.stat().st_mtime_ns < path.stat().st_mtime_ns:
@@ -123,6 +152,12 @@ def index_warning(path, index, role="bam"):
         return []
     if role == "fasta":
         return [tr("The FASTA index is missing or older than the FASTA. A temporary index was built.")]
+    if index == "temporary .crai":
+        return [
+            tr(
+                "The CRAI index was missing, older than the CRAM or unreadable. A temporary index was built."
+            )
+        ]
     if any(file.is_file() for file in sidecars(path, "bam")):
         return [tr("The BAM index is older than the BAM or unreadable. A temporary index was built.")]
     return [tr("No BAM index found. A temporary index was built.")]

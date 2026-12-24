@@ -32,6 +32,7 @@ ARCHIVE = ART + (
 )
 PLATE_ART = ("plate.pdf", "plate.svg", "plate.png", "legend.txt")
 SOURCES = ("bam", "fasta", "vcf", "bed")
+ALIGNMENTS = (".bam", ".cram")  # Both use the "bam" role. The engine reads the actual format.
 STYLE = {
     "width_mm",
     "height_mm",
@@ -97,13 +98,27 @@ def load_json(path):
     return Path(path).read_text(encoding="utf-8-sig")
 
 
+def is_cram(path):
+    return str(path).strip().strip('"').lower().endswith(".cram")
+
+
+def lacks_reference(files):
+    return is_cram(files["bam"]) and not files["fasta"]
+
+
+def check_reference(files):
+    if lacks_reference(files):
+        raise ValueError(ui("CRAM needs its reference. Select the FASTA used to create the file."))
+
+
 def checked_job(job):
     if not isinstance(job, dict) or not job.get("bam"):
-        raise ValueError(ui("This panel needs a BAM file."))
+        raise ValueError(ui("This panel needs a BAM or CRAM file."))
     data = {k: str(job.get(k) or "") for k in (*SOURCES, "sample")}
     for k in SOURCES:
         if data[k]:
             local(data[k])
+    check_reference(data)
     if not isinstance(job.get("settings"), dict):
         raise ValueError(ui("The panel settings are missing or unreadable."))
     s = Settings(**job["settings"])

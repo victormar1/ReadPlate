@@ -126,12 +126,12 @@ def _parser():
         prog="ReadPlate",
         allow_abbrev=False,
         usage=(
-            "%(prog)s --bam BAM (--region CONTIG:START-END | --config JSON) [options]\n"
+            "%(prog)s (--bam BAM | --cram CRAM --fasta FASTA) (--region CONTIG:START-END | --config JSON) [options]\n"
             "       %(prog)s --demo NAME [options]\n"
             "       %(prog)s (--batch TSV | --compose JSON) [options]\n"
-            "       %(prog)s --inspect --bam BAM [--region CONTIG:START-END] [--json]\n"
+            "       %(prog)s --inspect (--bam BAM | --cram CRAM) [--fasta FASTA] [--region CONTIG:START-END] [--json]\n"
             "       %(prog)s --verify DIRECTORY [--json]\n"
-            "       %(prog)s --special --bam BAM --region CONTIG:START-END [options]\n"
+            "       %(prog)s --special (--bam BAM | --cram CRAM --fasta FASTA) --region CONTIG:START-END [options]\n"
             "       %(prog)s (--demo-tracks | --diagnose | --agent-guide | --help | --version) [options]"
         ),
         description=(
@@ -148,7 +148,7 @@ def _parser():
             "Linux or WSL\n"
             "  .venv/bin/python -m readplate --demo del64 --out results/first-figure\n"
             "  .venv/bin/python -m readplate --verify results/first-figure --json\n\n"
-            "For BAM input, saved recipes and batch runs, see docs/cli.md.\n"
+            "For BAM and CRAM input, saved recipes and batch runs, see docs/cli.md.\n"
             "AI assistants: read the output of --agent-guide before the first command."
         ),
     )
@@ -167,13 +167,13 @@ def _parser():
     group.add_argument(
         "--inspect",
         action="store_true",
-        help="List contigs, haplotype groups and observed deletions of --bam without drawing",
+        help="List contigs, haplotype groups and observed deletions without drawing",
     )
     group.add_argument(
-        "--verify", metavar="DIRECTORY", help="Check saved export digests and panel counts without a BAM"
+        "--verify", metavar="DIRECTORY", help="Check saved exports without the original alignment files"
     )
     group.add_argument(
-        "--diagnose", action="store_true", help="Test rendering and WhatsHap on synthetic data"
+        "--diagnose", action="store_true", help="Test BAM, CRAM, rendering and WhatsHap on synthetic data"
     )
     group.add_argument(
         "--batch", metavar="TSV", help="Render one panel per row using paths relative to the TSV"
@@ -190,8 +190,17 @@ def _parser():
         help="Plot reference skips, reciprocal SA links and MM/ML annotations",
     )
     inputs = p.add_argument_group("Inputs and output")
-    inputs.add_argument("--bam", help="Coordinate-sorted BAM file")
-    inputs.add_argument("--fasta", help="Reference genome for mismatches and WhatsHap")
+    alignments = inputs.add_mutually_exclusive_group()
+    alignments.add_argument("--bam", help="Coordinate-sorted BAM file (also accepts CRAM)")
+    alignments.add_argument(
+        "--cram",
+        dest="bam",
+        metavar="CRAM",
+        help="Coordinate-sorted CRAM with adjacent CRAI. Supply --fasta for all regional queries",
+    )
+    inputs.add_argument(
+        "--fasta", help="Original local reference for CRAM decoding, base differences and WhatsHap"
+    )
     inputs.add_argument("--bed", help="BED3 or BED4 intervals, 0-based with an exclusive end")
     inputs.add_argument("--vcf", help="Annotate sites. Haplotagging requires --phase whatshap")
     inputs.add_argument("--sample", help="VCF sample name for WhatsHap")
@@ -232,13 +241,14 @@ def cli():
         filters = ("region", "mapq", "exclude_duplicates", "exclude_qcfail", "exclude_mapq255")
         defaults = vars(_parser().parse_args([]))
         given = {key for key, value in args.items() if value != defaults[key]}
-        if not args["bam"] or given - {"inspect", "bam", "json", *filters}:
+        if not args["bam"] or given - {"inspect", "bam", "fasta", "json", *filters}:
             raise ValueError(
-                "--inspect accepts only --bam, --region, --mapq, the --exclude-* read filters and --json."
+                "--inspect accepts only --bam or --cram, --fasta, --region, --mapq, the --exclude-* read filters and --json."
             )
         return dict(
             op="survey",
             bam=args["bam"],
+            fasta=args["fasta"],
             settings={key: args[key] for key in filters if args[key] is not None},
         )
 
@@ -264,16 +274,17 @@ def cli():
         )
     if args["special"]:
         if not args["bam"] or not args["region"]:
-            raise ValueError("--special requires --bam and --region.")
+            raise ValueError("--special requires --bam or --cram and --region.")
         if set(extra) - {"region", "mapq", "dpi"} or any(
-            args[key] is not None for key in ("config", "fasta", "vcf", "bed", "sample", "zoom")
+            args[key] is not None for key in ("config", "vcf", "bed", "sample", "zoom")
         ):
             raise ValueError(
-                "--special accepts only --bam, --region, --mapq, --min-ml, --dpi, --out and --json."
+                "--special accepts only --bam or --cram, --fasta, --region, --mapq, --min-ml, --dpi, --out and --json."
             )
         return dict(
             op="special",
             bam=args["bam"],
+            fasta=args["fasta"],
             out=out,
             min_ml=128 if args["min_ml"] is None else args["min_ml"],
             **extra,
@@ -303,7 +314,9 @@ def cli():
         raise ValueError("Run --demo without extra input files, --sample or --config.")
     job = demo_job(args["demo"]) if args["demo"] else {k: args[k] for k in inputs}
     if not job["bam"]:
-        raise ValueError("Specify --bam with --region or --config, or choose a panel with --demo.")
+        raise ValueError(
+            "Specify --bam or --cram with --region or --config, or choose a panel with --demo."
+        )
     config = Settings.load(local(args["config"])) if args["config"] else Settings()
     if "per_hp" in extra or "unphased" in extra:
         if extra.get("all_reads"):
@@ -319,13 +332,15 @@ def cli():
 def _describe_survey(stats):
     names = [contig["name"] for contig in stats["contigs"][:30]]
     more = stats["contig_count"] - len(names)
+    print(f"Format    {stats['alignment_format']}")
     print(f"Assembly  {stats['assembly'] or 'not recognized'}")
     print(f"Contigs   {', '.join(names)}" + (f" and {more} more" if more else ""))
     print(
         f"Index     {'found' if stats['has_index'] else 'missing. A temporary index is built at each run'}"
     )
     if "region" not in stats:
-        print("Add --region CONTIG:START-END to list haplotype groups and observed deletions.")
+        ref = " --fasta FASTA" if stats["alignment_format"] == "CRAM" else ""
+        print(f"Add --region CONTIG:START-END{ref} to list haplotype groups and observed deletions.")
         return
 
     def groups(counts):
@@ -411,7 +426,7 @@ def _describe(request, result):
         for item in stats["errors"]:
             print(f"Row {item['line']} — {item['error']}")
     elif op == "diagnose":
-        for key in ("render", "whatshap"):
+        for key in ("render", "cram", "whatshap"):
             print(f"{key} — {'OK' if stats[key] else 'failed'}")
     elif op == "special":
         print(f"{stats['region']} · {stats['primary_count']} primary alignments")
@@ -459,7 +474,7 @@ def main():
         if out and not request.get("validate_only"):
             result = dict(out=str(out), **result)
         ok = not report.get("errors") and (
-            request["op"] != "diagnose" or report["render"] and report["whatshap"]
+            request["op"] != "diagnose" or report["render"] and report["cram"] and report["whatshap"]
         )
         if machine:
             print(json.dumps({"ok": ok} if legacy else dict(ok=ok, **result), allow_nan=False))
