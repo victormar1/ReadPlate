@@ -1,58 +1,72 @@
 """Run optional development-only browser checks with a local Chrome installation."""
 
 import argparse
-import json
 import os
-import shutil
 import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-TOOLS = ROOT / ".runtime" / "browser-checks"
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.web_dependencies import ROOT, TOOLS, prepare
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--install", action="store_true", help="Fetch the pinned npm test driver first.")
+    parser.add_argument("--web-only", action="store_true", help="Only check the single-file Web app.")
+    parser.add_argument(
+        "--stress", action="store_true", help="Also generate and test a temporary 346 MB synthetic BAM."
+    )
+    parser.add_argument(
+        "--install", action="store_true", help="Fetch the pinned browser and build dependencies first."
+    )
     args = parser.parse_args()
-    node = shutil.which("node")
-    if not node:
-        parser.error("Install Node.js for the optional browser test.")
-    if TOOLS.resolve() != TOOLS:
-        parser.error("Use a local development directory without redirects.")
-    lock = (ROOT / "browser.lock").read_bytes()
-    package = json.loads(lock)["packages"][""]
-    if args.install:
-        npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
-        if not npm:
-            parser.error("npm is required to install the test driver.")
-        TOOLS.mkdir(parents=True, exist_ok=True)
-        (TOOLS / "package-lock.json").write_bytes(lock)
-        (TOOLS / "package.json").write_text(json.dumps(package), encoding="ascii")
-        subprocess.run(
-            [
-                npm,
-                "ci",
-                "--ignore-scripts",
-                "--no-audit",
-                "--no-fund",
-                "--include=dev",
-                "--cache",
-                "../npm-cache",
-            ],
-            cwd=TOOLS,
-            check=True,
-        )
-    modules = TOOLS / "node_modules"
-    module = modules / "playwright-core" / "package.json"
-    if (
-        not module.is_file()
-        or json.loads(module.read_bytes())["version"] != package["devDependencies"]["playwright-core"]
-    ):
-        parser.error("Rerun with --install to prepare the locked browser driver.")
+    node, modules = prepare(args.install)
     env = {**os.environ, "NODE_PATH": str(modules)}
     env.setdefault("BROWSER_CHANNEL", "chrome")
-    subprocess.run([node, "tests/web_flow.cjs"], cwd=ROOT, env=env, check=True)
+    if not args.web_only:
+        subprocess.run([node, "tests/web_flow.cjs"], cwd=ROOT, env=env, check=True)
+    for suite in ("bam", "analysis", "plot"):
+        subprocess.run([node, f"tests/web_{suite}.cjs"], cwd=ROOT, env=env, check=True)
+    with tempfile.TemporaryDirectory(dir=TOOLS) as temp:
+        app = Path(temp) / "index.html"
+        subprocess.run(
+            [sys.executable, "-B", "tools/build_web.py", "--out", str(app)], cwd=ROOT, check=True
+        )
+        for suite in ("offline", "private"):
+            subprocess.run([node, f"tests/web_{suite}.cjs", str(app)], cwd=ROOT, env=env, check=True)
+        generator = [sys.executable]
+        if os.name == "nt":
+            generator = [
+                "wsl.exe",
+                "-d",
+                env.get("READPLATE_WSL", "Ubuntu"),
+                "--cd",
+                str(ROOT),
+                "--exec",
+                ".venv/bin/python",
+            ]
+        for suite in ["cram", "stress"] if args.stress else ["cram"]:
+            fixture = Path(temp) / suite
+            subprocess.run(
+                [*generator, "-B", f"tests/web_{suite}.py", fixture.relative_to(ROOT).as_posix()],
+                cwd=ROOT,
+                env=env,
+                check=True,
+            )
+            subprocess.run(
+                [
+                    node,
+                    f"tests/web_{suite}.cjs",
+                    str(app),
+                    str(fixture if suite == "cram" else fixture / "large.bam"),
+                ],
+                cwd=ROOT,
+                env=env,
+                check=True,
+            )
 
 
 if __name__ == "__main__":

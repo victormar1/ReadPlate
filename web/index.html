@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" translate="no">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-{{digest}}' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<title>ReadPlate Web</title>
+<link rel="icon" href="data:,">
+<style>
+{{fonts}}
+{{css}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">{{brand}} ReadPlate <span id="version"></span></div>
+  <nav aria-label="Workspace"></nav>
+  <div class="actions">
+    <button class="privacy" data-do="privacy"><span class="led"></span> On this device</button>
+    <button data-do="open" class="primary">Open files</button>
+  </div>
+</header>
+<main id="root" aria-live="off"><p>Starting the local engine…</p></main>
+<footer><span id="source"></span><span class="spacer"></span><button data-do="offline">Save offline app</button><button data-do="clear">Clear session</button></footer>
+<dialog id="modal"></dialog>
+<dialog id="progress"><div id="progress-text" role="status"></div><progress></progress><button data-do="cancel">Cancel</button></dialog>
+<div id="notice" role="status"></div>
+<noscript>ReadPlate Web needs JavaScript and a browser with Web Workers.</noscript>
+<script>{{scripts}}</script>
+</body>
+</html>
