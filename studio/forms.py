@@ -4,13 +4,71 @@ from dataclasses import fields
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QColor
-from PyQt5.QtWidgets import QCheckBox, QColorDialog, QComboBox, QFileDialog, QLineEdit, QScrollArea
+from PyQt5.QtWidgets import (
+    QCheckBox,
+    QColorDialog,
+    QComboBox,
+    QFileDialog,
+    QLineEdit,
+    QScrollArea,
+    QWidget,
+)
 
+from readplate.events import KINDS
 from readplate.settings import Settings
 from studio import projects
 from studio.language import ui
 
 from .widgets import box, button, label, pane, row, rule
+
+EVENTS = {
+    "deletion": (ui("Deletion"), ui("Start-end, inclusive")),
+    "inversion": (ui("Inversion"), ui("Start-end, inclusive")),
+    "duplication": (ui("Tandem duplication"), ui("Start-end, inclusive")),
+    "insertion": (ui("Insertion"), ui("Position:length, e.g. 1200:350")),
+    "translocation": (ui("Translocation"), ui("Position,position in the two windows")),
+}
+
+
+class EventPicker(QWidget):
+    """One event per panel. Every picker edits the same hidden settings fields."""
+
+    def __init__(self, inputs):
+        super().__init__()
+        self.inputs = inputs
+        self.kind, self.value = QComboBox(), QLineEdit()
+        self.kind.setAccessibleName(ui("Marked event"))
+        self.value.setObjectName("coordinate")
+        self.value.setClearButtonEnabled(True)
+        for key in KINDS:
+            self.kind.addItem(EVENTS[key][0], key)
+        layout = box(self, True, gap=6)
+        layout.addWidget(self.kind)
+        layout.addWidget(self.value)
+        self.kind.currentIndexChanged.connect(self.changed)
+        self.value.textChanged.connect(self.changed)
+        for key in KINDS:
+            inputs[key].textChanged.connect(self.refresh)
+        self.refresh()
+
+    def changed(self):
+        """The previous kind gives up its value before the new one takes it."""
+        kind, text = self.kind.currentData(), self.value.text()
+        self.value.setPlaceholderText(EVENTS[kind][1])
+        for key in sorted(KINDS, key=lambda key: key == kind):
+            self.inputs[key].setText(text if key == kind else "")
+
+    def refresh(self):
+        given = [key for key in KINDS if self.inputs[key].text()]
+        kind = given[0] if given else self.kind.currentData()
+        for widget in (self.kind, self.value):
+            widget.blockSignals(True)
+        self.kind.setCurrentIndex(self.kind.findData(kind))
+        if self.value.text() != self.inputs[kind].text():
+            self.value.setText(self.inputs[kind].text())
+        self.value.setPlaceholderText(EVENTS[kind][1])
+        for widget in (self.kind, self.value):
+            widget.blockSignals(False)
 
 
 class Forms:
@@ -31,7 +89,7 @@ class Forms:
             obj.setObjectName("numeric")
             obj.setFixedWidth(width)
             obj.setAlignment(Qt.AlignRight)
-        elif key in ("region", "deletion", "clip_after", "probes"):
+        elif key in ("region", "partner", "clip_after", "probes"):
             obj.setObjectName("coordinate")
         obj.textChanged.connect(self.dirty)
         self.inputs[key] = obj
@@ -77,6 +135,14 @@ class Forms:
         p.addWidget(caption)
         p.addWidget(region)
         p.addWidget(label(ui("1-based inclusive, e.g. syn1:1001-1360"), "hint"))
+        partner = self.entry("partner", ui("Optional second window, contig:start-end"))
+        partner.setToolTip(
+            ui("Draw a distant breakpoint beside the region, with the same reads in the same rows.")
+        )
+        caption = label(ui("Linked window"), "section")
+        caption.setBuddy(partner)
+        p.addWidget(caption)
+        p.addWidget(partner)
         p.addLayout(
             row(
                 button("Contigs", self.inspect_bam, "subtle"),
@@ -88,6 +154,10 @@ class Forms:
         p.addWidget(rule())
         p.addSpacing(3)
         self.file_entry(p, "fasta", ui("Reference FASTA"), "FASTA (*.fa *.fna *.fasta *.fa.gz *.fasta.gz)")
+        self.file_entry(
+            p, "genes", ui("Gene annotation (GTF or GFF3)"), "GTF / GFF3 (*.gtf *.gff *.gff3 *.gz *.bgz)"
+        )
+        p.addWidget(self.entry("transcripts", ui("Genes or transcripts to draw, all by default")))
         self.file_entry(p, "bed", ui("Exons or intervals (BED)"), "BED (*.bed *.bed.gz)")
         self.file_entry(p, "vcf", ui("VCF variants"), "VCF (*.vcf *.vcf.gz *.vcf.bgz)")
         self.flag(p, "annotate_vcf", ui("Mark VCF sites on the figure"))
@@ -173,7 +243,7 @@ class Forms:
         p.addWidget(label(ui("Panel title"), "section"))
         p.addWidget(self.entry("title", ui("Optional, no identifiers")))
         p.addWidget(label(ui("Optional guides"), "section"))
-        p.addWidget(self.entry("deletion", ui("Deletion, inclusive start-end")))
+        p.addWidget(self.event_picker())
         p.addWidget(self.entry("clip_after", ui("Clip after base…")))
         self.number(p, ui("Axis interval (bp)"), "tick_step", "Auto")
         p.addWidget(rule())
@@ -206,6 +276,14 @@ class Forms:
             colors.addWidget(obj)
         p.addLayout(colors)
         p.addStretch()
+
+    def event_picker(self):
+        """A visible control for the event fields, which are created with the first one."""
+        for key in KINDS:
+            if key not in self.inputs:
+                self.entry(key).setParent(self)
+                self.inputs[key].hide()
+        return EventPicker(self.inputs)
 
     def pick(self, key):
         value = QColorDialog.getColor(QColor(self.colors[key].property("hex")), self)
@@ -262,9 +340,7 @@ class Forms:
         settings = Settings(**data)
         settings.validate()
         data["region"] = settings.region
-        files = {
-            k: self.inputs[k].text().strip().strip('"') for k in ("bam", "vcf", "fasta", "bed", "sample")
-        }
+        files = {k: self.inputs[k].text().strip().strip('"') for k in (*projects.SOURCES, "sample")}
         if not files["bam"]:
             raise ValueError(ui("Select a BAM or CRAM file."))
         if projects.lacks_reference(files):

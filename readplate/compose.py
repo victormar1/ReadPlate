@@ -16,6 +16,7 @@ from matplotlib.lines import Line2D
 
 from .audit import file_digest
 from .fidelity import audit_svg
+from .inspection import layers
 from .messages import tr
 from .render import (
     AXIS,
@@ -23,21 +24,36 @@ from .render import (
     CLIP,
     EXON,
     FORMATS,
+    GENE,
     INK,
     INSERTION,
+    JOIN,
     PT_PER_MM,
     SPLIT_LINK,
     VCF,
     Figure,
+    Tracks,
     _shade,
     _text_width,
     formats_for_export,
+    inverted,
     paint,
     palette,
     prepare_panel,
     save_figure,
     style,
 )
+
+
+def _drawn(panels, key):
+    """Whether any window of any panel shows this kind of mark."""
+    return any(
+        layer.get(key)
+        for panel in panels
+        for view in panel.views
+        for row in view.pile["rows"]
+        for layer in layers(row)
+    )
 
 
 def _key(panels):
@@ -49,27 +65,33 @@ def _key(panels):
         int(hp)
         for panel in panels
         if panel.settings.depth_by_hp
-        for hp, depth in panel.pile.get("coverage_hp", {}).items()
+        for view in panel.views
+        for hp, depth in view.pile.get("coverage_hp", {}).items()
         if any(depth)
     )
     entries = [
         (name, colors[hp], "bar") for hp, name in ((1, "HP1"), (2, "HP2"), (0, "Unphased")) if hp in present
     ]
     for key, name, color, kind in (
+        ("inverted", "Inverted segment", inverted(colors[min(present - {0}, default=0)]), "bar"),
+        ("joins", "Joined end", JOIN, "tick"),
         ("skips", "Reference skip", "#63788C", "line"),
         ("splits", "Split read", SPLIT_LINK, "dash"),
         ("clips", "Soft clip", CLIP, "dots"),
         ("ins", "Insertion", INSERTION, "tick"),
     ):
-        if any(row[key] for panel in panels for row in panel.pile["rows"]):
-            entries.append((name, _shade(s, color), kind))
-    if any(p.variants for p in panels):
+        if _drawn(panels, key):
+            entries.append((name, color if key == "inverted" else _shade(s, color), kind))
+    views = [view for panel in panels for view in panel.views]
+    if any(v.variants for v in views):
         entries.append(("VCF site", _shade(s, VCF), "diamond"))
-    if any(p.features for p in panels):
+    if any(v.features for v in views):
         entries.append(("BED interval", _shade(s, EXON), "bar"))
-    if any(p.pile["sites"] for p in panels):
+    if any(v.genes for v in views):
+        entries.append(("Gene", _shade(s, GENE), "bar"))
+    if any(v.pile["sites"] for v in views):
         for base in "ACGT":
-            if any(site["counts"].get(base, 0) for p in panels for site in p.pile["sites"]):
+            if any(site["counts"].get(base, 0) for v in views for site in v.pile["sites"]):
                 entries.append((base, _shade(s, BASE[base]), "tick"))
     return entries
 
@@ -146,7 +168,8 @@ def _caption(panels, reports, common):
             for k, name in hp_names
             if p.pile["available"][k]
         )
-        line = f"{letter}. {p.region}. MAPQ ≥ {p.settings.mapq}. Peak depth {p.peak:,}×."
+        where = f"{p.region} linked to {p.partner.region}" if p.partner else p.region
+        line = f"{letter}. {where}. MAPQ ≥ {p.settings.mapq}. Peak depth {p.peak:,}×."
         if p.zoom:
             line += (
                 f" Detail of {p.settings.region}. Row selection and order are inherited from the parent."
@@ -164,19 +187,30 @@ def _caption(panels, reports, common):
         if p.settings.depth_by_hp:
             line += " Depth is stacked by HP group."
         text.append(line)
-    if any(p.settings.deletion or p.settings.clip_after is not None for p in panels):
+    if any(p.event or p.settings.clip_after is not None for p in panels):
         text.append("Dashed vertical guides indicate user-defined boundaries, not automated calls.")
-    if any(row["clips"] for p in panels for row in p.pile["rows"]):
+    if any(p.partner for p in panels):
+        text.append("Linked windows show the same reads in the same rows.")
+    if _drawn(panels, "joins"):
+        text.append(
+            "Each read keeps one row. Dark ends mark where a segment continues in another one. "
+            "Segments that cover the same bases share the height of the row."
+        )
+    if _drawn(panels, "inverted"):
+        text.append("A lighter tint marks the segment between the boundaries of an inversion.")
+    if _drawn(panels, "clips"):
         text.append(
             "Dotted lines project terminal soft-clipped lengths, without assigning reference positions."
         )
-    if any(row["skips"] for p in panels for row in p.pile["rows"]):
+    if _drawn(panels, "skips"):
         text.append("Thin bridges mark reference skips (N). Internal deletion gaps (D) are unfilled.")
-    if any(row["splits"] for p in panels for row in p.pile["rows"]):
+    if _drawn(panels, "splits"):
         text.append(
             "Dashed links join two alignment records of one read. They are neither D nor N operations."
         )
-    if any(p.variants for p in panels):
+    if any(v.genes for p in panels for v in p.views):
+        text.append("Gene models show one transcript per gene. Coding exons are thicker.")
+    if any(v.variants for p in panels for v in p.views):
         text.append("VCF diamonds show variant anchors only.")
     return "\n\n".join(text) + "\n"
 
@@ -247,7 +281,7 @@ def compose(
             p.settings = replace(p.settings, depth_scale=True)
     # Reserve identical tracks for every panel. Mixed PS notes share the title.
     # Equal depths must have equal physical height on a common scale.
-    tracks = False, any(p.variants for p in prepared), any(p.features for p in prepared)
+    tracks = Tracks.shared(prepared)
     W, w, h = width_mm * PT_PER_MM, cell_mm * PT_PER_MM, panel_height_mm * PT_PER_MM
     automatic = min(9, max(5.5, min(w * 0.034, h * 0.071)))
     font = min(p.settings.font_pt or automatic for p in prepared)

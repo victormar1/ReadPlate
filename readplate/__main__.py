@@ -52,7 +52,9 @@ def _panel_options(parser, inputs):
         "Display sampling", "Coverage and event counts use all eligible alignments before sampling."
     )
     bases = parser.add_argument_group("Base calls and alignment marks")
-    targets = parser.add_argument_group("Targets and probes")
+    targets = parser.add_argument_group(
+        "Targets and probes", "Mark one event per panel. Events between two segments include --split-reads."
+    )
     layout = parser.add_argument_group("Figure layout")
     descriptions = {
         "region": (inputs, "Window as CONTIG:START-END, up to 100,000 bp"),
@@ -62,8 +64,8 @@ def _panel_options(parser, inputs):
         "exclude_duplicates": (phase, "Drop alignments flagged as duplicates"),
         "exclude_qcfail": (phase, "Drop alignments flagged as failing quality control"),
         "exclude_mapq255": (phase, "Drop alignments with unavailable mapping quality (255)"),
-        "split_reads": (phase, "Count supplementary alignments and join the segments of one read"),
-        "exclude_target": (phase, "Omit WhatsHap markers overlapping the deletion or first probe"),
+        "split_reads": (phase, "Count supplementary alignments, with one row and one count per read"),
+        "exclude_target": (phase, "Omit WhatsHap markers overlapping the marked event or first probe"),
         "per_hp": (sampling, "Maximum rows for each of HP1 and HP2 (1–500)"),
         "all_reads": (sampling, "Show every eligible row or stop if over 500 per HP or 1,000 unassigned"),
         "unphased": (sampling, "Maximum unassigned rows (0–1,000). Set to 0 to hide them"),
@@ -79,6 +81,21 @@ def _panel_options(parser, inputs):
         "min_ins": (bases, "Minimum insertion length in bases"),
         "title": (layout, "Single-line panel title, up to 100 characters"),
         "deletion": (targets, "Mark START-END and count overlapping CIGAR deletions"),
+        "inversion": (targets, "Mark START-END and count the reads with an inversion between them"),
+        "duplication": (targets, "Mark START-END and count the reads with a tandem duplication"),
+        "insertion": (
+            targets,
+            "Mark POSITION:LENGTH, where POSITION is the last base before the insertion",
+        ),
+        "translocation": (
+            targets,
+            "Mark POSITION,POSITION in the region and in --partner, the last base before each breakpoint",
+        ),
+        "partner": (inputs, "Second window drawn beside the first with the same reads, on any contig"),
+        "transcripts": (
+            layout,
+            "Comma-separated genes or transcripts to draw from --genes. All genes by default",
+        ),
         "anchor": (targets, "Require this many contiguous aligned bases on each flank"),
         "tolerance": (targets, "Maximum shift in bp at either boundary for a near match"),
         "probes": (targets, "Count bases and co-observations at up to 16 comma-separated positions"),
@@ -167,7 +184,7 @@ def _parser():
     group.add_argument(
         "--inspect",
         action="store_true",
-        help="List contigs, haplotype groups and observed deletions without drawing",
+        help="List contigs, haplotype groups and observed structural events without drawing",
     )
     group.add_argument(
         "--verify", metavar="DIRECTORY", help="Check saved exports without the original alignment files"
@@ -202,6 +219,7 @@ def _parser():
         "--fasta", help="Original local reference for CRAM decoding, base differences and WhatsHap"
     )
     inputs.add_argument("--bed", help="BED3 or BED4 intervals, 0-based with an exclusive end")
+    inputs.add_argument("--genes", help="GTF or GFF3 annotation, plain or compressed, for the gene track")
     inputs.add_argument("--vcf", help="Annotate sites. Haplotagging requires --phase whatshap")
     inputs.add_argument("--sample", help="VCF sample name for WhatsHap")
     inputs.add_argument("--config", metavar="JSON", help="Load a saved settings.json file")
@@ -252,7 +270,7 @@ def cli():
             settings={key: args[key] for key in filters if args[key] is not None},
         )
 
-    inputs = ("bam", "fasta", "vcf", "bed", "sample")
+    inputs = ("bam", "fasta", "vcf", "bed", "genes", "sample")
     extra = {f.name: args[f.name] for f in fields(Settings) if args[f.name] is not None}
     if (args["resume"] or args["validate_only"] or args["digest_inputs"]) and not args["batch"]:
         raise ValueError("--resume, --digest-inputs and --validate-only require --batch.")
@@ -276,7 +294,7 @@ def cli():
         if not args["bam"] or not args["region"]:
             raise ValueError("--special requires --bam or --cram and --region.")
         if set(extra) - {"region", "mapq", "dpi"} or any(
-            args[key] is not None for key in ("config", "vcf", "bed", "sample", "zoom")
+            args[key] is not None for key in ("config", "vcf", "bed", "genes", "sample", "zoom")
         ):
             raise ValueError(
                 "--special accepts only --bam or --cram, --fasta, --region, --mapq, --min-ml, --dpi, --out and --json."
@@ -340,7 +358,7 @@ def _describe_survey(stats):
     )
     if "region" not in stats:
         ref = " --fasta FASTA" if stats["alignment_format"] == "CRAM" else ""
-        print(f"Add --region CONTIG:START-END{ref} to list haplotype groups and observed deletions.")
+        print(f"Add --region CONTIG:START-END{ref} to list haplotype groups and observed events.")
         return
 
     def groups(counts):
@@ -354,17 +372,29 @@ def _describe_survey(stats):
         exact = item["same_boundaries"]
         print(f"          {item['alignments']} alignments, {exact} with exactly these boundaries")
         print(f"          {groups(item['by_group'])}")
-        print(f"          {item['options'] or 'Too long for one panel (100,000 bp).'}")
+        print(f"          {item['options']}")
+    for item in stats["events"]:
+        name = item["kind"].capitalize()
+        where = item.get("interval") or item.get("position") or " and ".join(item["breakpoints"])
+        size = f" · {item['length_bp']:,} bp" if "length_bp" in item else ""
+        print(f"{name} {where}{size}")
+        exact = item["same_boundaries"]
+        print(f"          {item['alignments']} reads, {exact} with exactly these boundaries")
+        print(f"          {groups(item['by_group'])}")
+        print(f"          {item['options']}")
     if not stats["deletions"]:
         print("No deletion of 20 bp or more seen on two alignments.")
     print("Observed alignments only. This is not a variant call.")
 
 
 def _describe(request, result):
+    from .brief import place
+
     stats = result["report"]
     op = request["op"]
     if op == "render":
-        print(f"ReadPlate  {stats['region']}  |  {stats['phase']['method']}")
+        linked = f" linked to {stats['partner']['region']}" if "partner" in stats else ""
+        print(f"ReadPlate  {stats['region']}{linked}  |  {stats['phase']['method']}")
         for k, name in (("1", "HP1"), ("2", "HP2"), ("0", "Unassigned")):
             print(f"{name}   {stats['shown'][k]} / {stats['available'][k]} shown")
         proof = stats["preflight"]["fidelity"]
@@ -390,7 +420,7 @@ def _describe(request, result):
                 )
         target = result["summary"]["target"]
         if target:
-            print(f"Deletion {target['interval']} · {target['length_bp']:,} bp · matching / overlapping")
+            print(f"{target['kind'].capitalize()} at {place(target)} · matching / overlapping")
             print(
                 "   ".join(
                     f"{name} {count['matching']} / {count['overlapping']}"
@@ -398,6 +428,12 @@ def _describe(request, result):
                     if isinstance(count, dict)
                 )
             )
+            for block in target.get("phase_sets", ()):
+                contig = f" {block['contig']}" if "contig" in block else ""
+                counts = (
+                    f"{hp} {block[hp]['matching']} / {block[hp]['overlapping']}" for hp in ("HP1", "HP2")
+                )
+                print(f"  {block['phase_set']}{contig}   {'   '.join(counts)}")
     elif op == "survey":
         _describe_survey(stats)
     elif op == "verify":

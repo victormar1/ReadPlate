@@ -56,6 +56,18 @@ def _points(path, offset=(0, 0)):
         yield float(next(it, "nan")) + offset[0], float(next(it, "nan")) + offset[1]
 
 
+def _parts(row):
+    """Independent reading of a row. (geometry, first and last fraction of the row height)."""
+    if not row.get("layers"):
+        return [(row, 0.0, 1.0)]
+    result = []
+    for layer in row["layers"]:
+        n, count = layer["lane"], layer["lanes"]
+        middle, half = (n + 0.5) / count, 0.5 / count * (0.84 if count > 1 else 1)
+        result.append((layer, middle - half, middle + half))
+    return result
+
+
 def _runs(row, kind, left, end):
     """Independently crop the original selection, keeping empty row positions."""
     previous = None
@@ -77,7 +89,8 @@ def _runs(row, kind, left, end):
 class _PanelAudit:
     def __init__(self, ids, width, height, info):
         self.ids = ids
-        self.prefix = "panel-" + info.get("letter", "1") + "-"
+        linked = "linked-" if info.get("linked_window") else ""
+        self.prefix = "panel-" + info.get("letter", "1") + "-" + linked
         _, start, self.end = region_parts(info["region"])
         self.left = start - 1
         self.x0 = width * info["x0"]
@@ -123,6 +136,17 @@ class _PanelAudit:
         self.compare(((x, y), (x + w, y + h)), ((self.x0, top), (self.x(self.end), bottom)), "clip bounds")
         self.checked_clips.add(key)
 
+    def extents(self, part, kind):
+        if kind != "joins":
+            return _runs(part, kind, self.left, self.end)
+        # A mark grows into the segment from the end that continues elsewhere.
+        width = max(0.8, (self.end - self.left) / 260)
+        return [
+            (x - width, x) if side == "L" else (x, x + width)
+            for x, side in part.get("joins", ())
+            if self.left <= x <= self.end
+        ]
+
     def check_rows(self, rows, kind, gid, hp=None):
         node = self.ids.get(self.prefix + gid)
         if node is not None:
@@ -132,19 +156,22 @@ class _PanelAudit:
         for i, row in enumerate(rows):
             if hp is not None and row["hp"] != hp:
                 continue
-            y = self.y0 + (i + 0.5) * self.pitch
-            for a, b in _runs(row, kind, self.left, self.end):
-                path = next(paths, None)
-                _require(path is not None and path.tag.endswith("}path"), gid)
-                self.check_clip(path, self.y0, self.y0 + self.rows_height)
-                x0, x1 = self.x(a), self.x(b)
-                if kind == "blocks":
-                    h = self.pitch * self.fill / 2
-                    expected = ((x0, y - h), (x1, y - h), (x1, y + h), (x0, y + h))
-                else:
-                    expected = ((x0, y), (x1, y))
-                self.compare(_points(path), expected, gid)
-                count += 1
+            top = self.y0 + (i + 0.5 - self.fill / 2) * self.pitch
+            height = self.pitch * self.fill
+            for part, above, below in _parts(row):
+                y0, y1 = top + above * height, top + below * height
+                y = (y0 + y1) / 2
+                for a, b in self.extents(part, kind):
+                    path = next(paths, None)
+                    _require(path is not None and path.tag.endswith("}path"), gid)
+                    self.check_clip(path, self.y0, self.y0 + self.rows_height)
+                    x0, x1 = self.x(a), self.x(b)
+                    if kind in ("blocks", "joins"):
+                        expected = ((x0, y0), (x1, y0), (x1, y1), (x0, y1))
+                    else:
+                        expected = ((x0, y), (x1, y))
+                    self.compare(_points(path), expected, gid)
+                    count += 1
         _require(next(paths, None) is None, gid)
         return count
 
@@ -236,7 +263,10 @@ class _PanelAudit:
         for gid in ("alignments", "coverage"):
             _group(self.ids["figure_1"], self.ids[self.prefix + gid], gid)
         by_hp = {str(hp): self.check_rows(rows, "blocks", f"reads-hp{hp}", hp) for hp in GROUPS}
-        occupied = sum(any(_runs(r, "blocks", self.left, self.end)) for r in rows)
+        occupied = sum(
+            any(True for part, *_ in _parts(r) for _ in _runs(part, "blocks", self.left, self.end))
+            for r in rows
+        )
         _require(occupied == info["rows_with_bases"], "rows with aligned bases")
         return dict(
             status="verified",
@@ -250,10 +280,18 @@ class _PanelAudit:
             blocks_by_hp=by_hp,
             skips=self.check_rows(rows, "skips", "skips"),
             split_links=self.check_rows(rows, "splits", "split-links"),
+            segment_ends=self.check_rows(rows, "joins", "segment-ends"),
             soft_clips=self.check_rows(rows, "clips", "soft-clips"),
             depth_positions=self.check_depth(pile, info),
             stacked_depth=info["depth_by_hp"],
         )
+
+
+def _linked_pile(pile):
+    """The second window, with the rows of the panel in the same order."""
+    second = pile["partner"]
+    rows = [dict(row["partner"], hp=row["hp"]) for row in pile["rows"]]
+    return dict(rows=rows, coverage=second["coverage"], coverage_hp=second["coverage_hp"])
 
 
 def audit_svg(path, exports, piles, reports):
@@ -262,7 +300,8 @@ def audit_svg(path, exports, piles, reports):
         report.pop("fidelity", None)
     if "svg" not in exports:
         for report in reports:
-            report["fidelity"] = {"status": "not_checked", "reason": "svg_not_requested"}
+            for info in filter(None, (report, report.get("partner"))):
+                info["fidelity"] = {"status": "not_checked", "reason": "svg_not_requested"}
         return
     # inspect_exports has already rejected external references and images.
     panel = "SVG"
@@ -281,12 +320,17 @@ def audit_svg(path, exports, piles, reports):
                 _require(name not in ids, "duplicate SVG id")
                 ids[name] = node
         _group(root, ids["figure_1"], "figure transform")
-        checks = []
+        checks, linked = [], []
         for pile, info in zip(piles, reports, strict=True):
             panel = info.get("letter", "1")
             checks.append(_PanelAudit(ids, width, height, info).verify(pile, info, digest))
+            if "partner" in info:
+                second = info["partner"]
+                second["letter"] = panel
+                audit = _PanelAudit(ids, width, height, second)
+                linked.append((second, audit.verify(_linked_pile(pile), second, digest)))
         _require(exports["svg"].get("sha256", digest) == digest, "SVG changed after format checks")
     except (ET.ParseError, ValueError, KeyError, IndexError, ZeroDivisionError) as error:
         raise ValueError(tr("SVG fidelity check failed for panel {}. {}", panel, error)) from error
-    for report, check in zip(reports, checks, strict=True):
+    for report, check in [*zip(reports, checks, strict=True), *linked]:
         report["fidelity"] = check

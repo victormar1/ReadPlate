@@ -6,17 +6,17 @@ Open one HTML file in a recent desktop browser. It contains the viewer, the alig
 
 ## Get the file
 
-If you have the built `ReadPlate-Web-0.3.0.html`, double-click it. **Save offline app** recreates the original HTML without including the current session. Compare its SHA-256 with a trusted copy supplied separately. For sensitive work use an approved, offline workstation and a fixed, reviewed build.
+If you have the built `ReadPlate-Web-0.4.0.html`, double-click it. **Save offline app** recreates the original HTML without including the current session. Compare its SHA-256 with a trusted copy supplied separately. For sensitive work use an approved, offline workstation and a fixed, reviewed build.
 
 To generate the file from a trusted source checkout, use Python 3.10 or later, Node.js 22 and npm on the build machine. The first build with `--install` fetches the packages pinned by [browser.lock](../browser.lock) into `.runtime/` with installation scripts disabled. Later builds can omit `--install` and run offline. The HTML embeds the local decoder, codecs and [notices](cram-notices.md). No npm installation is needed to open it. On Windows run these commands from the repository root.
 
 ~~~powershell
 py -3.13 -B tools/build_web.py --install
-Get-FileHash dist/ReadPlate-Web-0.3.0.html -Algorithm SHA256
-Start-Process dist/ReadPlate-Web-0.3.0.html
+Get-FileHash dist/ReadPlate-Web-0.4.0.html -Algorithm SHA256
+Start-Process dist/ReadPlate-Web-0.4.0.html
 ~~~
 
-On Linux use `python3 -B tools/build_web.py --install` and `(cd dist && sha256sum -c ReadPlate-Web-0.3.0.html.sha256)`. Copy the HTML alone to the analysis machine. Protect any copies of the checksum through a separate trusted channel.
+On Linux use `python3 -B tools/build_web.py --install` and `(cd dist && sha256sum -c ReadPlate-Web-0.4.0.html.sha256)`. Copy the HTML alone to the analysis machine. Protect any copies of the checksum through a separate trusted channel.
 
 ## Choose the files
 

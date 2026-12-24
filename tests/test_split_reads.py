@@ -106,7 +106,7 @@ class SplitReadsTest(unittest.TestCase):
         near = extract(path, "synS", 1901, 7100, deletion="2006-7005", tolerance=1, split_reads=True)
         self.assertEqual(near["analysis"]["target"]["split_matches"]["1"], 1)
 
-    def test_only_colinear_segments_share_a_row(self):
+    def test_every_arrangement_is_one_row_and_one_count(self):
         records = [
             ("inversion", 1600, "400M300S", 0, {"HP": 1, "PS": 5}),
             ("inversion", 7000, "300M400H", 2048 + 16, {}),
@@ -116,9 +116,13 @@ class SplitReadsTest(unittest.TestCase):
             ("swapped", 7000, "300M300H", 2048, {}),
         ]
         data = extract(self.bam(records), "synS", 1601, 7200, split_reads=True)
-        self.assertEqual(data["available"], {"1": 6, "2": 0, "0": 0})
-        self.assertEqual(data["supplementary"], dict(included=True, eligible=3, joined=0))
+        self.assertEqual(data["available"], {"1": 3, "2": 0, "0": 0})
+        self.assertEqual(len(data["rows"]), 3)
+        self.assertEqual(data["supplementary"], dict(included=True, eligible=3, joined=3))
+        # Only a deletion leaves a reference gap to draw. The other junctions have a kind.
         self.assertTrue(all(not row["splits"] for row in data["rows"]))
+        found = data["analysis"]["rearrangements"]
+        self.assertEqual(sorted(row["kind"] for row in found), ["duplication", "duplication", "inversion"])
         self.assertEqual(max(data["coverage"]), 4)
 
     def test_filters_and_missing_primary(self):

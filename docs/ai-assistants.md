@@ -42,7 +42,7 @@ An assistant can write a wrong sentence next to a correct figure. Take a few min
 |---|---|
 | `--agent-guide` | Prints the same instructions as AGENTS.md |
 | `--inspect --bam FILE` | Contigs, genome assembly and index |
-| `--inspect --bam FILE --region REGION` | Reads per haplotype and observed deletions, with the options that draw them |
+| `--inspect --bam FILE --region REGION` | Reads per haplotype, observed deletions and other structural events, with the options that draw them |
 | `--brief` | Compact JSON for one figure. Check `summary.sampling` for omissions and the next action. All files are still saved. |
 | `--all-reads` | Render every eligible row within the [display limits](cli.md#show-every-eligible-row). Keep the original filters and use a new output directory. |
 | `--json` | A structured answer with a [short summary](cli.md#read-the-json-answer), a draft caption and the full report |

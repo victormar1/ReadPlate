@@ -37,6 +37,7 @@ COMMITTED = frozenset("render compose compare export save clear".split())
 TYPES = {
     "bam": "BAM / CRAM (*.bam *.cram)",
     "bed": "BED (*.bed *.bed.gz)",
+    "genes": "GTF / GFF3 (*.gtf *.gff *.gff3 *.gz *.bgz)",
     "vcf": "VCF (*.vcf *.vcf.gz)",
     "fasta": "FASTA (*.fa *.fasta *.fna *.fa.gz *.fasta.gz)",
     "project": "ReadPlate (project.json)",

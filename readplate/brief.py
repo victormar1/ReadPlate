@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import shlex
 
-from .cram import is_cram
+from .cram import is_cram, open_alignment
+from .events import NEED_SEGMENTS
 from .inspection import MAX_ROWS
-from .observations import mixed_phase_sets
+from .links import grouped, observed
+from .observations import mixed_phase_sets, split_offset
 from .settings import Settings, region_parts
 from .sidecars import sidecars
 from .sources import alignment_header, input_file
 from .splits import recurrence
 
+WIDEST = 100_000  # Bases in one window.
 GROUPS = (("1", "HP1"), ("2", "HP2"), ("0", "unassigned"))
 # Length of chromosome 1. Coordinates from another assembly would point elsewhere.
 ASSEMBLIES = {
@@ -70,33 +73,72 @@ def summary(stats, settings=None):
         sampling=dict(_sampling(stats), table="sampling.tsv"),
         warnings=stats["warnings"],
     )
+    if linked := stats.get("partner"):
+        result["partner"] = linked["region"]
     target = analysis["target"]
     if target:
-        chrom = region_parts(stats["region"])[0]
-        result["target"] = dict(
-            interval=f"{chrom}:{target['start']}-{target['end']}",
-            length_bp=target["end"] - target["start"] + 1,
-            tolerance_bp=target["tolerance"],
-        )
+        result["target"] = _marked(target, region_parts(stats["region"])[0])
+        kind = result["target"]["kind"]
         rows = [(name, target["by_hp"][key], target["split_matches"][key]) for key, name in GROUPS]
         if mixed_phase_sets(analysis["phase_sets"]):
             # HP labels can switch between blocks. Adding them up per label means nothing.
             rows = [("all", target["total"], sum(target["split_matches"].values()))]
+            result["target"]["phase_sets"] = [
+                dict(
+                    phase_set=block["ps"],
+                    **({"contig": block["contig"]} if "contig" in block else {}),
+                    **{
+                        name: _counts(kind, target["by_ps"][block["ps"]][hp], joined[hp])
+                        for hp, name in GROUPS[:2]
+                    },
+                )
+                for block in analysis["phase_sets"]
+                if block["ps"] in target["by_ps"] and block["ps"] != "—"
+                for joined in [target["split_matches_by_ps"][block["ps"]]]
+            ]
         for name, count, joined in rows:
-            result["target"][name] = dict(
-                overlapping=count["eligible"],
-                matching=count["exact"] + count["near"] + joined,
-                other_deletion=count["other"] + count["split"] - joined,
-                no_deletion=count["continuous"],
-                undetermined=sum(count[k] for k in ("skip", "partial", "complex", "unanchored")),
-            )
+            result["target"][name] = _counts(kind, count, joined)
     result["caption"] = _caption(result, stats, settings or Settings())
     return result
 
 
+def _counts(kind, count, joined):
+    return {
+        "overlapping": count["eligible"],
+        "matching": count["exact"] + count["near"] + joined,
+        f"other_{kind}": count["other"] + count["split"] - joined,
+        f"no_{kind}": count["continuous"],
+        "undetermined": sum(count[k] for k in ("skip", "partial", "complex", "unanchored")),
+    }
+
+
+def _marked(target, chrom):
+    """Kind and place of the event, as marked on the figure."""
+    kind, first = target.get("kind", "deletion"), target["start"]
+    result = dict(kind=kind)
+    if kind == "insertion":
+        result.update(position=f"{chrom}:{first}", length_bp=target["length"])
+    elif kind == "translocation":
+        partner = target["partner"]
+        result.update(breakpoints=[f"{chrom}:{first}", f"{partner['contig']}:{partner['start']}"])
+    else:
+        result.update(
+            interval=f"{chrom}:{first}-{target['end']}", length_bp=target["end"] - target["start"] + 1
+        )
+    return dict(result, tolerance_bp=target["tolerance"])
+
+
 def _grouped(region):
-    chrom, start, end = region_parts(region)
-    return f"{chrom}:{start:,}-{end:,}"
+    """Thousands separators in the coordinates only."""
+    chrom, _, numbers = region.rpartition(":")
+    return f"{chrom}:" + "-".join(f"{int(n):,}" for n in numbers.split("-"))
+
+
+def place(target):
+    """Readable place of a marked event."""
+    if target["kind"] == "translocation":
+        return " and ".join(map(_grouped, target["breakpoints"]))
+    return f"{_grouped(target.get('interval') or target['position'])} ({target['length_bp']:,} bp)"
 
 
 def _listed(items):
@@ -108,7 +150,12 @@ def _caption(result, stats, s):
     target, window = result["target"], [n for n, count in result["eligible"].items() if count]
     text = [f"Read alignments at {_grouped(stats['region'])}."]
     if target:
-        text = [f"Read alignments at {_grouped(target['interval'])} ({target['length_bp']:,} bp)."]
+        text = [f"Read alignments at {place(target)}."]
+    if stats.get("partner"):
+        text.append(
+            f"The two windows, {_grouped(stats['region'])} and {_grouped(stats['partner']['region'])}, "
+            "show the same reads in the same rows."
+        )
     if stats.get("zoom"):
         text.append(
             f"The drawing is a detail of {_grouped(stats['region'])} limited to {_grouped(stats['zoom'])}."
@@ -140,26 +187,58 @@ def _caption(result, stats, s):
                 ]
             )
 
+        kind, tolerance = target["kind"], target["tolerance_bp"]
+        article = "An" if kind[0] == "i" else "A"
+        # A deletion inside one window has an interval to overlap. Other events have boundaries to reach.
+        overlap = kind == "deletion" and not stats.get("partner")
+        unit = "alignments" if overlap else "reads"
         if any(count["overlapping"] for count in groups.values()):
-            bounds = (
-                f"within {target['tolerance_bp']} bp of these boundaries"
-                if target["tolerance_bp"]
-                else "with exactly these boundaries"
+            exact = {
+                "insertion": ("of exactly this length and position", "of this length and position"),
+                "translocation": ("with exactly these breakpoints", "of these breakpoints"),
+            }.get(kind, ("with exactly these boundaries", "of these boundaries"))
+            bounds = f"within {tolerance} bp {exact[1]}" if tolerance else exact[0]
+            reached = (
+                "that overlap the interval"
+                if overlap
+                else "that reach it"
+                if kind == "insertion"
+                else "that reach a boundary"
             )
             text.append(
-                f"A deletion {bounds} is present on {fractions('matching')} alignments that overlap the interval."
+                f"{article} {kind} {bounds} is present on {fractions('matching')} {unit} {reached}."
             )
-        if any(count["other_deletion"] for count in groups.values()):
+            blocks = []
+            for block in target.get("phase_sets", ()):
+                where = block["phase_set"] + (f" ({block['contig']})" if "contig" in block else "")
+                parts = [
+                    f"{block[name]['matching']} of {block[name]['overlapping']} {name}"
+                    for name in ("HP1", "HP2")
+                    if block[name]["overlapping"]
+                ]
+                if parts:
+                    blocks.append(f"{_listed(parts)} {unit} in phase set {where}")
+            if 0 < len(blocks) <= 4:
+                text.append(f"This is {_listed(blocks)}.")
+        if any(count[f"other_{kind}"] for count in groups.values()):
+            other = "another length or position" if kind == "insertion" else "other boundaries"
             text.append(
-                f"A deletion with other boundaries overlaps it on {fractions('other_deletion')} alignments."
+                f"{article} {kind} with {other} {'overlaps it' if overlap else 'is present'} "
+                f"on {fractions(f'other_{kind}')} {unit}."
             )
         if any(count["undetermined"] for count in groups.values()):
             text.append(
-                f"{fractions('undetermined')} alignments end inside the interval or cannot be classified."
+                f"{fractions('undetermined')} {unit} end inside the interval or cannot be classified."
+                if overlap
+                else f"{fractions('undetermined')} {unit} cannot be classified."
             )
         for name, count in groups.items():
             if name in window and not count["overlapping"]:
-                text.append(f"No {name} alignment overlaps the interval.")
+                text.append(
+                    f"No {name} alignment overlaps the interval."
+                    if overlap
+                    else f"No {name} read reaches a boundary."
+                )
     kinds = "primary and supplementary" if s.split_reads else "primary"
     text.append(
         f"Counts use {kinds} alignments with mapping quality of at least {s.mapq}, before display sampling."
@@ -170,8 +249,15 @@ def _caption(result, stats, s):
         text.append(
             "In at least one group, sampling omitted all rows supporting an observed alignment pattern."
         )
-    if stats["sampled_events"]["splits"]:
+    drawn = stats["sampled_events"]
+    if drawn["splits"]:
         text.append("Dashed lines join the segments of one split read.")
+    if drawn.get("joins"):
+        text.append("Dark ends mark where a segment continues in another one of the same read.")
+    if drawn.get("inverted"):
+        text.append("A lighter tint marks the inverted segment.")
+    if stats.get("genes") or (stats.get("partner") or {}).get("genes"):
+        text.append("Gene models show one transcript per gene.")
     text.append(f"The top track shows the depth of all {sum(result['eligible'].values()):,} alignments.")
     if phased:
         text.append("HP labels do not indicate parental origin.")
@@ -191,7 +277,10 @@ def candidates(deletions, splits):
     Two separate deletions of one alignment can therefore never join the same
     group, and each alignment counts once.
     """
-    events = [(row, False) for row in deletions] + [(row, True) for row in splits]
+    events = [(row, False) for row in deletions]
+    for row in splits:
+        # Read bases aligned on both sides belong to one of them. The deletion is longer than the gap.
+        events.append((dict(row, end=row["end"] + max(0, -row["unaligned"])), True))
     groups = []
     for row, split in sorted(events, key=lambda e: (-e[0]["count"], e[0]["start"], e[0]["end"])):
         a, b = row["start"], row["end"]
@@ -212,21 +301,27 @@ def candidates(deletions, splits):
             groups.append(group)
         group["alignments"] += row["count"]
         group["split_alignments"] += row["count"] * split
-        group["same_boundaries"] += row["count"] * ((a, b) == (group["start"], group["end"]))
+        same = (a, b) == (group["start"], group["end"])
+        if split:
+            gap = a - 1, b - max(0, -row["unaligned"]), row["unaligned"]
+            same = split_offset(gap, group["start"] - 1, group["end"]) == 0
+        group["same_boundaries"] += row["count"] * same
         for key, name in GROUPS:
             group["by_group"][name] += row["by_hp"][key]
     groups = [group for group in groups if group["alignments"] > 1]
     return sorted(groups, key=lambda g: (-g["alignments"], g["start"]))
 
 
-def _stops(clips, total):
-    """Clipped ends shared by many alignments, once joined segments are set aside."""
+def _stops(clips, total, known=()):
+    """Clipped ends shared by many alignments, once joined segments and known events are set aside."""
     warnings = []
     for side in ("right", "left"):
         ends = [row["after"] for row in clips if row["side"] == side for _ in range(row["count"])]
         shared = recurrence(ends)
         if shared >= max(3, total / 20):
             middle = max(ends, key=lambda p: (sum(abs(p - q) <= 10 for q in ends), ends.count(p)))
+            if any(abs(middle - pos) <= 10 for pos in known):
+                continue
             warnings.append(
                 f"{shared} alignments stop near position {middle} and the rest of each read is clipped. "
                 "Inspect a wider region to see whether the reads continue further."
@@ -234,19 +329,91 @@ def _stops(clips, total):
     return warnings
 
 
-def _options(group, chrom, start, end, length, filters):
-    """A command that draws this deletion, or None beyond the window limit."""
-    a, b, size = group["start"], group["end"], group["length_bp"]
-    if a < start or b > end:
-        room = 100_000 - size
-        if room < 0:
-            return None
-        pad = min(max(500, size // 4), room // 2)
-        start, end = max(1, a - pad), min(length, b + pad)
-    words = ["--region", f"{chrom}:{start}-{end}", *filters]
-    if group["split_alignments"]:
+def _windows(a, b, region, length):
+    """One window that holds both boundaries, or two of them beyond the limit of a panel."""
+    _, start, end = region
+    if start <= a and b <= end:
+        return [(start, end)]
+    size = b - a + 1
+    if size <= WIDEST:
+        pad = min(max(500, size // 4), (WIDEST - size) // 2)
+        return [(max(1, a - pad), min(length, b + pad))]
+    half = max(1, min(end - start + 1, size // 2) // 2)
+    return [(max(1, x - half + 1), min(length, x + half)) for x in (a, b)]
+
+
+def _options(kind, first, second, region, lengths, filters, split):
+    """A command that draws this event. Each boundary is a contig and a number of bases on its left."""
+    chrom, start, end = region
+    if kind == "translocation":
+        (_, a), (other, b) = sorted((first, second), key=lambda item: item[0] != chrom)
+        half = (end - start + 1) // 2
+        windows = [(start, end), (max(1, b - half + 1), min(lengths[other], b + half))]
+        mark = f"{a},{b}"
+    else:
+        a, b, other = first[1], second[1], chrom
+        if kind == "insertion":
+            windows, mark = [(start, end)], f"{a}:{b}"
+        else:
+            windows, mark = _windows(a + 1, b, region, lengths[chrom]), f"{a + 1}-{b}"
+    words = ["--region", "{}:{}-{}".format(chrom, *windows[0]), *filters]
+    if len(windows) > 1:
+        words += ["--partner", "{}:{}-{}".format(other, *windows[1])]
+    if split or kind in NEED_SEGMENTS or len(windows) > 1:
         words.append("--split-reads")
-    return shlex.join([*words, "--deletion", f"{a}-{b}"])
+    return shlex.join([*words, "--" + kind, mark])
+
+
+def _event(group, region, lengths, filters, split):
+    """An event other than a deletion inside the window, with the command that draws it."""
+    kind, chrom = group["kind"], region[0]
+    first, second = (group["contig"], group["first"]), (group["partner"], group["second"])
+    if kind == "insertion":
+        place = dict(position=f"{chrom}:{first[1]}", length_bp=second[1])
+    elif kind == "translocation":
+        ends = sorted((first, second), key=lambda item: item[0] != chrom)
+        place = dict(breakpoints=[f"{contig}:{pos}" for contig, pos in ends])
+    else:
+        place = dict(interval=f"{chrom}:{first[1] + 1}-{second[1]}", length_bp=second[1] - first[1])
+    return dict(
+        kind=kind,
+        **place,
+        alignments=group["alignments"],
+        same_boundaries=group["same_boundaries"],
+        split_alignments=group["split_alignments"],
+        by_group=named(group["by_hp"]),
+        options=_options(kind, first, second, region, lengths, filters, split),
+    )
+
+
+def _missing(groups, region, bam, fasta):
+    """Name the breakpoints outside the window where the file has no alignments, as in an extract."""
+    warnings = []
+    chrom, start, end = region
+    with open_alignment(bam, fasta) as source:
+        for group in groups:
+            if group["kind"] == "insertion":
+                continue
+            for contig, pos in ((group["contig"], group["first"]), (group["partner"], group["second"])):
+                if contig == chrom and start - 1 <= pos <= end:
+                    continue
+                if next(source.fetch(contig, max(0, pos - 1), pos + 1), None) is None:
+                    warnings.append(
+                        f"The file has no alignments near {contig}:{pos}, where {group['alignments']} reads "
+                        "continue. A figure needs them to count this event. Use the complete file."
+                    )
+    return warnings
+
+
+def _folded(groups, region):
+    """Name the main places where reads fold back. They explain clipped ends, not an event."""
+    chrom, start, end = region
+    return [
+        f"{group['alignments']} reads fold back near {chrom}:{group['second']}. Both halves align there on "
+        "opposite strands, so there is no interval to mark."
+        for group in groups
+        if start - 1 <= group["second"] <= end
+    ][:3]
 
 
 def survey(session, bam, settings, fasta=None):
@@ -255,33 +422,61 @@ def survey(session, bam, settings, fasta=None):
     header = alignment_header(path)
     contigs = dict(zip(header.references, header.lengths))
     cram = is_cram(path)
-    groups = header.to_dict().get("RG", [])
+    samples = {group["SM"] for group in header.to_dict().get("RG", []) if group.get("SM")}
     report = dict(
         alignment_format="CRAM" if cram else "BAM",
         assembly=assembly(contigs),
         contig_count=len(contigs),
         contigs=[dict(name=name, length=size) for name, size in list(contigs.items())[:100]],
-        samples=len({group["SM"] for group in groups if group.get("SM")}),
+        samples=len(samples),
         has_index=any(file.is_file() for file in sidecars(path, "bam")),
         warnings=[],
     )
     if not settings.get("region"):
         return report
-    # Supplementary records are needed to see a large deletion. Without one,
-    # count as a figure drawn with the default settings would.
-    for split in (True, False):
-        panel = session.prepare(bam, dict(settings, split_reads=split, mismatches=False), fasta=fasta)
-        pile = panel["pile"]
-        found = candidates(pile["deletions"], pile["analysis"]["split_junctions"])
-        if any(group["split_alignments"] for group in found):
-            break
-    chrom, start, end = region_parts(settings["region"])
     filters = []
     for key, value in settings.items():
         if key != "region" and value is not False:
             filters += ["--" + key.replace("_", "-"), *([] if value is True else [str(value)])]
-    for group in found:
-        group["options"] = _options(group, chrom, start, end, contigs[chrom], filters)
+    region = region_parts(settings["region"])
+    rules = {
+        key: settings.get(key, getattr(Settings(), key))
+        for key in ("mapq", "exclude_duplicates", "exclude_qcfail", "exclude_mapq255")
+    }
+    passes = {}
+    for split in (False, True):
+        try:
+            panel = session.prepare(bam, dict(settings, split_reads=split, mismatches=False), fasta=fasta)
+        except ValueError:
+            if split:
+                raise
+            continue  # The window may hold supplementary records only. If not, the next pass fails too.
+        pile = panel["pile"]
+        found = candidates(pile["deletions"], pile["analysis"]["split_junctions"])
+        source = session.aligned(path, fasta, region)
+        passes[split] = panel, found, grouped(*observed(*source, region, split=split, **rules))
+    # Supplementary records are needed to see a large event. Without one,
+    # count as a figure drawn with the default settings would.
+    folded = [group for group in passes[True][2] if group["kind"] == "fold"]
+    for _, _, groups in passes.values():
+        groups[:] = [group for group in groups if group["kind"] != "fold"]
+    split = False not in passes or any(
+        group["split_alignments"] for groups in passes[True][1:] for group in groups
+    )
+    panel, found, groups = passes[split]
+    pile = panel["pile"]
+    # A single alignment shows these events, so both passes can count them.
+    plain = passes[False][1:] if False in passes else ()
+    alike = [group for groups in plain for group in groups if not group["split_alignments"]]
+    # An event that both passes count alike does not need the supplementary records.
+    needed = [group not in alike for group in found]
+    events = [_event(group, region, contigs, filters, group not in alike) for group in groups]
+    chrom, start, end = region
+    for group, extra in zip(found, needed):
+        ends = (chrom, group["start"] - 1), (chrom, group["end"])
+        group["options"] = _options("deletion", *ends, region, contigs, filters, extra)
+    ends = ("contig", "first"), ("partner", "second")
+    known = [g[k] for g in groups + folded for c, k in ends if g[c] == chrom]
     if cram:
         report["cram_m5_matched"] = panel["stats"]["cram_m5_matched"]
     report.update(
@@ -295,6 +490,11 @@ def survey(session, bam, settings, fasta=None):
         max_depth=max(pile["coverage"]),
         deletions=found[:10],
         deletions_omitted=max(0, len(found) - 10),
-        warnings=pile["warnings"] + _stops(pile["analysis"]["clips"], sum(pile["available"].values())),
+        events=events[:10],
+        events_omitted=max(0, len(events) - 10),
+        warnings=pile["warnings"]
+        + _stops(pile["analysis"]["clips"], sum(pile["available"].values()), known)
+        + _folded(folded, region)
+        + _missing(groups[:10], region, *source),
     )
     return report

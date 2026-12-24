@@ -465,6 +465,29 @@ test("target classification matches all ReadPlate classes, anchors, tolerance an
         }
     }
 
+    // Small indels of real reads do not hide a target of at least 40 bases.
+    const noiseCases = {
+        "200M": "continuous",
+        "120M1I80M": "continuous",
+        "110M1D10M2D20M1I60M": "continuous",
+        "120M19D61M": "continuous",
+        "120M20D60M": "other",
+        "120M20I80M": "complex",
+        "100M60D40M": "exact",
+        "100M3I60D40M": "exact",
+        "100M20I60D40M": "complex",
+        "100M3D2M55D40M": "other",
+        "100M15D5M15D65M": "complex",
+    };
+    const noisy = Object.keys(noiseCases).map((cigar, i) => makeRead({ cigar, start: 10, hp: 1, ps: 100 }, i));
+    const noise = await RPAnalyze(noisy, { lo: 100, hi: 200, target: [110, 170], minIns: 100 });
+    assert.deepEqual(
+        noise.rows.map((r) => r.targetClass),
+        Object.values(noiseCases)
+    );
+    const shortTarget = await RPAnalyze([noisy[1]], { lo: 100, hi: 200, target: [110, 149], minIns: 100 });
+    assert.equal(shortTarget.rows[0].targetClass, "complex");
+
     // Padding and mixed M/=/X operations at flanks outside display window.
     const flankReads = [
         "5M2I3D5M",

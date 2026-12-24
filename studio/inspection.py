@@ -13,17 +13,19 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
+from readplate.inspection import JOINED, layers
 from readplate.settings import region_parts
 from studio import projects
-from studio.analysis import event_row, fidelity_text
+from studio.analysis import event_row, fidelity_text, target_edges, target_place
 from studio.language import ui
 from studio.widgets import box, button, label, pane, row, rule
 
+OPERATIONS = {"deletion": "D", "insertion": "I"}
 GROUP = {1: "HP1", 2: "HP2", 0: ui("Unphased")}
 CLASS = {
-    "exact": ui("Exact D"),
-    "near": ui("Near D"),
-    "other": ui("Other D"),
+    "exact": ui("Exact match"),
+    "near": ui("Near match"),
+    "other": ui("Other boundaries"),
     "continuous": ui("Continuous"),
     "skip": ui("Reference skip (N)"),
     "split": ui("Split read"),
@@ -42,6 +44,11 @@ def matching_rows(rows, event):
         return [r for r in rows if r.get("target_class") == "exact"]
     boundary = event["start"] - 1 if "start" in event else event["after"]
     signature = [event["kind"], boundary, event["length"], event.get("side")]
+    if event["kind"] in JOINED:
+        first = event["start"] if event["kind"] == "BND" else boundary
+        signature = [event["kind"], first, event["end"], event["side"]]
+    if event.get("window"):
+        signature.append(event["window"])
     return [r for r in rows if signature in r["audit_events"]]
 
 
@@ -115,49 +122,51 @@ class PileView(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         pitch = a.height() / max(1, len(self.rows))
         thickness = pitch * d.fill
-        # Use the original reference intervals. Never fill gaps for D or N.
-        x_scale = a.width() / d.span
-        x0 = a.left()
         for i, r in enumerate(self.rows):
+            for layer in layers(r):
+                lanes = layer.get("lanes", 1)
+                height = thickness / lanes
+                mid = a.top() + pitch * (i + 0.5) - thickness / 2 + height * (layer.get("lane", 0) + 0.5)
+                color = d.colors[r["hp"]]
+                self.draw_layer(
+                    p, layer, mid, height, color.lighter(145) if layer.get("inverted") else color
+                )
             mid = a.top() + pitch * (i + 0.5)
-            for start, end in r["blocks"]:
-                start, end = max(d.left, start), min(d.right, end)
-                if start < end:
-                    p.fillRect(
-                        QRectF(
-                            x0 + (start - d.left) * x_scale,
-                            mid - thickness / 2,
-                            (end - start) * x_scale,
-                            thickness,
-                        ),
-                        d.colors[r["hp"]],
-                    )
-            for k, color, style in (
-                ("skips", "#5a6671", Qt.SolidLine),
-                ("splits", "#66727f", Qt.DashLine),
-                ("clips", "#bd193b", Qt.DotLine),
-            ):
-                if r[k]:
-                    p.setPen(QPen(QColor(color), min(1.5, thickness), style))
-                    for start, end in r[k]:
-                        start, end = max(start, d.left), min(end, d.right)
-                        if start < end:
-                            p.drawLine(QLineF(self.x(start), mid, self.x(end), mid))
-            for after, _ in r["ins"]:
-                if d.left <= after <= d.right:
-                    p.fillRect(
-                        QRectF(self.x(after) - 0.65, mid - thickness / 2, 1.3, thickness), QColor("#74248f")
-                    )
             if i and any(self.rows[i - 1][k] != r[k] for k in ("ps", "hp")):
                 p.setPen(QPen(QColor("#304759"), 0.8))
                 p.drawLine(QLineF(a.left(), mid - pitch / 2, a.right(), mid - pitch / 2))
         if d.target:
             p.setPen(QPen(QColor("#1a355a"), 1, Qt.DashLine))
-            for b in (d.target["start"] - 1, d.target["end"]):
+            for b in target_edges(d.target):
                 if d.left <= b <= d.right:
                     p.drawLine(QLineF(self.x(b), a.top(), self.x(b), a.bottom()))
         p.end()
         return pix
+
+    def draw_layer(self, p, r, mid, height, color):
+        """One aligned part of a row. Use the original intervals and never fill gaps for D or N."""
+        d = self.inspector
+        for start, end in r["blocks"]:
+            start, end = max(d.left, start), min(d.right, end)
+            if start < end:
+                x = self.x(start)
+                p.fillRect(QRectF(x, mid - height / 2, self.x(end) - x, height), color)
+        for k, pen, style in (
+            ("skips", "#5a6671", Qt.SolidLine),
+            ("splits", "#66727f", Qt.DashLine),
+            ("clips", "#bd193b", Qt.DotLine),
+        ):
+            if r[k]:
+                p.setPen(QPen(QColor(pen), min(1.5, height), style))
+                for start, end in r[k]:
+                    start, end = max(start, d.left), min(end, d.right)
+                    if start < end:
+                        p.drawLine(QLineF(self.x(start), mid, self.x(end), mid))
+        marks = [(after, -0.65, 1.3, "#74248f") for after, _ in r["ins"]]
+        marks += [(pos, -1.6 if side == "L" else 0, 1.6, "#16202b") for pos, side in r.get("joins", ())]
+        for pos, shift, width, ink in marks:
+            if d.left <= pos <= d.right:
+                p.fillRect(QRectF(self.x(pos) + shift, mid - height / 2, width, height), QColor(ink))
 
     def paintEvent(self, event):
         if self.cache is None or self.cache.devicePixelRatioF() != self.devicePixelRatioF():
@@ -247,7 +256,7 @@ class InspectionDialog(QDialog):
         layout.addLayout(top)
         loc = self.region
         if self.target:
-            loc += ui("    ·    Target {}–{}", self.target["start"], self.target["end"])
+            loc += ui("    ·    Target {}", target_place(self.target))
         if report.get("zoom"):
             loc += ui("    ·    Parent window sample")
         self.coord = label(loc, "count")
@@ -312,7 +321,7 @@ class InspectionDialog(QDialog):
         layout.addLayout(row(label("CIGAR", "hint"), self.cigar))
         self.help = label(
             ui(
-                "Hover over a row or click to pin it. D leaves a gap, N a gray dash, I a purple line and S red dots. This view omits substitutions."
+                "Hover over a row or click to pin it. D leaves a gap, N a gray dash, I a purple line and S red dots. Dark ends continue in another segment of the read. This view omits substitutions."
             ),
             "hint",
             True,
@@ -390,14 +399,16 @@ class InspectionDialog(QDialog):
         )
         fields = QFormLayout()
         op = QComboBox()
-        for symbol, name in (("D", ui("Deletion")), ("I", "Insertion"), ("N", ui("Reference skip"))):
+        for symbol, name in (("D", ui("Deletion")), ("I", ui("Insertion")), ("N", ui("Reference skip"))):
             op.addItem(symbol + "    " + name, symbol)
         pos = QSpinBox()
         pos.setRange(1, 2147483647)
-        pos.setValue(self.target["start"] if self.target else self.base or self.left + 1)
+        # Offer the marked deletion or insertion. Other events are not CIGAR operations.
+        target = self.target if self.target and self.target.get("kind", "deletion") in OPERATIONS else None
+        pos.setValue(target["start"] if target else self.base or self.left + 1)
         size = QSpinBox()
         size.setRange(1, 268435455)
-        size.setValue(self.target["end"] - self.target["start"] + 1 if self.target else 1)
+        size.setValue((target.get("length") or target["end"] - target["start"] + 1) if target else 1)
         name = label(ui("First base (1-based)"))
         fields.addRow(ui("Operation"), op)
         fields.addRow(name, pos)
@@ -426,6 +437,8 @@ class InspectionDialog(QDialog):
                 status.setText(ui("No exact match in the parent window."))
 
         op.currentIndexChanged.connect(mode)
+        if target:
+            op.setCurrentIndex(op.findData(OPERATIONS[target.get("kind", "deletion")]))
         find = button(ui("Find reads"), submit, "accent")
         find.setDefault(True)
         panel.addLayout(row(1, button(ui("Cancel"), dlg.reject), find))
@@ -566,7 +579,7 @@ class InspectionDialog(QDialog):
         a, b = (self.target[k][h] for k in ("by_hp", "shown_by_hp"))
         self.effects.setText(
             ui(
-                "Exact D / overlapping    {} / {}    →    {} / {}",
+                "Exact match / at the target    {} / {}    →    {} / {}",
                 a["exact"],
                 a["eligible"],
                 b["exact"],

@@ -7,6 +7,7 @@ import re
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
+from .events import KINDS, NEED_SEGMENTS, marked_event
 from .messages import tr
 
 
@@ -30,18 +31,22 @@ def region_parts(value):
     return chrom, start, end
 
 
-def analysis_positions(deletion, probes, start, end):
+def partner_window(value, region):
+    """The second window of a panel, or None. It must not overlap the first one."""
+    if not isinstance(value, str):
+        raise ValueError(tr("Invalid type for {}.", "partner"))
+    if not value.strip():
+        return None
+    window, (chrom, start, end) = region_parts(value), region
+    if window[0] == chrom and window[1] <= end and window[2] >= start:
+        raise ValueError(tr("The linked window overlaps the region. Choose two separate windows."))
+    return window
+
+
+def analysis_positions(marks, probes, region, partner=None):
     """Validate the displayed locus and retain the user's first probe for exclusion."""
-    target = None
-    if not isinstance(deletion, str):
-        raise ValueError(tr("Invalid type for {}.", "deletion"))
-    if deletion:
-        if not re.fullmatch(r"[0-9]+-[0-9]+", deletion):
-            raise ValueError(tr("Specify a deletion as start-end, including both endpoints."))
-        a, b = map(int, deletion.split("-"))
-        if not start <= a <= b <= end:
-            raise ValueError(tr("Deletion outside the window. Correct or clear the interval."))
-        target = (a, b)
+    _, start, end = region
+    event = marked_event(marks, region, partner)
     positions = ()
     if not isinstance(probes, str):
         raise ValueError(tr("Invalid type for {}.", "probes"))
@@ -51,7 +56,7 @@ def analysis_positions(deletion, probes, start, end):
         positions = tuple(map(int, probes.split(",")))
         if len(set(positions)) != len(positions) or not all(start <= p <= end for p in positions):
             raise ValueError(tr("Query positions must be distinct and inside the window."))
-    return target, positions
+    return event, positions
 
 
 MAX_HP_ROWS = 500
@@ -107,6 +112,12 @@ class Settings:
     font_pt: float | None = None
     annotate_vcf: bool = True
     all_reads: bool = False
+    inversion: str = ""
+    duplication: str = ""
+    insertion: str = ""
+    translocation: str = ""
+    partner: str = ""
+    transcripts: str = ""
 
     @classmethod
     def load(cls, filename):
@@ -121,16 +132,27 @@ class Settings:
         names = (
             "mapq per_hp unphased all_reads seed mismatches min_depth min_alt min_fraction "
             "min_baseq clips min_clip insertions min_ins deletion anchor tolerance probes "
-            "exclude_duplicates exclude_qcfail exclude_mapq255 split_reads"
+            "exclude_duplicates exclude_qcfail exclude_mapq255 split_reads "
+            "inversion duplication insertion translocation partner"
         ).split()
         return {key: getattr(self, key) for key in names}
 
+    def windows(self):
+        region = region_parts(self.region)
+        return region, partner_window(self.partner, region)
+
+    def target(self):
+        """The marked event and the query positions."""
+        return analysis_positions(
+            {kind: getattr(self, kind) for kind in KINDS}, self.probes, *self.windows()
+        )
+
     def phase_options(self):
-        _, start, end = self.validate()
+        self.validate()
         excluded = None
         if self.exclude_target:
-            target, positions = analysis_positions(self.deletion, self.probes, start, end)
-            excluded = target or (positions[0], positions[0])
+            event, positions = self.target()
+            excluded = (event.start, event.end) if event else (positions[0], positions[0])
         return dict(
             mapq=self.mapq,
             ignore_rg=self.ignore_rg,
@@ -183,11 +205,21 @@ class Settings:
             raise ValueError(tr("PNG too large. Reduce the resolution or dimensions."))
         if self.tick_step is not None and (self.tick_step < 1 or (end - start) / self.tick_step > 100):
             raise ValueError(tr("Tick spacing too small."))
-        target, positions = analysis_positions(self.deletion, self.probes, start, end)
-        if self.exclude_target and (self.phase != "whatshap" or not (target or positions)):
-            raise ValueError(tr("Target exclusion requires WhatsHap and a deletion or a query position."))
+        event, positions = self.target()
+        if self.partner:
+            self.partner = "{}:{}-{}".format(*self.windows()[1])
+            if self.phase == "whatshap":
+                raise ValueError(
+                    tr("WhatsHap assigns one window at a time. Use existing HP tags for linked windows.")
+                )
+        if self.partner or (event and event.kind in NEED_SEGMENTS):
+            self.split_reads = True  # These events only exist between two records of a read.
+        if self.exclude_target and (self.phase != "whatshap" or not (event or positions)):
+            raise ValueError(tr("Target exclusion requires WhatsHap and an event or a query position."))
         if self.clip_after is not None and not start - 1 <= self.clip_after <= end:
             raise ValueError(tr("Soft clip marker outside the window. Correct or clear it."))
+        if len(self.transcripts) > 200 or not all(c.isprintable() for c in self.transcripts):
+            raise ValueError(tr("List at most 200 characters of gene or transcript names."))
         if len(self.title) > 100 or not all(c.isprintable() for c in self.title):
             raise ValueError(tr("Use a single-line title of at most 100 characters."))
         for color in (self.hp1, self.hp2, self.grey):

@@ -28,6 +28,7 @@ from PyQt5.QtWidgets import (
 
 from readplate import __version__
 from readplate.audit import file_digest, verify_bundle
+from readplate.events import KINDS
 from readplate.examples import DEMOS, ROOT, demo_job
 from readplate.messages import use_french
 from readplate.settings import Settings
@@ -215,14 +216,10 @@ class Window(Forms, Backend, Board, QWidget):
         layout = box(page, gap=0)
         left, p = side_layout()
         layout.addWidget(left)
-        p.addWidget(label(ui("Target deletion"), "section"))
-        from PyQt5.QtWidgets import QLineEdit
-
-        self.target = QLineEdit()
-        self.target.setPlaceholderText(ui("Start-end, inclusive"))
-        self.inputs["deletion"].textChanged.connect(self.target.setText)
-        self.target.textChanged.connect(self.inputs["deletion"].setText)
-        p.addWidget(self.target)
+        p.addWidget(label(ui("Marked event"), "section"))
+        self.event = self.event_picker()
+        self.target = self.event.value
+        p.addWidget(self.event)
         self.number(p, ui("Minimum flank (bp)"), "anchor")
         self.number(p, ui("Tolerance per boundary (bp)"), "tolerance")
         p.addWidget(
@@ -241,7 +238,7 @@ class Window(Forms, Backend, Board, QWidget):
         p.addWidget(
             label(
                 ui(
-                    "Compare WhatsHap assignments with and without markers overlapping the deletion or the first selected position."
+                    "Compare WhatsHap assignments with and without markers overlapping the event or the first selected position."
                 ),
                 "hint",
                 True,
@@ -390,7 +387,7 @@ class Window(Forms, Backend, Board, QWidget):
             self.hover.setText(ui("Render the panel again to see individual read details."))
         else:
             self.hover.setText(
-                text or ui("Hover for depth. Click to inspect a base or drag to mark a deletion.")
+                text or ui("Hover for depth. Click to inspect a base or drag to mark an interval.")
             )
 
     def picked(self, a, b):
@@ -402,6 +399,8 @@ class Window(Forms, Backend, Board, QWidget):
                 sites.append(str(a))
             self.inputs["probes"].setText(",".join(sites))
         else:
+            if self.event.kind.currentData() in ("insertion", "translocation"):
+                self.event.kind.setCurrentIndex(0)
             self.target.setText(f"{a}-{b}")
         self.switch(1)
         self.generate()
@@ -461,7 +460,11 @@ class Window(Forms, Backend, Board, QWidget):
             self.fill(
                 {
                     k: ""
-                    for k in ("fasta", "bed", "vcf", "sample", "region", "deletion", "clip_after", "probes")
+                    for k in (
+                        *projects.SOURCES[1:],
+                        *("sample", "region", "partner", "transcripts", "clip_after", "probes"),
+                        *KINDS,
+                    )
                 }
             )
             self.phase.setCurrentIndex(0)
@@ -783,7 +786,8 @@ class Window(Forms, Backend, Board, QWidget):
             return
         self.fill(
             {
-                "deletion": "",
+                **dict.fromkeys(KINDS, ""),
+                "partner": "",
                 "clip_after": "",
                 "tick_step": "",
                 "probes": "",
@@ -821,6 +825,11 @@ class Window(Forms, Backend, Board, QWidget):
                         "fasta": (".fa", ".fna", ".fasta", ".fa.gz", ".fasta.gz"),
                         "vcf": (".vcf", ".vcf.gz", ".vcf.bgz"),
                         "bed": (".bed", ".bed.gz"),
+                        "genes": tuple(
+                            ending + packed
+                            for ending in (".gtf", ".gff", ".gff3")
+                            for packed in ("", ".gz", ".bgz")
+                        ),
                     }.items()
                     if path.lower().endswith(endings)
                 ),

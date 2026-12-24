@@ -18,8 +18,10 @@ from . import __version__
 from .alignments import extract
 from .audit import file_digest
 from .cram import check_reference, is_cram, reference_methods, reference_warnings, require_reference
+from .events import MIN_FLANK
 from .examples import ROOT
-from .inspection import InspectionRows
+from .genes import gene_models
+from .inspection import InspectionRows, layers
 from .messages import tr
 from .observations import mixed_phase_sets
 from .phasing import haplotag, local_vcf
@@ -45,10 +47,10 @@ STYLE = frozenset(
     "width_mm height_mm row_fill dpi hp1 hp2 grey labels depth_scale "
     "title tick_step clip_after depth_by_hp grayscale depth_max font_pt".split()
 )
-SOURCES = {"bam": "BAM/CRAM", "fasta": "FASTA", "bed": "BED", "vcf": "VCF"}
+SOURCES = {"bam": "BAM/CRAM", "fasta": "FASTA", "bed": "BED", "vcf": "VCF", "genes": "GTF/GFF3"}
 
 
-def validated_job(bam, settings, fasta=None, vcf=None, bed=None, sample=None):
+def validated_job(bam, settings, fasta=None, vcf=None, bed=None, sample=None, genes=None):
     s = Settings(**settings)
     s.validate()
     if not bam:
@@ -57,7 +59,9 @@ def validated_job(bam, settings, fasta=None, vcf=None, bed=None, sample=None):
         raise ValueError(tr("WhatsHap requires a phased VCF and the reference FASTA."))
     if sample is not None and not isinstance(sample, str):
         raise ValueError(tr("Invalid sample name."))
-    paths = dict(bam=bam, fasta=fasta, vcf=vcf, bed=bed)
+    if s.transcripts.strip() and not genes:
+        raise ValueError(tr("Add a GTF or GFF3 file to choose genes or transcripts."))
+    paths = dict(bam=bam, fasta=fasta, vcf=vcf, bed=bed, genes=genes)
     files = {key: input_file(path, SOURCES[key]) for key, path in paths.items() if path}
     require_reference(files["bam"], files.get("fasta"))
     return s, files
@@ -108,12 +112,13 @@ def _split_text(s, stats):
     split = stats["supplementary"]
     if s.split_reads:
         return (
-            f"Supplementary alignments were included ({split['eligible']} eligible). Consecutive segments "
-            "of one read on the same strand, in reference order and without reference overlap, were joined "
-            f"into one row and counted once ({split['joined']} joined rows). Other segments keep their own row. "
-            "A supplementary alignment takes HP and PS from its primary record when both overlap the window. "
-            "Dashed links mark the reference interval between joined segments. They are neither D nor N "
-            "operations and add no depth. "
+            f"Supplementary alignments were included ({split['eligible']} eligible). All segments of one read "
+            f"share one row and one count ({split['joined']} reads with several segments). Depth counts each "
+            "segment. A read takes HP and PS from its primary record when that record overlaps "
+            f"{'a' if s.partner else 'the'} window. Consecutive segments on the same strand and in reference "
+            "order are joined by a dashed link, which is neither a D nor an N operation and adds no depth. "
+            "Dark ends mark the other junctions, and a lighter tint marks the segment between the boundaries "
+            "of an inversion. Segments that cover the same bases share the height of the row. "
         )
     if split["eligible"]:
         return (
@@ -121,6 +126,85 @@ def _split_text(s, stats):
             "event reported as separate alignment records has no D operation and can appear as lost depth. "
         )
     return ""
+
+
+_HP_NAMES = (("1", "HP1"), ("2", "HP2"), ("0", "unassigned"))
+
+
+def _each_hp(value):
+    return ", ".join(f"{label} {value(key)}" for key, label in _HP_NAMES)
+
+
+def _deletion_text(s, target, mixed):
+    """A deletion inside one window, classified over its interval."""
+    total = target["total"]
+    yield (
+        f"Target interval {target['start']}–{target['end']} (inclusive). "
+        f"Among {total['eligible']} eligible alignments before sampling, "
+        f"{total['exact']} had a deletion matching both boundaries exactly "
+        f"under the specified rules (anchor {target['anchor']} bp). "
+        f"Near matches are counted separately (tolerance {target['tolerance']} bp). "
+        "An insertion within or touching the target or at an observed deletion boundary "
+        "excludes a simple deletion match. Counts describe alignment operations and do not establish a genotype."
+    )
+    for ps, counts in (target["by_ps"] if mixed else {"": target["by_hp"]}).items():
+        yield (
+            (f"Block {ps}. " if ps else "")
+            + "Exact deletions / eligible alignments overlapping the target were "
+            + _each_hp(lambda key, counts=counts: f"{counts[key]['exact']}/{counts[key]['eligible']}")
+            + "."
+        )
+    if s.split_reads:
+        matches = target["split_matches"]
+        yield (
+            "Joined segments matching the target / eligible alignments overlapping it were "
+            + (
+                f"{sum(matches.values())}/{total['eligible']} in total"
+                if mixed
+                else _each_hp(lambda key: f"{matches[key]}/{target['by_hp'][key]['eligible']}")
+            )
+            + ". The reference gap had to match both boundaries within the tolerance, with read bases "
+            "shared by both segments placed on either side. The exact deletion count excludes them."
+        )
+
+
+def _event_text(s, target, mixed, contig):
+    """The other events, classified at their boundaries."""
+    kind, first, total = target["kind"], target["start"], target["total"]
+    partner = target.get("partner")
+    if kind == "insertion":
+        marked = f"Marked insertion of {target['length']:,} bp after base {first}."
+        reference = f"with no gap of 20 bp or more, at least {MIN_FLANK} bp past the position on both sides"
+        match = "an insertion of this length at this position"
+    else:
+        marked = f"Marked {kind} {first}–{target['end']} (inclusive, {target['length'] or 0:,} bp)."
+        if kind == "translocation":
+            marked = (
+                f"Marked translocation between {contig} after base {first} "
+                f"and {partner['contig']} after base {partner['start']}."
+            )
+        elif partner:
+            marked += " The two boundaries lie in two linked windows."
+        side = "both boundaries" if kind == "duplication" else "one boundary or both"
+        reference = f"without interruption and at least {MIN_FLANK} bp past {side} on each side"
+        match = "a junction of this kind between both boundaries"
+    yield (
+        f"{marked} {total['eligible']} eligible reads reached at least one boundary before sampling. "
+        f"{total['exact']} of them had {match} without any shift and {total['near']} within "
+        f"{target['tolerance']} bp (anchor {target['anchor']} bp). {total['other']} had another {kind} "
+        f"in the same place. {total['continuous']} followed the reference, {reference}. The other reads are "
+        "undetermined. Read bases shared by two segments were placed on either side of a junction. "
+        "Counts describe alignments and do not establish a genotype."
+    )
+    for ps, counts in (target["by_ps"] if mixed else {"": target["by_hp"]}).items():
+
+        def matching(key, counts=counts):
+            return f"{counts[key]['exact'] + counts[key]['near']}/{counts[key]['eligible']}"
+
+        yield (
+            (f"Block {ps}. " if ps else "")
+            + f"Reads with this {kind} / reads that reach a boundary were {_each_hp(matching)}."
+        )
 
 
 def _methods(s, stats):
@@ -145,19 +229,19 @@ def _methods(s, stats):
         phase_text = f"Groups were read from {stats.get('alignment_format', 'BAM')} HP tags. No phasing was performed."
     if "cram_m5_matched" in stats:
         phase_text = reference_methods(stats["cram_m5_matched"]) + " " + phase_text
-    counts = ", ".join(
-        f"{label} {stats['shown'][k]}/{stats['available'][k]}"
-        for k, label in (("1", "HP1"), ("2", "HP2"), ("0", "unassigned"))
-    )
+    counts = _each_hp(lambda k: f"{stats['shown'][k]}/{stats['available'][k]}")
+    linked = stats.get("partner")
+    windows = f"{s.region} linked to {linked['region']}" if linked else s.region
     text = [
-        f"ReadPlate {__version__}  |  {s.region} (1-based, both endpoints included)",
+        f"ReadPlate {__version__}  |  {windows} (1-based, both endpoints included)",
         f"{'Primary and supplementary' if s.split_reads else 'Primary'} mapped alignments with a CIGAR "
         f"and MAPQ ≥ {s.mapq} were included. "
         + _filter_text(s)
         + _split_text(s, stats)
         + "Depth counts all included M, = and X bases before sampling, without a base quality cutoff "
         "or mate-overlap correction. The maximum in the full analysis window was "
-        f"{stats['max_depth']:,}×.",
+        f"{stats['max_depth']:,}×"
+        + (f", and {linked['max_depth']:,}× in the linked window." if linked else "."),
         phase_text + " Only integer HP 1 and 2 were grouped. Other alignments are unassigned. "
         "Haplotype labels are local to a phase block and do not establish parental origin.",
         f"Shown/eligible alignments were {counts}. Within each group, reads were ranked by SHA-256 "
@@ -167,12 +251,22 @@ def _methods(s, stats):
         f"Read blocks are drawn to scale at {s.row_fill:.0%} row height. D is an empty gap. N is a thin grey bridge. "
         "Partial reads end at the observed boundary. Guides are user annotations, not variant calls.",
     ]
+    if linked:
+        text.append(
+            "Both windows show the same reads in the same rows. A read that overlaps both windows was "
+            "counted once. Sampling, row order and counts apply to the two windows together."
+            + (
+                " Phase blocks of two contigs are independent, even with identical PS values."
+                if region_parts(linked["region"])[0] != region_parts(s.region)[0]
+                else ""
+            )
+        )
     mixed = mixed_phase_sets(stats.get("analysis", {}).get("phase_sets", []))
     audit = (stats.get("analysis") or {}).get("sampling")
     if audit and audit["subsampled"]:
         text.append(
             "The sampling audit compared alignment proportions within each HP group before and after "
-            f"sampling. It screened D, N, {'split links, ' if s.split_reads else ''}I (≥ {s.min_ins} bp) and terminal S (≥ {s.min_clip} bp) by boundary and length, with side for S. "
+            f"sampling. It screened D, N, {'split links, other junctions, ' if s.split_reads else ''}I (≥ {s.min_ins} bp) and terminal S (≥ {s.min_clip} bp) by boundary and length, with side for S. "
             "The denominator was all group alignments in the parent window, or overlapping alignments for "
             "the exact target. Flags indicate an absolute shift of at least 10 percentage points or the "
             "loss of every supporting row for a screened pattern, even a single occurrence. "
@@ -207,43 +301,10 @@ def _methods(s, stats):
             "HP labels are not interchangeable between blocks. Depth is reported as a total only."
         )
     target = (stats.get("analysis") or {}).get("target")
-    if target:
-        total = target["total"]
-        text.append(
-            f"Target interval {target['start']}–{target['end']} (inclusive). "
-            f"Among {total['eligible']} eligible alignments before sampling, "
-            f"{total['exact']} had a deletion matching both boundaries exactly "
-            f"under the specified rules (anchor {target['anchor']} bp). "
-            f"Near matches are counted separately (tolerance {target['tolerance']} bp). "
-            "An insertion within or touching the target or at an observed deletion boundary "
-            "excludes a simple deletion match. Counts describe alignment operations and do not establish a genotype."
-        )
-        strata = target["by_ps"] if mixed else {"": target["by_hp"]}
-        for ps, counts in strata.items():
-            text.append(
-                (f"Block {ps}. " if ps else "")
-                + "Exact deletions / eligible alignments overlapping the target were "
-                + ", ".join(
-                    f"{label} {counts[key]['exact']}/{counts[key]['eligible']}"
-                    for key, label in (("1", "HP1"), ("2", "HP2"), ("0", "unassigned"))
-                )
-                + "."
-            )
-        if s.split_reads:
-            matches = target["split_matches"]
-            text.append(
-                "Joined segments matching the target / eligible alignments overlapping it were "
-                + (
-                    f"{sum(matches.values())}/{total['eligible']} in total"
-                    if mixed
-                    else ", ".join(
-                        f"{label} {matches[key]}/{target['by_hp'][key]['eligible']}"
-                        for key, label in (("1", "HP1"), ("2", "HP2"), ("0", "unassigned"))
-                    )
-                )
-                + ". The reference gap had to match both boundaries within the tolerance, with read bases "
-                "shared by both segments placed on either side. The exact deletion count excludes them."
-            )
+    if target and target["kind"] == "deletion" and "partner" not in target:
+        text.extend(_deletion_text(s, target, mixed))
+    elif target:
+        text.extend(_event_text(s, target, bool(mixed), region_parts(s.region)[0]))
     if s.clips:
         text.append(
             f"Dotted lines project terminal soft-clipped lengths ≥ {s.min_clip} bp. "
@@ -267,6 +328,17 @@ def _methods(s, stats):
         )
     if stats["bed_features"]:
         text.append("Annotated intervals are from the supplied BED track (zero-based, half-open).")
+    if models := [*stats.get("genes", ()), *(linked or {}).get("genes", ())]:
+        names = ", ".join(dict.fromkeys(f"{m['gene']} ({m['transcript']})" for m in models))
+        text.append(
+            f"Gene models are from the supplied annotation file, with one transcript per gene. {names}. "
+            + (
+                "Transcripts were chosen by name. "
+                if s.transcripts.strip()
+                else "MANE Select was preferred, then Ensembl canonical, then the longest coding sequence. "
+            )
+            + "Coding exons are thicker than untranslated ones."
+        )
     if stats.get("zoom"):
         text.append(
             f"Linked detail {stats['zoom']}. The displayed selection and analysis counts refer "
@@ -276,26 +348,44 @@ def _methods(s, stats):
     if proof.get("status") == "verified":
         text.append(
             f"SVG paths were checked against {proof['rows']} selected rows "
-            f"({proof['blocks']} aligned blocks), displayed skips, split links and soft clips, and "
+            f"({proof['blocks']} aligned blocks), displayed skips, split links, segment ends and soft clips, and "
             f"pre-sampling depth at {proof['depth_positions']} reference positions. "
             "This geometric check does not validate genotype or phase."
         )
     return "\n\n".join(text) + "\n"
 
 
+def _drawn_events(rows):
+    """Marks of the selected rows. A rearranged read adds the ends that continue elsewhere."""
+    parts = [layer for row in rows for layer in layers(row)]
+    counts = {
+        k: sum(len(part[k]) for part in parts) for k in ("dels", "skips", "splits", "clips", "ins", "mm")
+    }
+    joins = sum(len(part.get("joins", ())) for part in parts)
+    if joins:
+        counts.update(joins=joins, inverted=sum(bool(part.get("inverted")) for part in parts))
+    return counts
+
+
 def _report(pile, stats, zoom=None):
     if zoom:
         stats["zoom"] = zoom
-    private = ("sampling_tsv", "coverage", "coverage_hp", "rows", "sites", "deletions")
+    private = ("sampling_tsv", "coverage", "coverage_hp", "rows", "sites", "deletions", "partner", "genes")
     stats.update({k: v for k, v in pile.items() if k not in private})
+    if second := pile.get("partner"):
+        kept = ("region", "clips", "insertions", "junctions")
+        stats["partner"].update(
+            {key: second[key] for key in kept},
+            max_depth=max(second["coverage"]),
+            min_depth=min(second["coverage"]),
+            mismatching_sites=len(second["sites"]),
+            sampled_events=_drawn_events([row["partner"] for row in pile["rows"]]),
+        )
     stats.update(
         max_depth=max(pile["coverage"]),
         min_depth=min(pile["coverage"]),
         mismatching_sites=len(pile["sites"]),
-        sampled_events={
-            k: sum(len(r[k]) for r in pile["rows"])
-            for k in ("dels", "skips", "splits", "clips", "ins", "mm")
-        },
+        sampled_events=_drawn_events(pile["rows"]),
     )
     return stats
 
@@ -311,18 +401,21 @@ def _write_results(out, settings, pile, stats, features, variants, zoom=None):
     _report(pile, stats, zoom)
     s.save(out / "settings.json")
     (out / "methods.txt").write_text(_methods(s, stats), encoding="utf-8")
-    chrom, start, _ = s.validate()
+    s.validate()
+    tables = [(region, data) for region, data in zip(s.windows(), (pile, pile.get("partner"))) if data]
+    split = "coverage_hp" in pile and not mixed_phase_sets(pile["analysis"]["phase_sets"])
     with (out / "depth.tsv").open("w", encoding="utf-8") as file:
-        by_hp = None if mixed_phase_sets(pile["analysis"]["phase_sets"]) else pile.get("coverage_hp")
-        file.write("contig\tposition_1based\t" + ("hp1\thp2\tunassigned\t" if by_hp else "") + "depth\n")
-        for pos, depth in enumerate(pile["coverage"], start):
-            group = [by_hp[h][pos - start] for h in ("1", "2", "0")] if by_hp else []
-            file.write("\t".join(map(str, (chrom, pos, *group, depth))) + "\n")
+        file.write("contig\tposition_1based\t" + ("hp1\thp2\tunassigned\t" if split else "") + "depth\n")
+        for (chrom, start, _), data in tables:
+            groups = [data["coverage_hp"][h] for h in ("1", "2", "0")] if split else []
+            for pos, depths in enumerate(zip(*groups, data["coverage"]), start):
+                file.write("\t".join(map(str, (chrom, pos, *depths))) + "\n")
     with (out / "mismatches.tsv").open("w", encoding="utf-8") as file:
         file.write("contig\tposition_1based\tref\tA\tC\tG\tT\n")
-        for site in pile["sites"]:
-            cells = [chrom, site["pos0"] + 1, site["ref"], *(site["counts"][b] for b in "ACGT")]
-            file.write("\t".join(map(str, cells)) + "\n")
+        for (chrom, *_), data in tables:
+            for site in data["sites"]:
+                cells = [chrom, site["pos0"] + 1, site["ref"], *(site["counts"][b] for b in "ACGT")]
+                file.write("\t".join(map(str, cells)) + "\n")
     (out / "sampling.tsv").write_text(pile["sampling_tsv"], encoding="utf-8")
     stats["preflight"]["support_sha256"] = {
         name: file_digest(out / name)
@@ -393,9 +486,16 @@ class Session:
             expired.cleanup()
         return data
 
-    def prepare(self, bam, settings, fasta=None, vcf=None, bed=None, sample=None, zoom=None):
+    def aligned(self, bam, fasta, region):
+        """Private indexed aliases of an alignment file and its reference."""
+        return (
+            self._index("bam", input_file(bam, SOURCES["bam"]), region)[0],
+            self._index("fasta", input_file(fasta, SOURCES["fasta"]), region)[0] if fasta else None,
+        )
+
+    def prepare(self, bam, settings, fasta=None, vcf=None, bed=None, sample=None, zoom=None, genes=None):
         self.progress(tr("Checking source files"))
-        s, files = validated_job(bam, settings, fasta, vcf, bed, sample)
+        s, files = validated_job(bam, settings, fasta, vcf, bed, sample, genes)
         identity = stamp(files)
         scientific = {k: v for k, v in asdict(s).items() if k not in STYLE}
         key = (identity, sample, json.dumps(scientific, sort_keys=True))
@@ -421,12 +521,18 @@ class Session:
         fasta = fai = None
         if "fasta" in files:
             fasta, fai = self._index("fasta", files["fasta"], region)
-        bed, vcf = files.get("bed"), files.get("vcf")
+        bed, vcf, models = files.get("bed"), files.get("vcf"), files.get("genes")
+        windows = [window for window in s.windows() if window]
         kind = "CRAM" if is_cram(bam) else "BAM"
         verified = None
         if kind == "CRAM":
             self.progress(tr("Checking the CRAM reference sequence"))
-            verified = check_reference(bam, fasta, chrom, self._reference_checks)
+            verified = all(
+                [
+                    check_reference(bam, fasta, name, self._reference_checks)
+                    for name in dict.fromkeys(name for name, *_ in windows)
+                ]
+            )
         phase = {"method": f"{kind} HP tags only"}
         with tempfile.TemporaryDirectory(prefix="job-", dir=self.root) as tmp:
             work = Path(tmp)
@@ -449,17 +555,29 @@ class Session:
                             omitted,
                         )
                     )
-            features = bed_features(bed, chrom, start, end) if bed else []
-            variants = []
+            features = [bed_features(bed, *window) if bed else [] for window in windows]
+            variants = [[] for _ in windows]
             if vcf and s.annotate_vcf:
-                readable = local_vcf(vcf, work, chrom, start - 1, end)
-                variants = variant_positions(readable, chrom, start, end)
-                if not variants:
+                for i, (name, first, last) in enumerate(windows):
+                    folder = work / f"sites-{i}"
+                    folder.mkdir()
+                    readable = local_vcf(vcf, folder, name, first - 1, last)
+                    variants[i] = variant_positions(readable, name, first, last)
+                if not any(variants):
                     pile["warnings"].append(tr("No PASS or unfiltered VCF sites in this window."))
+            genes = [
+                gene_models(models, *window, s.transcripts) if models else ([], 0) for window in windows
+            ]
         pile["warnings"].extend(index_warning(files["bam"], idx))
         pile["warnings"].extend(index_warning(files.get("fasta"), fai, "fasta"))
         pile["warnings"].extend(reference_warnings(verified))
-        if bed and not features:
+        if hidden := sum(omitted for _, omitted in genes):
+            pile["warnings"].append(tr("{} gene(s) omitted for lack of space.", hidden))
+        if models and not any(found for found, _ in genes):
+            pile["warnings"].append(
+                tr("No matching gene model in this region. Check the contig names and the chosen names.")
+            )
+        if bed and not any(features):
             pile["warnings"].append(tr("No BED intervals in this region."))
         if not pile["available"]["1"] + pile["available"]["2"]:
             pile["warnings"].append(tr("No phase assigned. All reads are grey."))
@@ -486,13 +604,23 @@ class Session:
             bam_index=idx,
             has_reference=bool(fasta),
             fasta_index=fai,
-            bed_features=len(features),
+            bed_features=sum(map(len, features)),
             has_vcf=bool(vcf),
-            vcf_sites_1based=[x + 1 for x in variants],
+            vcf_sites_1based=[x + 1 for x in variants[0]],
         )
+        # Only names enter the report. The drawing data stay with the rows.
+        names = [
+            [{key: gene[key] for key in ("gene", "transcript", "strand")} for gene in found]
+            for found, _ in genes
+        ]
+        if models:
+            pile["genes"], stats["genes"] = genes[0][0], names[0]
+        if s.partner:
+            pile["partner"].update(features=features[1], variants=variants[1], genes=genes[1][0])
+            stats["partner"] = dict(vcf_sites_1based=[x + 1 for x in variants[1]], genes=names[1])
         if verified is not None:
             stats.update(alignment_format=kind, cram_m5_matched=verified)
-        return dict(pile=pile, stats=stats, features=features, variants=variants)
+        return dict(pile=pile, stats=stats, features=features[0], variants=variants[0])
 
     def render(self, out, **job):
         new_target(out)
@@ -583,9 +711,17 @@ class Session:
         return report
 
 
-def run(bam, out, settings, fasta=None, vcf=None, bed=None, sample=None, zoom=None):
+def run(bam, out, settings, fasta=None, vcf=None, bed=None, sample=None, zoom=None, genes=None):
     """Single-use compatibility entry point."""
     with Session() as session:
         return session.render(
-            out, bam=bam, settings=settings, fasta=fasta, vcf=vcf, bed=bed, sample=sample, zoom=zoom
+            out,
+            bam=bam,
+            settings=settings,
+            fasta=fasta,
+            vcf=vcf,
+            bed=bed,
+            sample=sample,
+            zoom=zoom,
+            genes=genes,
         )

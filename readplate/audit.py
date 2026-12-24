@@ -6,7 +6,8 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from .inspection import MAX_FLAGS, SAMPLING_FIELDS, sampling_row
+from .events import KINDS
+from .inspection import LINKED_FIELDS, MAX_FLAGS, SAMPLING_FIELDS, sampling_row
 from .observations import CATEGORIES, HPS, mixed_phase_sets
 from .settings import all_rows_fit, region_parts
 
@@ -77,9 +78,7 @@ def _check_evidence(report):
     target = data["target"]
     if target is None:
         return
-    _, left, right = region_parts(report["region"])
-    if not left <= _count(target["start"]) <= _count(target["end"]) <= right:
-        raise ValueError("Target outside the parent interval.")
+    _check_position(target, report)
     full, shown = target["by_hp"], target["shown_by_hp"]
     categories = {
         "exact",
@@ -113,6 +112,25 @@ def _check_evidence(report):
         or _count(target["outside"]) + target["total"]["eligible"] != qc["eligible"]
     ):
         raise ValueError("Inconsistent target totals.")
+
+
+def _check_position(target, report):
+    """Both boundaries of the event lie in the window, or one in each linked window."""
+    contig, left, right = region_parts(report["region"])
+    start, end = _count(target["start"]), _count(target["end"])
+    if target.get("kind", "deletion") not in KINDS:
+        raise ValueError("Unknown target in the saved report.")
+    if "partner" not in target:
+        if not left <= start <= end <= right:
+            raise ValueError("Target outside the parent interval.")
+        return
+    other, low, high = region_parts(report["partner"]["region"])
+    last = _count(target["partner"]["start"])
+    held = [left <= start <= right, low <= last <= high]
+    if other == contig:
+        held = [sum(a <= n <= b for a, b in ((left, right), (low, high))) == 1 for n in (start, last)]
+    if target["partner"]["contig"] != other or not all(held):
+        raise ValueError("Target outside the linked windows.")
 
 
 def _check_target(target, available, shown):
@@ -223,7 +241,7 @@ def _check_counts(info, report):
         if not (
             audit["can_show_all"] is all_rows_fit(available)
             and isinstance(kinds, dict)
-            and kinds.keys() <= {"D", "I", "J", "N", "S", "target"}
+            and kinds.keys() <= {"D", "I", "J", "N", "S", "INV", "DUP", "BND", "target"}
             and sum(_count(v) for v in kinds.values()) == omitted
             and len(missing) <= omitted <= len(missing) + extra
             and singles <= singletons <= singles + omitted - len(missing)
@@ -248,42 +266,72 @@ def _check_counts(info, report):
     return total, selected
 
 
-def _check(info, report, digest):
+def _check_proof(info, region, digest, report, shown):
+    """The recorded evidence must describe this SVG and the rows of this window."""
     proof = info["fidelity"]
+    _, start, end = region_parts(region)
+    if digest is None:
+        if proof != {"status": "not_checked", "reason": "svg_not_requested"}:
+            raise ValueError("Unexpected SVG fidelity claim without an SVG.")
+        return proof
+    if proof["status"] != "verified" or proof["scope"] != "selected_rows_and_pre_sampling_depth":
+        raise ValueError("The original export has no verified SVG. Render it again with SVG enabled.")
+    if proof["svg_sha256"] != digest:
+        raise ValueError("The SVG differs from the verified export.")
+    if not (
+        _count(proof["depth_positions"]) == end - start + 1
+        and _count(proof["rows"]) == shown
+        and _count(proof["rows_with_blocks"]) == _count(info["rows_with_bases"])
+        and type(info["depth_by_hp"]) is bool
+        and proof["stacked_depth"] is info["depth_by_hp"]
+        and _count(proof["blocks"]) == _sum_groups(proof["blocks_by_hp"]) >= proof["rows_with_blocks"]
+        and all(report["shown"][h] or not proof["blocks_by_hp"][h] for h in _GROUPS)
+    ):
+        raise ValueError("Inconsistent row counts or depth in the saved fidelity report.")
+    return proof
+
+
+def _check_partner(info, report, digest, shown, most):
+    """The second window shows the same rows on the same depth scale."""
+    second, linked = info.get("partner"), report.get("partner")
+    if second is None and linked is None:
+        return
+    region = linked["region"]
+    if not (
+        region_parts(second["region"]) == region_parts(second["parent"]) == region_parts(region)
+        and second["linked_window"] is True
+        and _count(second["nrows"]) == shown
+        and _count(linked["min_depth"]) <= _count(linked["max_depth"]) <= most
+        and _count(second["max_depth"]) == linked["max_depth"] <= _count(second["depth_limit"])
+        and second["depth_limit"] == info["depth_limit"]
+        and second["depth_by_hp"] is info["depth_by_hp"]
+    ):
+        raise ValueError("Inconsistent linked window in the saved report.")
+    _check_proof(second, region, digest, report, shown)
+
+
+def _check(info, report, digest):
     eligible, shown = _check_counts(info, report)
     region = report.get("zoom") or report["region"]
     chrom, start, end = region_parts(region)
     parent, first, last = region_parts(report["region"])
+    # Two segments of one read can cover the same base.
+    split = report.get("supplementary") or {}
+    most = eligible + (_count(split["eligible"]) if split.get("included") else 0)
     if not (
         chrom == parent
         and first <= start <= end <= last
         and region_parts(info["region"]) == (chrom, start, end)
         and region_parts(info["parent"]) == (parent, first, last)
         and info["linked_zoom"] is bool(report.get("zoom"))
-        and _count(info["max_depth"]) <= _count(report["max_depth"]) <= eligible
+        and _count(info["max_depth"]) <= _count(report["max_depth"]) <= most
         and info["max_depth"] <= _count(info["depth_limit"])
         and _count(report["min_depth"]) <= info["max_depth"]
         and (info["linked_zoom"] or info["max_depth"] == report["max_depth"])
     ):
         raise ValueError("Inconsistent region or depth in the saved report.")
-    if digest is None:
-        if proof != {"status": "not_checked", "reason": "svg_not_requested"}:
-            raise ValueError("Unexpected SVG fidelity claim without an SVG.")
-    else:
-        if proof["status"] != "verified" or proof["scope"] != "selected_rows_and_pre_sampling_depth":
-            raise ValueError("The original export has no verified SVG. Render it again with SVG enabled.")
-        if proof["svg_sha256"] != digest:
-            raise ValueError("The SVG differs from the verified export.")
-        if not (
-            _count(proof["depth_positions"]) == end - start + 1
-            and _count(proof["rows"]) == shown
-            and _count(proof["rows_with_blocks"]) == info["rows_with_bases"]
-            and type(info["depth_by_hp"]) is bool
-            and proof["stacked_depth"] is info["depth_by_hp"]
-            and _count(proof["blocks"]) == _sum_groups(proof["blocks_by_hp"]) >= proof["rows_with_blocks"]
-            and all(report["shown"][h] or not proof["blocks_by_hp"][h] for h in _GROUPS)
-        ):
-            raise ValueError("Inconsistent row counts or depth in the saved fidelity report.")
+    proof = _check_proof(info, region, digest, report, shown)
+    _check_partner(info, report, digest, shown, most)
     audit = report["analysis"]["sampling"]
     return dict(
         region=region,
@@ -327,16 +375,17 @@ def _check_files(folder, plate, document):
 
 def _check_sampling_table(path, audit):
     """Reconcile the short JSON list and totals against all saved comparisons."""
-    highlights = Counter(sampling_row(flag) for flag in audit["flags"])
     groups = dict.fromkeys(HPS, 0)
     kinds = Counter()
     singletons = 0
     with path.open(encoding="utf-8") as stream:
-        if stream.readline().rstrip("\n").split("\t") != SAMPLING_FIELDS:
+        names = stream.readline().rstrip("\n").split("\t")
+        if names not in (SAMPLING_FIELDS, LINKED_FIELDS):
             raise ValueError("Invalid sampling table header.")
+        highlights = Counter(sampling_row(flag, names) for flag in audit["flags"])
         for line in stream:
             record = line.rstrip("\n")
-            row = dict(zip(SAMPLING_FIELDS, record.split("\t"), strict=True))
+            row = dict(zip(names, record.split("\t"), strict=True))
             if highlights[record]:
                 highlights[record] -= 1
             groups[row["hp"]] += 1

@@ -21,6 +21,7 @@ if __name__ == "__main__":
     os.environ["READPLATE_LANG"] = "en"
 
 from desktop import QFileDialog, Window
+from readplate.inspection import layers
 
 
 def wait():
@@ -142,6 +143,45 @@ def cram(w, parent):
     assert not index.exists() and not Path(f"{fasta}.fai").exists()
 
 
+def structural(w, parent):
+    """Mark a translocation with the event menu, then read its counts and its rows."""
+    source, genes = parent / "reads.bam", parent / "genes.gtf"
+    distro = os.environ.get("READPLATE_WSL", "Ubuntu")
+    engine = ["wsl.exe", "-d", distro, "--cd", str(ROOT), "--exec", ".venv/bin/python", "-B"]
+    target = source.relative_to(ROOT).as_posix()
+    subprocess.run([*engine, "-m", "tests.structural_data", "translocation", target], check=True)
+    exon = 'synA\tsyn\texon\t{}\t{}\t.\t+\t.\tgene_id "G"; transcript_id "T"; gene_name "SYNGENE";\n'
+    genes.write_text(exon.format(10200, 10500) + exon.format(11400, 11700), encoding="utf-8")
+
+    w.new.click()
+    drop(w, source, genes)
+    assert w.inputs["genes"].text().endswith("genes.gtf")
+    w.inputs["region"].setText("synA:10001-12000")
+    # A change of kind takes the value with it, so that a panel never has two events.
+    w.event.value.setText("11000-11500")
+    assert w.inputs["deletion"].text() == "11000-11500"
+    w.event.kind.setCurrentIndex(w.event.kind.findData("translocation"))
+    assert not w.inputs["deletion"].text()
+    w.event.value.setText("11000,30000")
+    w.generate()
+    wait()
+    assert not w.valid_panel and "linked window" in w.notice.text(), w.notice.text()
+    w.inputs["partner"].setText("synB:29001-31000")
+    w.generate()
+    wait()
+    assert w.valid_panel, w.notice.text()
+    assert w.stats["partner"]["region"] == "synB:29001-31000"
+    assert "SYNGENE" in (w.current / "methods.txt").read_text(encoding="utf-8")
+    text = w.analysis_view.toPlainText()
+    for part in ("Translocation · after 11000 and synB:30000", "Reach a boundary", "Exact match"):
+        assert part in text, part
+    w.inspect_btn.click()
+    wait()
+    assert len(w.inspector.rows) == 10
+    assert any(layer.get("joins") for row in w.inspector.rows for layer in layers(row))
+    w.inspector.close()
+
+
 if __name__ == "__main__":
     app = QApplication([])
     app.setStyle("Fusion")
@@ -212,6 +252,9 @@ if __name__ == "__main__":
         with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as folder:
             cram(w, Path(folder))
         print("OK • CRAM drop, reference, inspection, tracks, plate and reopening")
+        with tempfile.TemporaryDirectory(dir=ROOT / ".runtime") as folder:
+            structural(w, Path(folder))
+        print("OK • event menu, linked window, gene track, counts and joined rows")
         tmp_bundle = w.current
         w.close()
         assert not tmp_bundle.exists()

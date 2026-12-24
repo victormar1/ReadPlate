@@ -10,6 +10,7 @@
     "use strict";
 
     const MAX_WINDOW = 100_000;
+    const MIN_GAP = 20;
     const MAX_HP_ROWS = 500;
     const MAX_UNASSIGNED_ROWS = 1000;
     const MAX_SIGNATURES = 4096;
@@ -341,7 +342,7 @@
                 pos = endPos;
             } else if (op === "I") {
                 if (targetInsertions !== null) {
-                    targetInsertions.push(pos);
+                    targetInsertions.push([pos, size]);
                 }
                 if (size >= minIns && pos >= lo && pos <= hi) {
                     auditInsertions.push([pos, size]);
@@ -440,19 +441,38 @@
         return false;
     }
 
+    // Real reads have indels of a few bases in any long interval. They say nothing about a
+    // target of at least twice MIN_GAP, unless they add up to half of it.
+    function targetIndels(walked, start, end) {
+        let dels = walked.fullDels.filter((d) => d[0] < end && d[1] > start);
+        let insertions = walked.targetInsertions;
+        if (end - start >= 2 * MIN_GAP) {
+            let small = 0;
+            for (const d of dels) {
+                if (d[1] - d[0] < MIN_GAP) {
+                    small += Math.min(d[1], end) - Math.max(d[0], start);
+                }
+            }
+            for (const [pos, size] of insertions) {
+                if (size < MIN_GAP && pos >= start && pos <= end) {
+                    small += size;
+                }
+            }
+            if (2 * small < end - start) {
+                dels = dels.filter((d) => d[1] - d[0] >= MIN_GAP);
+                insertions = insertions.filter((item) => item[1] >= MIN_GAP);
+            }
+        }
+        return [dels, insertions.map((item) => item[0])];
+    }
+
     function classifyTarget(refStart, refEnd, ops, walked, target, anchor, tolerance) {
         const start = target[0];
         const end = target[1];
         if (refEnd <= start || refStart >= end) {
             return "outside";
         }
-        const dels = [];
-        for (let i = 0; i < walked.fullDels.length; i++) {
-            const d = walked.fullDels[i];
-            if (d[0] < end && d[1] > start) {
-                dels.push(d);
-            }
-        }
+        const [dels, insertions] = targetIndels(walked, start, end);
         let hasSkip = false;
         for (let i = 0; i < walked.fullSkips.length; i++) {
             const s = walked.fullSkips[i];
@@ -470,7 +490,6 @@
         if (refStart > start || refEnd < end) {
             return "partial";
         }
-        const insertions = walked.targetInsertions;
         if (dels.length === 0) {
             for (let i = 0; i < insertions.length; i++) {
                 if (insertions[i] > start && insertions[i] < end) {

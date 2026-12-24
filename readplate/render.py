@@ -10,7 +10,9 @@ from pathlib import Path
 
 import matplotlib as mpl
 
+from .events import Event
 from .fidelity import audit_svg
+from .inspection import layers
 from .messages import tr
 
 mpl.use("Agg")
@@ -30,7 +32,9 @@ CLIP = "#B2182B"
 SPLIT_LINK = "#66727F"
 BASE = {"A": "#168751", "C": "#17489D", "G": "#D86600", "T": "#BF1746"}
 INSERTION = "#762A83"
+JOIN = "#16202B"
 VCF = "#7F3096"
+GENE = "#2F5D50"
 PT_PER_MM = 72 / 25.4
 FORMATS = ("pdf", "svg", "png")
 
@@ -86,6 +90,11 @@ def palette(s):
     return {1: s.hp1, 2: s.hp2, 0: s.grey}
 
 
+def inverted(color):
+    """A lighter tint of the group color marks a segment aligned on the other strand."""
+    return "#" + "".join(f"{round(255 - (1 - c) * 255 * 0.5):02X}" for c in to_rgb(color))
+
+
 def _shade(s, col):
     if not s.grayscale:
         return col
@@ -96,6 +105,10 @@ def _shade(s, col):
 def _crop_row(row, left, end):
     """Clip geometry, never choosing new rows or changing the supporting counts."""
     result = dict(row)
+    if "layers" in row:
+        result["layers"] = [_crop_row(layer, left, end) for layer in row["layers"]]
+    if "joins" in row:
+        result["joins"] = [e for e in row["joins"] if left <= e[0] <= end]
     for key in ("blocks", "dels", "skips", "splits", "clips"):
         result[key] = [[max(left, a), min(b, end)] for a, b in row[key] if b > left and a < end]
     result["ins"] = [e for e in row["ins"] if left <= e[0] <= end]
@@ -112,10 +125,28 @@ class Panel:
     region: str
     zoom: bool
     depth_fallback: bool = False
+    event: Event | None = None
+    genes: tuple = ()
+    partner: Panel | None = None  # Second window of the same rows, on the same page rectangle.
+    linked: bool = False
 
     @property
     def peak(self):
-        return max(self.pile["coverage"])
+        return max(max(view.pile["coverage"]) for view in self.views)
+
+    @property
+    def views(self):
+        return [self, self.partner] if self.partner else [self]
+
+    @property
+    def contig(self):
+        return region_parts(self.region)[0]
+
+    def edges(self):
+        """Boundaries of the marked event on this contig."""
+        if self.event is None:
+            return []
+        return sorted({pos for contig, pos in self.event.boundaries if contig == self.contig})
 
     @property
     def scale(self):
@@ -147,8 +178,15 @@ def prepare_panel(settings, pile, features=(), variants=(), zoom=None):
     fallback = s.depth_by_hp and mixed_phase_sets(pile.get("analysis", {}).get("phase_sets", []))
     if fallback:
         s = replace(s, depth_by_hp=False)
+    event, _ = s.target()
+    genes = pile.get("genes", ())
     if not zoom:
-        return Panel(s, pile, features, variants, s.region, False, fallback)
+        panel = Panel(s, pile, features, variants, s.region, False, fallback, event, genes)
+        if s.partner:
+            panel.partner = _second_window(panel, pile["partner"], pile["rows"])
+        return panel
+    if s.partner:
+        raise ValueError(tr("A linked detail needs a panel with a single window."))
     zchrom, first, last = region_parts(zoom)
     if zchrom != chrom or first < start or last > end:
         raise ValueError(tr("The zoom must fit within the original region."))
@@ -170,7 +208,37 @@ def prepare_panel(settings, pile, features=(), variants=(), zoom=None):
         f"{chrom}:{first}-{last}",
         True,
         fallback,
+        event,
+        [_crop_gene(gene, left, last) for gene in genes if gene["start"] < last and gene["end"] > left],
     )
+
+
+def _second_window(panel, data, rows):
+    """The other end of the same reads. A row stays empty if its read is absent there."""
+    pile = dict(
+        coverage=data["coverage"],
+        coverage_hp=data["coverage_hp"],
+        sites=data["sites"],
+        rows=[dict(row["partner"], hp=row["hp"], ps=row["ps"]) for row in rows],
+        **{key: panel.pile.get(key) for key in ("multiple_ps", "missing_ps")},
+    )
+    return replace(
+        panel,
+        pile=pile,
+        features=data.get("features", ()),
+        variants=data.get("variants", ()),
+        region=data["region"],
+        genes=data.get("genes", ()),
+        partner=None,
+        linked=True,
+    )
+
+
+def _crop_gene(gene, left, end):
+    result = dict(gene, start=max(left, gene["start"]), end=min(end, gene["end"]))
+    for key in ("exons", "coding"):
+        result[key] = [[max(left, a), min(b, end)] for a, b in gene[key] if a < end and b > left]
+    return result
 
 
 def _rect(a, b, y, h):
@@ -207,7 +275,9 @@ def _ticks(ax, start, end, width, size, requested):
         if min(dist, width - dist) + width * 0.032 >= margin:
             ticks.append(pos)
     if not requested and len(ticks) < 2 and span >= 3 and width / 2 >= spacing:
-        ticks = [start + (span - 1) // 4, end - (span - 1) // 4]
+        # Two readable labels near the quarters of a narrow window.
+        unit = 10 ** max(0, math.floor(math.log10(span / 8)))
+        ticks = [round(x / unit) * unit for x in (start + (span - 1) // 4, end - (span - 1) // 4)]
     if not ticks:
         ticks = [(start + end) // 2]
     ax.set_xticks([x - 0.5 for x in ticks], [label(x) for x in ticks])
@@ -277,26 +347,27 @@ def draw(folder, settings, pile, features, variants, *, formats=FORMATS, zoom=No
     return info
 
 
-def _preflight(p, box, page, footer, rows_h, nlines, dpi, size, depth):
+def _preflight(p, box, page, frame, footer, rows_h, nlines, dpi, size, depth):
     ox, oy, w, h = box
     W, H = page
+    inset, width = frame
     _, start, end = region_parts(p.region)
-    position_mm = w * 0.934 / PT_PER_MM / (end - start + 1)
+    position_mm = width / PT_PER_MM / (end - start + 1)
     row_pixels = rows_h / nlines * dpi / 72
     warnings = []
-    left, right = (ox + w * 0.033) / W, (ox + w * 0.967) / W
+    left, right = (ox + inset) / W, (ox + inset + width) / W
     info = dict(
         region=p.region,
-        parent=p.settings.region,
+        parent=p.region if p.linked else p.settings.region,
         linked_zoom=p.zoom,
         x0=left,
-        x1=right,
+        x1=round(right, 12),
         y0=1 - (oy + footer + rows_h) / H,
         y1=1 - (oy + footer) / H,
         nlines=nlines,
         width_mm=round(w / PT_PER_MM, 4),
         height_mm=round(h / PT_PER_MM, 4),
-        max_depth=p.peak,
+        max_depth=max(p.pile["coverage"]),
         depth_limit=depth,
         depth_by_hp=p.settings.depth_by_hp,
         font_pt=round(size, 3),
@@ -316,6 +387,9 @@ def _preflight(p, box, page, footer, rows_h, nlines, dpi, size, depth):
         nrows=len(p.pile["rows"]),
         rows_with_bases=sum(bool(r["blocks"]) for r in p.pile["rows"]),
     )
+    if p.linked:
+        info["linked_window"] = True
+        return info
     if p.depth_fallback:
         warnings.append(tr("Independent phase sets. Only total depth can be displayed."))
     if row_pixels < 2:
@@ -324,16 +398,16 @@ def _preflight(p, box, page, footer, rows_h, nlines, dpi, size, depth):
         warnings.append(tr("Axis labels are smaller than 5 pt at final size."))
     if p.settings.grayscale and p.pile["sites"]:
         warnings.append(tr("For greyscale figures, check base identities in the count table."))
-    if p.settings.deletion:
-        a, b = map(int, p.settings.deletion.split("-"))
+    if p.event and not p.event.linked and p.event.kind != "insertion":
+        a, b = p.event.start, p.event.end
         visible_bp = max(0, min(b, end) - max(a, start) + 1)
         mm = position_mm * visible_bp
         px = mm * dpi / 25.4
         info.update(target_mm=round(mm, 6), target_px=round(px, 4), target_visible_bp=visible_bp)
         if visible_bp != b - a + 1:
-            warnings.append(tr("Deletion marker partially or entirely outside this zoom."))
+            warnings.append(tr("Event marker partially or entirely outside this zoom."))
         elif mm < 0.1 or px < 2:
-            limit = int(w * 0.934 / PT_PER_MM * visible_bp / max(0.1, 2 * 25.4 / dpi))
+            limit = int(width / PT_PER_MM * visible_bp / max(0.1, 2 * 25.4 / dpi))
             info["suggested_window_bp"] = limit
             warnings.append(
                 tr(
@@ -395,7 +469,8 @@ def _coverage(ac, p, left, end, size, width, ceiling, cov_h, exon_h, tag, info):
         ac.fill_between(xs, ys, step="post", color=_shade(s, "#CBD5E1"), lw=0, gid=tag + "depth-fill")
     ac.step(xs, ys, where="post", color=_shade(s, "#64748B"), lw=0.43, gid=tag + "depth-outline")
     if s.depth_scale or s.depth_max is not None:
-        text = f"Max {p.peak:,}×" if info["depth_limit"] == p.peak else f"Scale 0–{info['depth_limit']:,}×"
+        peak = info["max_depth"]
+        text = f"Max {peak:,}×" if info["depth_limit"] == peak else f"Scale 0–{info['depth_limit']:,}×"
         ac.text(
             0.012,
             0.075,
@@ -456,34 +531,52 @@ def _coverage(ac, p, left, end, size, width, ceiling, cov_h, exon_h, tag, info):
     return bounds
 
 
+def _lane(i, layer, fill):
+    """Vertical centre and height. Parts that cover the same bases share the height of the row."""
+    lanes = layer.get("lanes", 1)
+    if lanes == 1:
+        return i, fill
+    height = fill / lanes
+    return i - fill / 2 + height * (layer["lane"] + 0.5), height * 0.84
+
+
 def _row_geometry(ar, p, bounds, span, row_pt, tag):
     s = p.settings
     colors = palette(s)
-    blocks = {hp: [] for hp in colors}
-    marks, hues, skips, splits, clips = [], [], [], [], []
+    blocks, tints = {hp: [] for hp in colors}, {hp: [] for hp in colors}
+    marks, hues, ends, skips, splits, clips = [], [], [], [], [], []
     for i, row in enumerate(p.pile["rows"]):
-        runs = _continuous(row["blocks"])
-        for a, b in runs:
-            blocks[row["hp"]].append(_rect(a, b, i, s.row_fill))
-        for x, base in row["mm"]:
-            tick = max(1, span / 150)
-            # Do not let enlarged mismatch ticks extend into a real gap.
-            a, b = runs[bisect_right(runs, x, key=lambda pair: pair[0]) - 1]
-            lo, hi = bounds[x]
-            marks.append(
-                _rect(max(a, lo, x + 0.5 - tick / 2), min(b, hi, x + 0.5 + tick / 2), i, s.row_fill)
-            )
-            hues.append(_shade(s, BASE[base]))
-        for x, _ in row["ins"]:
-            half = max(0.44, span / 670)
-            for a, b in _insertion_bounds(x, runs, half):
-                marks.append(_rect(a, b, i, s.row_fill))
-                hues.append(_shade(s, INSERTION))
-        skips.extend([[(a, i), (b, i)] for a, b in row["skips"]])
-        splits.extend([[(a, i), (b, i)] for a, b in row["splits"]])
-        clips.extend([[(a, i), (b, i)] for a, b in row["clips"]])
+        for layer in layers(row):
+            y, height = _lane(i, layer, s.row_fill)
+            runs = _continuous(layer["blocks"])
+            color = colors[row["hp"]]
+            for a, b in runs:
+                blocks[row["hp"]].append(_rect(a, b, y, height))
+                tints[row["hp"]].append(inverted(color) if layer.get("inverted") else color)
+            for x, base in layer["mm"]:
+                tick = max(1, span / 150)
+                # Do not let enlarged mismatch ticks extend into a real gap.
+                a, b = runs[bisect_right(runs, x, key=lambda pair: pair[0]) - 1]
+                lo, hi = bounds[x]
+                marks.append(
+                    _rect(max(a, lo, x + 0.5 - tick / 2), min(b, hi, x + 0.5 + tick / 2), y, height)
+                )
+                hues.append(_shade(s, BASE[base]))
+            for x, _ in layer["ins"]:
+                half = max(0.44, span / 670)
+                for a, b in _insertion_bounds(x, runs, half):
+                    marks.append(_rect(a, b, y, height))
+                    hues.append(_shade(s, INSERTION))
+            for x, side in layer.get("joins", ()):
+                tick = max(0.8, span / 260)
+                ends.append(_rect(x - tick, x, y, height) if side == "L" else _rect(x, x + tick, y, height))
+            skips.extend([[(a, y), (b, y)] for a, b in layer["skips"]])
+            splits.extend([[(a, y), (b, y)] for a, b in layer["splits"]])
+            clips.extend([[(a, y), (b, y)] for a, b in layer["clips"]])
     for hp, polys in blocks.items():
-        _patches(ar, polys, colors[hp], gid=tag + f"reads-hp{hp}")
+        mixed = len(set(tints[hp])) > 1
+        _patches(ar, polys, tints[hp] if mixed else (tints[hp] or [None])[0], gid=tag + f"reads-hp{hp}")
+    _patches(ar, ends, _shade(s, JOIN), 3, tag + "segment-ends")
     _patches(ar, marks, hues, 3, tag + "base-and-insertion-marks")
     for lines, colour, lw, ls, name in (
         (skips, "#63788C", min(0.48, row_pt * 0.32), "solid", "skips"),
@@ -527,10 +620,13 @@ def _separate(ar, p, left, end, width, size, row_pt, tag, info):
     protected += [((m["pos0"] - left) / span, (m["pos0"] + 1 - left) / span) for m in p.pile["sites"]]
     if s.probes:
         protected += [((x - 1 - left) / span, (x - left) / span) for x in map(int, s.probes.split(","))]
-    if s.deletion:
-        a, b = map(int, s.deletion.split("-"))
-        protected.append(((a - 1 - left) / span, (b - left) / span))
-        for j, x in enumerate((a - 1, b)):
+    edges = p.edges()
+    if edges:
+        if p.event.linked:
+            protected += [((x - left) / span, (x - left) / span) for x in edges]
+        else:
+            protected.append(((edges[0] - left) / span, (edges[-1] - left) / span))
+        for j, x in enumerate(edges):
             if left <= x <= end:
                 ar.axvline(
                     x,
@@ -553,7 +649,8 @@ def _separate(ar, p, left, end, width, size, row_pt, tag, info):
         count = len(list(group))
         if offset:
             boundary = ps != prev_ps
-            ar.axhline(offset - 0.5, color="white", lw=1.6 if boundary else 0.92, zorder=5)
+            # Below the reads, so that the rows next to a divider keep their full height.
+            ar.axhline(offset - 0.5, color="white", lw=1.6 if boundary else 0.92, zorder=0.5)
             ar.axhline(
                 offset - 0.5,
                 color=_shade(s, INK),
@@ -563,7 +660,7 @@ def _separate(ar, p, left, end, width, size, row_pt, tag, info):
             )
         badge = f"{ps} · {names[hp]}" if hp and ps else names[hp]
         badge_size = min(size * 0.94, row_pt * count * 0.68)
-        if s.labels:
+        if s.labels and not p.linked:
             edge = _badge_position((_text_width(badge, badge_size) + badge_size * 0.2) / width, protected)
             if badge_size < 4.7 or edge is None:
                 info["omitted_badges"].append(badge)
@@ -593,11 +690,201 @@ def _separate(ar, p, left, end, width, size, row_pt, tag, info):
         info["warnings"].append(tr("Badges moved away from the target or a marker."))
 
 
+@dataclass
+class Tracks:
+    """Optional tracks above the depth. Panels of one plate reserve the same height."""
+
+    phase: bool
+    windows: bool
+    event: bool
+    variants: bool
+    genes: int
+    features: bool
+
+    @classmethod
+    def of(cls, p):
+        return cls(
+            bool(p.phase_note),
+            p.partner is not None,
+            p.event is not None and not p.event.local and p.settings.labels,
+            any(v.variants for v in p.views),
+            max((gene["lane"] + 1 for v in p.views for gene in v.genes), default=0),
+            any(v.features for v in p.views),
+        )
+
+    @classmethod
+    def shared(cls, panels):
+        each = [cls.of(p) for p in panels]
+        names = ("windows", "event", "variants", "genes", "features")
+        # Phase notes share the line of the title in a plate.
+        return cls(False, *(max(getattr(t, name) for t in each) for name in names))
+
+
+def _frames(p, margin, width, size):
+    """Horizontal extent of each window. Equal scales as long as both stay readable."""
+    if p.partner is None:
+        return [(margin, width)]
+    gap = size * 1.5
+    spans = [len(view.pile["coverage"]) for view in p.views]
+    share = min(0.68, max(0.32, spans[0] / sum(spans)))
+    first = (width - gap) * share
+    return [(margin, first), (margin + first + gap, width - gap - first)]
+
+
+def _bases(n):
+    return f"{n:,} bp"
+
+
+def event_label(names, size, a, b, left, end, bases):
+    """First name that fits over, right or left of an event: text, x, alignment and width in bases."""
+    pad = size * 0.75 * bases
+    for name in filter(None, names):
+        width = _text_width(name, size) * bases
+        if b - a > width + 4 * pad:
+            return name, (a + b) / 2, "center", width
+        if end - b > width + pad:
+            return name, b + pad, "left", width
+        if a - left > width + pad:
+            return name, a - pad, "right", width
+    return None
+
+
+def _event_track(ax, p, left, end, size, width, tag):
+    """Extent and name of the marked event, as given by the user."""
+    event, s = p.event, p.settings
+    ink, span = _shade(s, INK), end - left
+    ax.set(xlim=(left, end), ylim=(0, 1))
+    ax.set_axis_off()
+    edges = [x for x in p.edges() if left <= x <= end]
+    kind, length = event.kind.capitalize(), event.length and _bases(event.length)
+    names = [f"{kind} · {length}" if length else kind, kind, length]
+    if event.kind == "translocation":
+        other = event.partner if p.contig == event.contig else event.contig
+        names = [f"Joined to {other}", other]
+    elif event.linked and p.linked:
+        names = []
+    y = 0.42
+    if event.linked or event.kind == "insertion":
+        ax.plot(
+            edges, [y] * len(edges), "v", color=ink, ms=size * 0.5, mew=0, clip_on=False, gid=tag + "event"
+        )
+        a = b = edges[0] if edges else (left + end) / 2
+    else:
+        a, b = max(left, event.first), min(end, event.second)
+        if a >= b:
+            return
+        marker = {"inversion": "<>", "duplication": "||"}[event.kind]
+        ax.plot(
+            [a, b], [y, y], "-", color=ink, lw=0.7, solid_capstyle="butt", clip_on=False, gid=tag + "event"
+        )
+        for j, (x, shape) in enumerate(zip((a, b), marker)):
+            if x in edges:
+                ax.plot(
+                    [x],
+                    [y],
+                    shape,
+                    color=ink,
+                    ms=size * 0.42,
+                    mew=0.7,
+                    clip_on=False,
+                    gid=tag + f"event-end-{j}",
+                )
+    # A smaller complete name is better than a shorter one.
+    bases, fonts = span / width, [size * 0.86, *([size * 0.74] if size * 0.74 >= 5 else [])]
+    tries = [(font, names[:1]) for font in fonts] + [(fonts[0], names[1:])]
+    for font, some in tries:
+        if label := event_label(some, font, a, b, left, end, bases):
+            name, x, align, _ = label
+            ax.text(
+                x,
+                y,
+                name,
+                ha=align,
+                va="center",
+                fontsize=font,
+                weight="bold",
+                color=ink,
+                gid=tag + "event-name",
+                bbox=dict(fc="white", ec="none", pad=0.6),
+            )
+            return
+
+
+def gene_names(genes, font, left, end, bases):
+    """Index, position and width of each name that fits above its own gene, and the number left out."""
+    placed, used, omitted = [], {}, 0
+    for i, gene in sorted(enumerate(genes), key=lambda item: item[1]["start"]):
+        width = _text_width(gene["gene"], font) * bases
+        x = gene["start"]
+        if gene["end"] - x < width:
+            x = max(left, min(x, end - width))
+        # A name can move along its own gene, past the previous name of the lane.
+        x = max(x, used.get(gene["lane"], left - font * bases) + font * 0.6 * bases)
+        if x + width > end or x > max(gene["start"], gene["end"] - font * bases):
+            omitted += 1
+            continue
+        placed.append((i, x, width))
+        used[gene["lane"]] = x + width
+    return placed, omitted
+
+
+def _gene_track(ax, p, left, end, size, width, lanes, tag):
+    """Exons to scale, thicker where they are coding. Chevrons follow the transcribed strand."""
+    s = p.settings
+    ink, bp = _shade(s, GENE), (end - left) / width
+    ax.set(xlim=(left, end), ylim=(lanes, 0))
+    ax.set_axis_off()
+    boxes = []
+    for i, gene in enumerate(p.genes):
+        y = gene["lane"] + 0.76
+        ax.plot(
+            [gene["start"], gene["end"]],
+            [y, y],
+            "-",
+            color=ink,
+            lw=0.55,
+            solid_capstyle="butt",
+            gid=tag + f"gene-line-{i}",
+        )
+        if gene["strand"] in "+-":
+            step = size * 2.6 * bp
+            count = int((gene["end"] - gene["start"]) / step)
+            at = [gene["start"] + step * (j + 0.5) for j in range(count)]
+            at = [x for x in at if not any(a - step / 6 < x < b + step / 6 for a, b in gene["exons"])]
+            if at:
+                ax.plot(
+                    at,
+                    [y] * len(at),
+                    linestyle="none",
+                    marker="4" if gene["strand"] == "+" else "3",
+                    color=ink,
+                    ms=size * 0.42,
+                    mew=0.55,
+                    gid=tag + f"gene-strand-{i}",
+                )
+        boxes += [_rect(a, b, y, 0.2) for a, b in gene["exons"]]
+        boxes += [_rect(a, b, y, 0.4) for a, b in gene["coding"]]
+    font = size * 0.84
+    names, omitted = gene_names(p.genes, font, left, end, bp)
+    for i, x, _ in names:
+        ax.text(
+            x,
+            p.genes[i]["lane"] + 0.5,
+            p.genes[i]["gene"],
+            fontsize=font,
+            style="italic",
+            color=ink,
+            ha="left",
+            va="bottom",
+            gid=tag + f"gene-name-{i}",
+        )
+    _patches(ax, boxes, ink, 2, tag + "gene-exons")
+    return omitted
+
+
 def paint(fig, p, box, *, dpi, label="", depth=None, tracks=None):
     """Draw into an absolute rectangle measured in points on one shared Figure."""
     s = p.settings
-    _, start, end = region_parts(p.region)
-    left, span = start - 1, end - start + 1
     ox, oy, w, h = box
     W, H = map(float, fig.get_size_inches() * 72)
     size = s.font_pt or min(9, max(5.5, min(w * 0.034, h * 0.071)))
@@ -609,9 +896,9 @@ def paint(fig, p, box, *, dpi, label="", depth=None, tracks=None):
     if depth < p.peak:
         raise ValueError(tr("The selected scale would clip the depth track."))
 
-    def axes(x, y, dx, dy, name):
+    def axes(x, y, dx, dy, name, prefix):
         ax = fig.add_axes(((ox + x) / W, (oy + y) / H, dx / W, dy / H))
-        ax.set_gid(tag + name)
+        ax.set_gid(prefix + name)
         for spine in ax.spines.values():
             spine.set_color(_shade(s, AXIS))
         return ax
@@ -667,8 +954,11 @@ def paint(fig, p, box, *, dpi, label="", depth=None, tracks=None):
             gid=tag + "title",
         )
         top -= size * 1.65
-    phase_track, vcf_track, exon_track = tracks or (p.phase_note, p.variants, p.features)
-    if phase_track:
+    tracks = tracks or Tracks.of(p)
+    frames = _frames(p, margin, width, size)
+    views = list(zip(p.views, frames, (tag, tag + "linked-")))
+    hidden = {}
+    if tracks.phase:
         if p.phase_note:
             fig.text(
                 (ox + margin) / W,
@@ -681,54 +971,95 @@ def paint(fig, p, box, *, dpi, label="", depth=None, tracks=None):
                 gid=tag + "phase-warning",
             )
         top -= size * 1.2
-    if vcf_track:
-        if p.variants:
-            track = axes(margin, top - size * 0.78, width, size * 0.78, "vcf")
-            track.set(xlim=(left, end), ylim=(0, 1))
+    if tracks.windows:
+        for view, (x, _), name in views if p.partner else ():
+            fig.text(
+                (ox + x) / W,
+                (oy + top) / H,
+                view.contig,
+                fontsize=size * 0.94,
+                weight="bold",
+                va="top",
+                color=_shade(s, AXIS),
+                gid=name + "contig",
+            )
+        top -= size * 1.25
+    if tracks.event:
+        for view, (x, wide), name in views if p.event and not p.event.local and s.labels else ():
+            _, first, last = region_parts(view.region)
+            track = axes(x, top - size * 1.2, wide, size * 1.2, "event-track", name)
+            _event_track(track, view, first - 1, last, size, wide, name)
+        top -= size * 1.3
+    if tracks.variants:
+        for view, (x, wide), name in views:
+            if not view.variants:
+                continue
+            _, first, last = region_parts(view.region)
+            track = axes(x, top - size * 0.78, wide, size * 0.78, "vcf", name)
+            track.set(xlim=(first - 1, last), ylim=(0, 1))
             track.set_axis_off()
             track.axhline(0.5, color=_shade(s, "#DDD4E0"), lw=0.4, zorder=0)
             track.scatter(
-                [x + 0.5 for x in p.variants],
-                [0.5] * len(p.variants),
+                [x + 0.5 for x in view.variants],
+                [0.5] * len(view.variants),
                 s=(size * 0.55) ** 2,
                 marker="D",
                 color=_shade(s, VCF),
                 lw=0,
                 clip_on=False,
-                gid=tag + "variants",
+                gid=name + "variants",
             )
         top -= size * 0.78
-    exon_h = size * 1.07 if exon_track else 0
+    if tracks.genes:
+        gene_h = size * 1.75 * tracks.genes
+        for view, (x, wide), name in views:
+            if view.genes:
+                _, first, last = region_parts(view.region)
+                track = axes(x, top - gene_h, wide, gene_h, "genes", name)
+                hidden[name] = _gene_track(track, view, first - 1, last, size, wide, tracks.genes, name)
+        top -= gene_h + size * 0.3
+    exon_h = size * 1.07 if tracks.features else 0
     total = top - footer - gap - exon_h
     cov_h = total * 0.235
     rows_h = total - cov_h
     if rows_h < size * 3:
         raise ValueError(tr("Panel too short. Increase the height or reduce the font size."))
     nlines = max(len(p.pile["rows"]), 12)
-    info = _preflight(p, box, (W, H), footer, rows_h, nlines, dpi, size, depth)
-    ac = axes(margin, footer + rows_h + gap, width, cov_h + exon_h, "coverage")
-    ar = axes(margin, footer, width, rows_h, "alignments")
-    for ax in (ac, ar):
-        ax.set_xlim(left, end)
-        ax.set_yticks([])
-        ax.spines[["top", "right"]].set_visible(False)
-    ac.spines["left"].set_visible(False)
-    ac.set_xticks([])
-    _ticks(ar, start, end, width, size * 0.94, None if p.zoom else s.tick_step)
-    ar.tick_params(axis="x", colors=_shade(s, AXIS))
-    bounds = _coverage(ac, p, left, end, size, width, depth * 1.035, cov_h, exon_h, tag, info)
-    ar.set_ylim(nlines - 0.5, -0.5)
-    row_pt = rows_h / nlines
-    _row_geometry(ar, p, bounds, span, row_pt, tag)
-    if s.clip_after is not None and left <= s.clip_after <= end:
-        for i, ax in enumerate((ac, ar)):
-            ax.axvline(
-                s.clip_after,
-                ls=(0, (3, 1.8)),
-                color=_shade(s, "#202A39"),
-                lw=0.66,
-                zorder=4,
-                gid=tag + f"clip-guide-{i}",
-            )
-    _separate(ar, p, left, end, width, size, row_pt, tag, info)
-    return info
+    reports = []
+    for view, frame, name in views:
+        _, start, end = region_parts(view.region)
+        left, span = start - 1, end - start + 1
+        x, wide = frame
+        info = _preflight(view, box, (W, H), frame, footer, rows_h, nlines, dpi, size, depth)
+        if hidden.get(name):
+            info["warnings"].append(tr("{} gene name(s) omitted to avoid overlap.", hidden[name]))
+        ac = axes(x, footer + rows_h + gap, wide, cov_h + exon_h, "coverage", name)
+        ar = axes(x, footer, wide, rows_h, "alignments", name)
+        for ax in (ac, ar):
+            ax.set_xlim(left, end)
+            ax.set_yticks([])
+            ax.spines[["top", "right"]].set_visible(False)
+        ac.spines["left"].set_visible(False)
+        ac.set_xticks([])
+        _ticks(ar, start, end, wide, size * 0.94, None if p.zoom or p.partner else s.tick_step)
+        ar.tick_params(axis="x", colors=_shade(s, AXIS))
+        bounds = _coverage(ac, view, left, end, size, wide, depth * 1.035, cov_h, exon_h, name, info)
+        ar.set_ylim(nlines - 0.5, -0.5)
+        row_pt = rows_h / nlines
+        _row_geometry(ar, view, bounds, span, row_pt, name)
+        if s.clip_after is not None and left <= s.clip_after <= end and not view.linked:
+            for i, ax in enumerate((ac, ar)):
+                ax.axvline(
+                    s.clip_after,
+                    ls=(0, (3, 1.8)),
+                    color=_shade(s, "#202A39"),
+                    lw=0.66,
+                    zorder=4,
+                    gid=name + f"clip-guide-{i}",
+                )
+        _separate(ar, view, left, end, wide, size, row_pt, name, info)
+        reports.append(info)
+    if p.partner:
+        reports[0]["partner"] = reports[1]
+        reports[0]["warnings"].extend(m for m in reports[1]["warnings"] if m not in reports[0]["warnings"])
+    return reports[0]

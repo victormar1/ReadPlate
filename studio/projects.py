@@ -31,7 +31,7 @@ ARCHIVE = ART + (
     "sampling.tsv",
 )
 PLATE_ART = ("plate.pdf", "plate.svg", "plate.png", "legend.txt")
-SOURCES = ("bam", "fasta", "vcf", "bed")
+SOURCES = ("bam", "fasta", "vcf", "bed", "genes")
 ALIGNMENTS = (".bam", ".cram")  # Both use the "bam" role. The engine reads the actual format.
 STYLE = {
     "width_mm",
@@ -327,6 +327,8 @@ def read_project(path):
     else:
         warnings.append(tr("Revision checksums missing."))
     for alias, item in sources["sources"].items():
+        if isinstance(item, dict) and isinstance(item.get("paths"), dict):
+            item["paths"].setdefault("genes", "")  # Absent from revisions saved before 0.4.
         if (
             not isinstance(item, dict)
             or not isinstance(item.get("identity"), dict)

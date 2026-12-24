@@ -126,9 +126,9 @@ const demosText = () => [
 ];
 const targetClass = (key) =>
     ({
-        exact: t("Exact D", "D exacte"),
-        near: t("Near D", "D voisine"),
-        other: t("Other D", "Autre D"),
+        exact: t("Exact match", "Correspondance exacte"),
+        near: t("Near match", "Correspondance proche"),
+        other: t("Other boundaries", "Autres bornes"),
         continuous: t("Continuous", "Continue"),
         skip: t("Reference skip (N)", "Saut N"),
         split: t("Split read", "Lecture scindée"),
@@ -137,6 +137,20 @@ const targetClass = (key) =>
         unanchored: t("Insufficient flank", "Ancrage insuffisant"),
         outside: t("Outside target", "Hors cible"),
     })[key] || key;
+const events = () => ({
+    deletion: t("Deletion", "Délétion"),
+    inversion: t("Inversion", "Inversion"),
+    duplication: t("Tandem duplication", "Duplication en tandem"),
+    insertion: t("Insertion", "Insertion"),
+    translocation: t("Translocation", "Translocation"),
+});
+const isInterval = (target) => (target.kind || "deletion") === "deletion" && !target.partner;
+const targetPlace = (target) =>
+    target.kind === "insertion"
+        ? t("after ", "après ") + target.start + " · " + target.length + " " + t("bp", "pb")
+        : target.kind === "translocation"
+          ? target.start + " → " + target.partner.contig + ":" + target.partner.start
+          : target.start + "–" + target.end;
 const names = () => [
     t("Home", "Accueil"),
     t("Explore", "Explorer"),
@@ -467,7 +481,7 @@ function totals(p = panel) {
 function groups(p = panel) {
     const r = p.report,
         target = r.analysis.target;
-    return `<div class="summary rule"><div class="between"><strong>${target ? t("Exact boundaries", "Bornes exactes") : t("Display sample", "Échantillon")}</strong>${target ? chip(target.start + "–" + target.end) : ""}</div>
+    return `<div class="summary rule"><div class="between"><strong>${target ? t("Exact boundaries", "Bornes exactes") : t("Display sample", "Échantillon")}</strong>${target ? chip((isInterval(target) ? "" : events()[target.kind] + " · ") + targetPlace(target)) : ""}</div>
  ${r.analysis.phase_sets
      .map((s) =>
          ["1", "2", "0"]
@@ -482,12 +496,12 @@ function groups(p = panel) {
                      : s.shown[h] / s.available[h];
                  return `<div class="compact"><div class="between"><b>${groupName(h, p)} ${r.multiple_ps || r.missing_ps ? esc(s.ps) : ""}</b><strong>${target ? ratio(full) : s.shown[h] + " / " + s.available[h]}</strong></div>
  <div class="bar"><i style="width:${100 * fraction}%;background:${esc(color(h, p))}"></i></div>
- ${target ? `<span class="sub">${t("Displayed overlaps", "Chevauchements affichés")} · ${ratio(drawn)}</span>` : ""}</div>`;
+ ${target ? `<span class="sub">${isInterval(target) ? t("Displayed overlaps", "Chevauchements affichés") : t("Displayed reads", "Lectures affichées")} · ${ratio(drawn)}</span>` : ""}</div>`;
              })
              .join(""),
      )
      .join("")}
- <p class="sub">${target ? t("Exact deletions / target overlaps. An em dash means no overlaps.", "Délétions exactes / chevauchements de la cible. Un tiret indique une absence de chevauchement.") : t("Displayed / eligible alignments", "Alignements affichés / éligibles")}</p></div>`;
+ <p class="sub">${target ? (isInterval(target) ? t("Exact deletions / target overlaps. An em dash means no overlaps.", "Délétions exactes / chevauchements de la cible. Un tiret indique une absence de chevauchement.") : t("Exact matches / reads that reach a boundary. An em dash means no such read.", "Correspondances exactes / lectures qui atteignent une borne. Un tiret indique l’absence de telles lectures.")) : t("Displayed / eligible alignments", "Alignements affichés / éligibles")}</p></div>`;
 }
 function notices(report) {
     return [
@@ -516,7 +530,7 @@ function explore() {
           ? btn("toggleRows", t("Show all reads", "Afficher toutes les lectures"))
           : "";
     return `<div class="stack"><div class="grid"><div class="stack"><section class="figure card">
- <div class="toolbar">${readout(r.preflight.region)}
+ <div class="toolbar">${readout(r.preflight.region + (r.partner ? " + " + r.partner.region : ""))}
  <div class="between"><small>${esc(p.job.names.bam)} · MAPQ ≥ ${s.mapq} · ${t("Seed", "Graine")} ${s.seed}</small>
  <div class="actions zoom">${square("less", t("Zoom out", "Réduire"), "minus")}${btn("fit", Math.round(zoom * 100) + "%", "small", "", `title="${t("Fit to width", "Ajuster à la largeur")}"`)}${square("more", t("Zoom in", "Agrandir"), "plus")}</div></div></div>
  ${display(panel, true)}<div class="between caption"><span id="position">${t("Hover for depth · Click a row to inspect", "Survolez pour la profondeur · Cliquez sur une ligne")}</span><b>${t("Peak", "Pic")} ${r.preflight.max_depth}×</b></div></section>
@@ -548,6 +562,15 @@ function hookPlot() {
         if (row) dispatch("plotRow:" + row.index);
     };
 }
+// Junctions between two segments of one read. They are not CIGAR operations to search for.
+const joined = { J: "split", INV: "inversion", DUP: "duplication", BND: "translocation" };
+const joinedName = (kind) =>
+    kind === "J" ? t("Split read", "Lecture scindée") : events()[joined[kind]];
+// Same signature as in the engine, from the coordinates of an alert.
+const joinedEnds = (f) =>
+    f.kind === "J"
+        ? [f.start - 1, f.length]
+        : [f.start - (f.kind === "BND" ? 0 : 1), f.end];
 function flags() {
     const s = panel.report.analysis.sampling;
     return `<section class="card stack"><div class="between"><h2>${t("Sampling alerts", "Alertes de sélection")} ${chip(s.flag_count, s.flag_count || s.incomplete ? "warn" : "ok")}</h2></div>
@@ -571,12 +594,15 @@ function flags() {
                ],
                s.flags.map((f, i) =>
                    tr([
-                       f.kind === "J"
-                           ? `${t("Split read", "Lecture scindée")} · ${f.length} ${t("bp", "pb")}`
+                       joined[f.kind]
+                           ? esc(joinedName(f.kind)) + (f.length ? ` · ${f.length} ${t("bp", "pb")}` : "")
                            : `<code>${f.kind === "target" ? t("Target", "Cible") : f.length + f.kind}</code>`,
                        f.start
                            ? `${f.start}–${f.end}`
-                           : t("after ", "après ") + f.after + (f.side ? " · " + f.side : ""),
+                           : t("after ", "après ") +
+                             f.after +
+                             (f.side ? " · " + f.side : "") +
+                             (f.window ? " · " + t("linked window", "fenêtre liée") : ""),
                        groupName(f.hp) + " " + esc(f.ps),
                        f.full + " / " + f.eligible,
                        f.selected + " / " + f.shown,
@@ -635,16 +661,26 @@ function strip(r) {
     const shade = /^#[0-9a-f]{6}$/i.test(color(r.hp)) ? color(r.hp) : "#888";
     const area = (a, b, y, h, fill) =>
         `<rect x="${x(a)}" y="${y}" width="${x(b) - x(a)}" height="${h}" fill="${fill}"/>`;
+    const layer = (r) => {
+        const h = 12 / (r.lanes || 1),
+            y = 10 + h * (r.lane || 0),
+            middle = y + h / 2;
+        const fill = r.inverted ? `${shade}" fill-opacity="0.5` : shade;
+        return `${marks(r.blocks, ([a, b]) => area(a, b, y, h, fill))}
+ ${marks(r.skips, ([a, b]) => area(a, b, middle - 1, 2, "#43566c"))}
+ ${marks(r.splits, ([a, b]) => `<path class="split" d="M${x(a)} ${middle}H${x(b)}" stroke="#66727f" stroke-dasharray="7 4" stroke-width="2"/>`)}
+ ${marks(r.clips, ([a, b]) => `<path d="M${x(a)} ${middle}H${x(b)}" stroke="#b3253a" stroke-dasharray="2 3" stroke-width="2.5"/>`)}
+ ${marks(r.ins, ([a]) => `<path d="M${x(a)} ${y - 4}V${y + h + 4}" stroke="#633590" stroke-width="2.4"/>`)}
+ ${marks(r.joins, ([a, side]) => `<path d="M${x(a) + (side === "L" ? -2 : 2)} ${y - 1}V${y + h + 1}" stroke="#16202b" stroke-width="4"/>`)}`;
+    };
+    // An insertion or a translocation has one boundary in this window, not an interval.
+    const point = target && ["insertion", "translocation"].includes(target.kind);
     return `<div class="readstrip">
  <div class="between sub"><span>${first}</span>${t("Parent interval · CIGAR only", "Région parente · CIGAR seul")}<span>${end}</span></div>
  <svg role="img" aria-label="${esc(r.cigar)}" viewBox="0 0 1000 32" width="100%" height="32" preserveAspectRatio="none">
  <rect width="1000" height="32" fill="#f3f6fa"/>
- ${target ? area(target.start - 1, target.end, 0, 32, "#dfe8f3") : ""}
- ${marks(r.blocks, ([a, b]) => area(a, b, 10, 12, shade))}
- ${marks(r.skips, ([a, b]) => area(a, b, 15, 2, "#43566c"))}
- ${marks(r.splits, ([a, b]) => `<path class="split" d="M${x(a)} 16H${x(b)}" stroke="#66727f" stroke-dasharray="7 4" stroke-width="2"/>`)}
- ${marks(r.clips, ([a, b]) => `<path d="M${x(a)} 16H${x(b)}" stroke="#b3253a" stroke-dasharray="2 3" stroke-width="2.5"/>`)}
- ${marks(r.ins, ([a]) => `<path d="M${x(a)} 6V26" stroke="#633590" stroke-width="2.4"/>`)}
+ ${target ? (point ? `<path d="M${x(target.start)} 0V32" stroke="#9db4cf" stroke-width="3"/>` : area(target.start - 1, Math.min(end, target.end), 0, 32, "#dfe8f3")) : ""}
+ ${(r.layers || [r]).map(layer).join("")}
  </svg></div>`;
 }
 /* A query that can never match must not read as an absent event. */
@@ -700,17 +736,21 @@ function drawMatches(reuse = false) {
             if (filters.hp !== "" && filters.hp != null && Number(filters.hp) !== r.hp) return false;
             if (f?.ps != null && r.ps !== f.ps) return false;
             if (f?.kind === "target") return r.target_class === "exact";
-            if (f?.kind === "J")
+            if (joined[f?.kind]) {
+                const [first, last] = joinedEnds(f);
                 return r.audit_events.some(
-                    ([kind, left, n]) => kind === "J" && left === f.start - 1 && n === f.length,
+                    ([kind, left, n, side]) =>
+                        kind === f.kind && left === first && n === last && (!f.side || side === f.side),
                 );
+            }
             if (!q && base === "") return true;
             if (!f && base === "")
                 return [...r.cigar.matchAll(/(\d+)([MIDNSHP=X])/g)].some(
                     ([, n, k]) => q === k || q === n + k,
                 );
             return r.audit_events.some(
-                ([kind, left, n, side]) =>
+                ([kind, left, n, side, window = 1]) =>
+                    window === (f?.window || 1) &&
                     (!q || q === kind || q === n + kind) &&
                     (base === "" || Number(base) === left + (kind === "D" || kind === "N" ? 1 : 0)) &&
                     (!f?.side || side === f.side),
@@ -862,6 +902,14 @@ function editor(job, action = "render", index = -1) {
  ${field("all_reads", "Show all eligible reads", "Afficher toutes les lectures éligibles", "check")}
  ${field("title", "Figure title", "Titre de la figure", "text")}
  ${control("zoom", t("Linked detail · optional subregion of the parent", "Zoom lié · sous-région facultative du parent"), "text", draft, "source")}
+ ${section(t("Structural events, linked window and genes", "Événements structuraux, fenêtre liée et gènes"), [
+     ["inversion", "Inversion · start-end", "Inversion · début-fin", "text"],
+     ["duplication", "Tandem duplication · start-end", "Duplication en tandem · début-fin", "text"],
+     ["insertion", "Insertion · position:length", "Insertion · position:longueur", "text"],
+     ["translocation", "Translocation · position,position", "Translocation · position,position", "text"],
+     ["partner", "Linked window · region", "Fenêtre liée · région", "text"],
+     ["transcripts", "Genes or transcripts to draw", "Gènes ou transcrits à dessiner", "text"],
+ ])}
  ${section(t("Eligibility and phasing", "Éligibilité et phasage"), [
      ["unphased", "Unphased row limit", "Lignes sans phase"],
      ["anchor", "Flank length (bp)", "Ancrage (pb)"],
@@ -928,11 +976,11 @@ function editor(job, action = "render", index = -1) {
 const files = () => keepFocus(drawFiles);
 // Only a hint. The engine reads the actual format from the file.
 const isCram = () => /\.cram$/i.test(draft.names.bam || "");
-const ROLES = { bam: "BAM / CRAM", fasta: "FASTA", bed: "BED", vcf: "VCF" };
+const ROLES = { bam: "BAM / CRAM", fasta: "FASTA", bed: "BED", genes: "GTF / GFF3", vcf: "VCF" };
 function drawFiles() {
     const required = { bam: true, fasta: isCram() };
     $("#files").innerHTML =
-        ["bam", "fasta", "bed", "vcf"]
+        Object.keys(ROLES)
             .map(
                 (
                     k,
@@ -1221,8 +1269,8 @@ async function action(key) {
                 flag,
                 hp: flag.hp,
                 // A split read links two alignments. It is not a CIGAR operation to search for.
-                query: ["target", "J"].includes(flag.kind) ? "" : flag.length + flag.kind,
-                base: flag.kind === "J" ? "" : (flag.start ?? flag.after),
+                query: flag.kind === "target" || joined[flag.kind] ? "" : flag.length + flag.kind,
+                base: joined[flag.kind] ? "" : (flag.start ?? flag.after),
             });
         }
         case "plotRow":

@@ -1,4 +1,4 @@
-ReadPlate 0.3.0  |  Your first manuscript plate
+ReadPlate 0.4.0  |  Your first manuscript plate
 
 On Windows, start ReadPlate.cmd without arguments. This guide follows
 the English desktop. Press Ctrl+1 through Ctrl+4 to switch workspaces.
@@ -79,6 +79,12 @@ launch ReadPlate Studio.cmd and follow docs/local-studio.md.
    Aligners can cut a large deletion into two segments of one read.
    ReadPlate then warns that supplementary alignments are not counted.
    Tick Join split reads in Filters. Dashes link the segments.
+
+   Choose the kind of event next to its coordinates. An inversion, a
+   tandem duplication, an insertion or a translocation is counted per
+   haplotype like a deletion. For two distant breakpoints, fill in
+   Linked window. A dark end marks a read that continues in another
+   segment. A GTF or GFF3 file adds the genes.
 
 4. Compose and export
 

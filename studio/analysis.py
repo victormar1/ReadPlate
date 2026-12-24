@@ -21,6 +21,35 @@ def table(head, rows):
     )
 
 
+EVENTS = {
+    "deletion": ui("Deletion"),
+    "inversion": ui("Inversion"),
+    "duplication": ui("Tandem duplication"),
+    "insertion": ui("Insertion"),
+    "translocation": ui("Translocation"),
+}
+JUNCTIONS = {"J": ui("Split read"), "INV": EVENTS["inversion"], "DUP": EVENTS["duplication"]}
+JUNCTIONS |= {"BND": EVENTS["translocation"], "target": ui("Target")}
+
+
+def target_place(target):
+    """Coordinates of the marked event, without its contig unless there are two."""
+    kind = target.get("kind", "deletion")
+    if kind == "insertion":
+        return ui("after {} · {} bp", target["start"], target["length"])
+    if kind == "translocation":
+        partner = target["partner"]
+        return ui("after {} and {}", target["start"], f"{partner['contig']}:{partner['start']}")
+    return ui("{}–{} · {} bp", target["start"], target["end"], target["end"] - target["start"] + 1)
+
+
+def target_edges(target):
+    """Boundaries in the main window, as numbers of reference bases on the left."""
+    if target.get("kind") in ("insertion", "translocation"):
+        return (target["start"],)
+    return target["start"] - 1, target["end"]
+
+
 def event_row(f):
     kind = f["kind"]
     if "start" in f:
@@ -29,13 +58,15 @@ def event_row(f):
         loc = ui("after {} · {} bp", f["after"], f["length"])
         if kind == "S":
             loc += ui(" left") if f["side"] == "left" else ui(" right")
+    if f.get("window"):
+        loc += ui(" · linked window")
     hp = f"HP{f['hp']}" if f["hp"] else ui("Unphased")
     if "ps" in f:
         hp = f"{f['ps']} · {hp}"
     change = ui("Absent") if f["reason"] == "omitted" else f"{f['delta_pp']:+g} pts"
     return [
         hp,
-        {"target": ui("Target D"), "J": ui("Split read")}.get(kind, kind),
+        JUNCTIONS.get(kind, kind),
         loc,
         f"{f['full']}/{f['eligible']}",
         f"{f['selected']}/{f['shown']}",
@@ -144,9 +175,9 @@ def analysis_html(report):
             )
         )
     if t:
-        parts.append(
-            ui("<h3>Deletion · {}–{} · {} bp</h3>", t["start"], t["end"], t["end"] - t["start"] + 1)
-        )
+        kind = t.get("kind", "deletion")
+        interval = kind == "deletion" and "partner" not in t
+        parts.append(f"<h3>{EVENTS[kind]} · {escape(target_place(t))}</h3>")
         parts.append(
             ui(
                 "<p>Minimum flank {} bp · Tolerance ±{} bp per boundary · {} outside target</p>",
@@ -156,10 +187,10 @@ def analysis_html(report):
             )
         )
         categories = [
-            ("eligible", ui("Overlap target")),
-            ("exact", ui("Exact D")),
-            ("near", ui("Near D")),
-            ("other", ui("Other D")),
+            ("eligible", ui("Overlap target") if interval else ui("Reach a boundary")),
+            ("exact", ui("Exact match")),
+            ("near", ui("Near match")),
+            ("other", ui("Other boundaries")),
             ("continuous", ui("Continuous span")),
             ("skip", ui("Reference skip (N)")),
             ("split", ui("Split read")),
@@ -167,6 +198,8 @@ def analysis_html(report):
             ("complex", ui("Complex")),
             ("unanchored", ui("Insufficient flank")),
         ]
+        if not interval:  # These classes describe an interval, not a boundary.
+            categories = [item for item in categories if item[0] not in ("skip", "split")]
         parts.append(
             table(
                 [ui("Alignments"), "HP1", "HP2", ui("Unphased"), "Total"],
@@ -178,10 +211,10 @@ def analysis_html(report):
         )
         parts.append(
             ui(
-                "<p>Each overlapping alignment has one classification. An exact D describes CIGAR boundaries. No genotype is inferred.</p>"
+                "<p>Each alignment has one classification. An exact match describes alignment boundaries. No genotype is inferred.</p>"
             )
         )
-        if report.get("supplementary", {}).get("included"):
+        if interval and report.get("supplementary", {}).get("included"):
             parts.append(ui("<h3>Split reads matching the target</h3>"))
             parts.append(
                 table(
@@ -200,7 +233,7 @@ def analysis_html(report):
 
         parts.append(
             table(
-                [ui("Group"), ui("Exact D · all"), ui("Exact D · shown")],
+                [ui("Group"), ui("Exact match · all"), ui("Exact match · shown")],
                 [(label, fraction(t["by_hp"][h]), fraction(t["shown_by_hp"][h])) for h, label in groups],
             )
         )
@@ -216,7 +249,7 @@ def analysis_html(report):
             parts.append(
                 ui("<h3>Selection by phase set</h3>")
                 + table(
-                    [ui("Phase set and group"), ui("Exact D · all"), ui("Exact D · shown")],
+                    [ui("Phase set and group"), ui("Exact match · all"), ui("Exact match · shown")],
                     [
                         (f"{ps} · {label}", fraction(counts[h]), fraction(t["shown_by_ps"][ps][h]))
                         for ps, counts in t["by_ps"].items()
@@ -226,7 +259,7 @@ def analysis_html(report):
                 )
             )
     else:
-        parts.append(ui("<p>Set a deletion or enter positions on the left to inspect a target.</p>"))
+        parts.append(ui("<p>Mark an event or enter positions on the left to inspect a target.</p>"))
     for probe in a.get("probes", []):
         keys = ["A", "C", "G", "T", "D", "N", "uncallable", "outside"]
         parts.append(

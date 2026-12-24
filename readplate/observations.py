@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from itertools import combinations
 
+from .events import MAX_SHIFT, MIN_GAP
+from .events import NAMES as KIND_NAMES
 from .splits import SPLIT
 
 HPS = ("1", "2", "0")
@@ -80,9 +82,13 @@ class EventTable:
         self.data[event][str(hp)] += 1
 
     def rows(self):
+        def order(item):
+            key, counts = item
+            return -sum(counts.values()), tuple(-1 if v is None else v for v in key)
+
         return [
             dict(zip(self.fields, key), count=sum(counts.values()), by_hp=counts)
-            for key, counts in sorted(self.data.items(), key=lambda item: (-sum(item[1].values()), item[0]))
+            for key, counts in sorted(self.data.items(), key=order)
         ]
 
 
@@ -111,11 +117,29 @@ def _flanks(read, left, right, anchor):
     return False
 
 
+def _indels(row, start, end):
+    """Deletions that overlap the target, and insertions, without the small ones of ordinary reads.
+
+    Real reads have indels of a few bases in any long interval. They say nothing
+    about a target of at least twice MIN_GAP, unless they add up to half of it.
+    An aligner can cut a deletion in pieces.
+    """
+    dels = [(a, b) for a, b in row["full_dels"] if a < end and b > start]
+    insertions = row.get("_target_insertions", ())
+    if end - start >= 2 * MIN_GAP:
+        small = sum(min(b, end) - max(a, start) for a, b in dels if b - a < MIN_GAP)
+        small += sum(size for pos, size in insertions if size < MIN_GAP and start <= pos <= end)
+        if 2 * small < end - start:
+            dels = [(a, b) for a, b in dels if b - a >= MIN_GAP]
+            insertions = [(pos, size) for pos, size in insertions if size >= MIN_GAP]
+    return dels, [pos for pos, _ in insertions]
+
+
 def target_class(read, row, start, end, anchor, tolerance):
     """Classify each overlapping alignment once. A D is never inferred from S or N."""
     if read.reference_end <= start or read.reference_start >= end:
         return "outside"
-    dels = [(a, b) for a, b in row["full_dels"] if a < end and b > start]
+    dels, insertions = _indels(row, start, end)
     skip = any(a < end and b > start for a, b in row["full_skips"])
     splits = [(a, b) for a, b, _ in row["full_splits"] if a < end and b > start]
     if len(dels) + len(splits) > 1 or (skip and (dels or splits)):
@@ -124,7 +148,6 @@ def target_class(read, row, start, end, anchor, tolerance):
         return "skip"
     if read.reference_start > start or read.reference_end < end:
         return "partial"
-    insertions = row.get("_target_insertions", ())
     gaps = dels or splits
     if not gaps and any(start < i < end for i in insertions):
         return "complex"
@@ -157,12 +180,30 @@ def split_offset(junction, start, end):
     return min(max(abs(a - k - start), abs(b + shared - k - end)) for k in range(shared + 1))
 
 
+def _touches(junction, start, end):
+    """Whether any placement of a split deletion overlaps the interval."""
+    a, b, unaligned = junction
+    shared = max(0, -unaligned)
+    return a - shared < end and b + shared > start
+
+
+def _agreed(kinds):
+    """One class for a read with several alignments over the target."""
+    kinds = set(kinds) - {"outside"}
+    if len(kinds) > 1:
+        kinds.discard("partial")  # Another alignment of the same read says more.
+    if not kinds:
+        return "outside"
+    return kinds.pop() if len(kinds) == 1 else "complex"
+
+
 class Observations:
     """Bounded event histograms, site co-observations and target support."""
 
-    def __init__(self, target, positions, anchor, tolerance, lo, ref, min_clip, min_ins):
+    def __init__(self, event, positions, anchor, tolerance, lo, ref, min_clip, min_ins):
         self.anchor, self.tolerance = anchor, tolerance
-        self.interval = (target[0] - 1, target[1]) if target else None
+        self.event = event
+        self.interval = (event.first, event.second) if event and event.local else None
         self.positions = positions
         self.probes = {
             pos: dict(
@@ -181,6 +222,7 @@ class Observations:
         self.by_hp = {hp: _classes() for hp in HPS}
         self.by_ps = {}
         self.split_matches = _zero()
+        self.split_by_ps = {}
         self.phase_sets = {}
         self.ps_labels = {}
         self.min_clip = min_clip
@@ -189,8 +231,12 @@ class Observations:
         self.insertions = EventTable("after", "length")
         self.junctions = EventTable("start", "end")
         self.deletions = EventTable("start", "end", limit=8192)
-        self.breakpoints = EventTable("start", "end")
+        inserted = event is not None and event.kind == "insertion"
+        self.breakpoints = EventTable(*(("after", "length") if inserted else ("start", "end")))
         self.split_junctions = EventTable("start", "end", "unaligned")
+        self.rearrangements = EventTable(
+            "kind", "contig", "start", "partner", "end", "sides", "length", "unaligned"
+        )
         self.qc = dict(
             eligible=0,
             forward=0,
@@ -211,12 +257,51 @@ class Observations:
             self.ps_labels[phase] = f"P{len(self.ps_labels) + 1}"
         return self.ps_labels[phase]
 
-    def observe(self, read, row, phase):
+    def tally(self, row):
+        """Histograms of one window, whatever the target."""
+        hp = str(row["hp"])
+        for a, b in row["full_skips"]:
+            self.junctions.add(hp, a + 1, b)
+        for a, b in row["full_dels"]:
+            if b - a >= MIN_DELETION:
+                self.deletions.add(hp, a + 1, b)
+
+    def _boundaries(self, read, row):
+        """What the read shows near an event that is not a deletion inside the window."""
+        event = self.event
+        seen = [j for j in getattr(read, "junctions", ()) if j.kind == event.code]
+        if event.kind == "insertion":
+            shown = [j.insertion for j in seen] + row["_long"]
+            return [(at, size) for at, size in shown if abs(at - event.first) <= MAX_SHIFT]
+        if event.kind == "translocation":
+            return [j.placement()[:: 1 if j.first.contig == event.contig else -1] for j in seen]
+        return [(a + 1, b) for a, b in (j.placement() for j in seen)]
+
+    def _classify(self, read, walked, row, ps):
+        """Class of the read, with the boundaries it shows for this kind of event."""
+        event, hp = self.event, str(row["hp"])
+        if not event.local:
+            kind = event.classify(read, self.anchor, self.tolerance)
+            return kind, self._boundaries(read, row)
+        start, end = self.interval
+        kinds = [target_class(part, sub, start, end, self.anchor, self.tolerance) for part, sub in walked]
+        joined = [j for j in row["full_splits"] if _touches(j, start, end)]
+        loose = [j for j in row["_loose"] if _touches(j, start, end)]
+        kind = _agreed(kinds + ["split"] * bool(loose))
+        if kind == "split":
+            match = any(split_offset(j, start, end) <= self.tolerance for j in joined)
+            self.split_matches[hp] += match
+            self.split_by_ps.setdefault(ps, _zero())[hp] += match
+        return kind, [(a + 1, b) for a, b in row["full_dels"] if a < end and b > start]
+
+    def observe(self, read, walked, row, phase):
         hp = str(row["hp"])
         ps = self._phase(row["hp"], phase)
         row.update(ps=ps, mapq=read.mapping_quality, reverse=read.is_reverse, target_class=None)
         if ps not in self.phase_sets:
             self.phase_sets[ps] = dict(ps=ps, available=_zero(), shown=_zero())
+            if isinstance(phase, tuple):  # Two contigs never share a block.
+                self.phase_sets[ps]["contig"] = phase[0]
         self.phase_sets[ps]["available"][hp] += 1
         self.qc["eligible"] += 1
         self.qc["reverse" if read.is_reverse else "forward"] += 1
@@ -225,18 +310,19 @@ class Observations:
         self.qc["mapq255"] += read.mapping_quality == 255
         self.qc["sequence_missing"] += not read.query_length
         self.qc["quality_missing"] += read.query_qualities is None
-        for a, b in row["full_skips"]:
-            self.junctions.add(hp, a + 1, b)
-        for a, b in row["full_dels"]:
-            if b - a >= MIN_DELETION:
-                self.deletions.add(hp, a + 1, b)
+        self.tally(row)
         for a, b, unaligned in row["full_splits"]:
             self.split_junctions.add(hp, a + 1, b, unaligned)
+        for j in getattr(read, "loose", ()):
+            if j.kind == "DEL" and j.first.contig == j.second.contig:
+                continue  # Already among the split junctions.
+            self._rearranged(hp, j)
+            if j.kind != "INS":  # Already among the insertions.
+                a, b = j.placement()
+                row["_joined"].append((j.kind, a, b, j.first.side + j.second.side))
 
-        if self.interval:
-            start, end = self.interval
-            kind = target_class(read, row, start, end, self.anchor, self.tolerance)
-            row.pop("_target_insertions", None)
+        if self.event:
+            kind, shown = self._classify(read, walked, row, ps)
             row["target_class"] = kind
             if kind == "outside":
                 self.outside += 1
@@ -246,14 +332,8 @@ class Observations:
                 for group in (self.by_hp[hp], self.by_ps[ps][hp]):
                     group["eligible"] += 1
                     group[kind] += 1
-                for a, b in row["full_dels"]:
-                    if a < end and b > start:
-                        self.breakpoints.add(hp, a + 1, b)
-                if kind == "split":
-                    self.split_matches[hp] += any(
-                        j[0] < end and j[1] > start and split_offset(j, start, end) <= self.tolerance
-                        for j in row["full_splits"]
-                    )
+                for event in shown:
+                    self.breakpoints.add(hp, *event)
 
         calls = row["probe_calls"]
         for position, probe in self.probes.items():
@@ -270,6 +350,28 @@ class Observations:
             else:
                 pair["left_only" if left else "right_only" if right else "neither"] += 1
 
+    def _rearranged(self, hp, junction):
+        first, second = junction.first, junction.second
+        a, b = junction.placement()
+        if junction.kind == "INS":
+            a, length = junction.insertion
+            b = a
+        elif junction.kind == "BND":
+            length = None
+        else:
+            a, length = min(a + 1, b), b - a
+        self.rearrangements.add(
+            hp,
+            KIND_NAMES[junction.kind],
+            first.contig,
+            a,
+            second.contig,
+            b,
+            first.side + second.side,
+            length,
+            junction.unaligned,
+        )
+
     def finish(self, rows):
         for row in rows:
             self.phase_sets[row["ps"]]["shown"][str(row["hp"])] += 1
@@ -279,8 +381,7 @@ class Observations:
             rank = {label: i for i, label in enumerate(order)}
             rows.sort(key=lambda r: rank[r["ps"]])  # stable within PS, preserves HP order
         target = None
-        if self.interval:
-            start, end = self.interval
+        if self.event:
             total = {k: sum(block[k] for block in self.by_hp.values()) for k in _classes()}
             shown = {hp: _classes() for hp in HPS}
             for row in rows:
@@ -289,8 +390,7 @@ class Observations:
                     block["eligible"] += 1
                     block[row["target_class"]] += 1
             target = dict(
-                start=start + 1,
-                end=end,
+                self.event.describe(),
                 anchor=self.anchor,
                 tolerance=self.tolerance,
                 by_hp=self.by_hp,
@@ -300,10 +400,18 @@ class Observations:
                 shown_by_hp=shown,
                 breakpoints=self.breakpoints.rows(),
                 split_matches=self.split_matches,
+                split_matches_by_ps={ps: self.split_by_ps.get(ps, _zero()) for ps in self.by_ps},
             )
         omitted = {
             name: getattr(self, name).overflow
-            for name in ("clips", "insertions", "junctions", "breakpoints", "split_junctions")
+            for name in (
+                "clips",
+                "insertions",
+                "junctions",
+                "breakpoints",
+                "split_junctions",
+                "rearrangements",
+            )
             if getattr(self, name).overflow
         }
         return dict(
@@ -316,5 +424,6 @@ class Observations:
             insertions=self.insertions.rows(),
             junctions=self.junctions.rows(),
             split_junctions=self.split_junctions.rows(),
+            rearrangements=self.rearrangements.rows(),
             omitted_events=omitted,
         )

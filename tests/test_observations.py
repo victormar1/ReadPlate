@@ -141,6 +141,31 @@ class ObservationTests(unittest.TestCase):
                     self.assertEqual(sum(r["count"] for r in target["breakpoints"]), len(cases))
                     self.assertEqual(bool(pile["analysis"]["insertions"]), marks)
 
+    def test_small_indels_of_real_reads_do_not_hide_a_long_target(self):
+        """Almost every real read has an indel of a few bases somewhere in a long interval."""
+        # [110,170), 60 bases. Reads start at 10.
+        cases = {
+            "200M": "continuous",
+            "120M1I80M": "continuous",
+            "110M1D10M2D20M1I60M": "continuous",
+            "120M19D61M": "continuous",
+            "120M20D60M": "other",
+            "120M20I80M": "complex",
+            "100M60D40M": "exact",
+            "100M3I60D40M": "exact",
+            "100M20I60D40M": "complex",
+            "100M3D2M55D40M": "other",
+            # The aligner can also cut a deletion in pieces.
+            "100M15D5M15D65M": "complex",
+        }
+        path = self.synthetic([dict(cigar=c) for c in cases])
+        for region in ((101, 200), (1, 400)):
+            pile = extract(path, "syn", *region, deletion="111-170")
+            self.assertEqual({r["cigar"]: r["target_class"] for r in pile["rows"]}, cases)
+        # The rule needs a target of at least 40 bases.
+        short = extract(self.synthetic([dict(cigar="120M1I80M")]), "syn", 101, 200, deletion="111-149")
+        self.assertEqual(short["rows"][0]["target_class"], "complex")
+
     def test_one_base_target_has_two_insertion_boundaries(self):
         path = self.synthetic(
             [dict(cigar=c) for c in ("5M1I1D5M", "5M1D1I5M", "5M1I6M", "6M1I5M", "5M1D5M", "11M")]

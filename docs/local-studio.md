@@ -23,9 +23,10 @@ Use **Open BAM or CRAM** on Home or **Edit panel** in Explore. The native picker
 | --- | --- |
 | Contigs | Read the BAM or CRAM header without a FASTA. Choosing a contig starts at base 1. Adjust both endpoints for your locus. |
 | Region | Use `contig:start-end`, 1-based inclusive, up to 100,000 bp. The optional target deletion uses `start-end` within that window. |
-| FASTA, BED, VCF | Match the reference assembly. FASTA supports mismatch display. BED3/4 uses 0-based half-open intervals. Adding a VCF can annotate sites without assigning phase. |
+| Structural events, linked window and genes | Mark an inversion, a tandem duplication, an insertion or a translocation instead of a deletion, and draw a second window with the same reads. See [structural events](methods.md#structural-events). |
+| FASTA, BED, GTF / GFF3, VCF | Match the reference assembly. FASTA supports mismatch display. BED3/4 uses 0-based half-open intervals. A GTF or GFF3 draws one transcript per gene. Adding a VCF can annotate sites without assigning phase. |
 | Phasing | Use existing HP tags or explicitly choose WhatsHap with a matching reference and phased VCF. Reassignment uses a working copy. Check sample and phase-block warnings. |
-| Eligibility and phasing | Set MAPQ, duplicate and quality filters, flank length, tolerance, probes and display limits. **Join split reads** counts a deletion that the aligner reported as separate segments. See [eligibility and sampling](methods.md) and [split reads](methods.md#split-reads). |
+| Eligibility and phasing | Set MAPQ, duplicate and quality filters, flank length, tolerance, probes and display limits. **Join split reads** puts the segments of each read on one row and counts it once. See [eligibility and sampling](methods.md) and [split reads](methods.md#split-reads). |
 | Events and mismatches | Set alternate count, fraction and base quality thresholds, and control insertion and clip markers. |
 | Size, colours and depth | Set physical dimensions, DPI, text, row fill, palette and coverage scale. The standard fill is 0.8. |
 | Linked detail | Enter a smaller region in the same interval. The engine retains the selection and order of the parent. A new independent selection requires changing Region and clearing the detail field. |
@@ -37,7 +38,7 @@ Press **Ctrl+Enter** to apply settings. The editor holds a draft until you apply
 - Use **+**, **−** and **0** in Explore to magnify or fit the engine SVG. Hover for full alignment depth. Click a displayed row to inspect it. Zoom changes the viewport only.
 - **Evidence** rescans the parent interval when needed. Filter by operation, position, HP or display status. Use **Previous**, **Next** or the arrow keys. The inspection strip uses recorded alignment geometry. It omits substitutions and never enters the export.
 - A CIGAR search without a position matches an entire operation, such as `57D`. With a position, D and N use the first affected base. For I and S, enter the boundary after a base. The position filter uses the audited events, including the configured minimum lengths for insertions and clips. Studio flags a malformed search instead of reporting zero matches.
-- A gap indicates D. A thin bridge indicates N. A dashed bridge links the segments of a split read. Dotted extensions project unaligned sequence. A target overlap count can differ from a window total. An em dash means there is no denominator.
+- A gap indicates D. A thin bridge indicates N. A dashed bridge links the segments of a split read. A dark end continues in another segment. Dotted extensions project unaligned sequence. A target overlap count can differ from a window total. An em dash means there is no denominator.
 - A rescan above 20,000 rows or 16 MiB fails without returning a partial list. Narrow the parent interval. A linked zoom keeps its original parent.
 
 ## Compare two panels

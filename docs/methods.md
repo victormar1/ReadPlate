@@ -46,7 +46,7 @@ The analysis uses decoded records. CRAM may reconstruct CIGAR matches without th
 
 **All eligible rows.** `--all-reads` preserves eligibility, depth and ordering and draws every eligible row. The renderer stops above 500 rows in either HP group or 1,000 unassigned rows. A full view can still contain hidden marks, overlapping features and empty rows in linked details. Check the settings and final size.
 
-**Independent phase sets.** When a window contains several PS blocks, or assigned HP rows both with and without a PS, ReadPlate checks sampling separately within each block and HP label. This can reveal losses that cancel in the pooled totals. Read `analysis.target.by_ps` beside `shown_by_ps` and check for the optional `ps` field on a sampling flag. Generic signatures are capped at 4,096 for the pooled screen and independently at 4,096 across all blocks. Explicit target counts are checked separately.
+**Independent phase sets.** When a window contains several PS blocks, or assigned HP rows both with and without a PS, ReadPlate checks sampling separately within each block and HP label. This can reveal losses that cancel in the pooled totals. Read `analysis.target.by_ps` beside `shown_by_ps` and check for the optional `ps` field on a sampling flag. Generic signatures are capped at 4,096 for the pooled screen and independently at 4,096 across all blocks. Explicit target counts are checked separately, and `analysis.target.split_matches_by_ps` gives the joined segments that match in each block.
 
 For these windows ReadPlate plots only total depth and exports it in `depth.tsv`, even when stacked depth was requested. All rows still contribute. Check `preflight.depth_by_hp` for the effective display mode.
 
@@ -58,9 +58,12 @@ For these windows ReadPlate plots only total depth and exports it in `depth.tsv`
 | White gap | An internal `D` leaves a gap. White space may also lie outside an alignment. Check target counts and endpoints to distinguish them. |
 | Thin grey bridge | `N`, a reference skip, excluded from deletion support. |
 | Dashed link | Two joined records of one [split read](#split-reads). It adds no depth and is neither `D` nor `N`. |
+| Lighter block | A segment aligned on the other strand, between the two breakpoints of an inversion. |
+| Dark end | The read continues in another segment, elsewhere in the window, in the linked window or beyond. |
+| Divided row | Segments of one read that cover the same reference bases, as in a tandem duplication. They share the height of one row. |
 | Dotted extension | Terminal `S` of at least 30 bp by default. The projection shows unaligned length. It assigns no reference bases and cannot measure deletion size. Hard clips are omitted. |
 | Insertion tick | `I` of at least 5 bp by default. The tick marks a boundary. See `analysis.insertions` for lengths. |
-| Dashed guide | User-specified target or boundary. Changing a guide does not reshape a read. |
+| Dashed guide | User-specified event or boundary. Changing a guide does not reshape a read. |
 | Base mark | Non-reference base at a site passing the thresholds below. The mark may be enlarged for visibility. |
 
 The clip histogram includes observed boundaries at the edges of the parent window. The sampling screen only includes projections with positive width in that window. A direct query requires an overlapping alignment. A zoom inherits the parent's selection and can therefore show an incoming clip whose aligned bases end just outside the zoom.
@@ -72,6 +75,8 @@ Event histograms in `analysis` retain up to 1,024 distinct keys per type. Check 
 Set `--deletion 1157-1220` to classify alignments by their relationship to that interval. In `analysis.target` the denominator `eligible` includes **every eligible alignment whose reference span overlaps the target**, including partial and skipped spans. `outside` counts window records that miss the target. The target denominator can therefore differ from `available`. A zero denominator means there were no observations in that group.
 
 The [classifier](../readplate/observations.py) uses full operation endpoints even when the displayed window clips them. It assigns each overlapping alignment one class, applying these rules in order.
+
+**Small indels.** Real reads have deletions and insertions of a few bases in almost any long interval. For a target of at least 40 bases, those shorter than 20 bases are set aside before the rules below. They count again when they add up to half of the target or more, because an aligner can cut one deletion in pieces. A shorter target keeps every indel. ReadPlate Web applies the same rule.
 
 | Class | Decision |
 |---|---|
@@ -93,17 +98,65 @@ The [classifier](../readplate/observations.py) uses full operation endpoints eve
 
 Aligners often report a large deletion as two records of the same read, one primary and one supplementary. Neither record contains a `D`. With the default primary-only filter, the read then covers one side of the event, the depth of that haplotype drops next to the breakpoints and the target counts show no deletion. ReadPlate warns when at least three of the omitted supplementary records, and at least 2% of the eligible alignments, are clipped within 10 bases of the same position in the window. Scattered records, common in long reads, raise no warning. `excluded.supplementary` always gives their total number.
 
-`--split-reads` adds these records to the analysis.
+`--split-reads` adds these records to the analysis. An inversion, a tandem duplication, a translocation or a [linked window](#linked-windows) turns it on, since none of them fits in one alignment.
 
 - **Filters.** Each record must pass the MAPQ and flag filters by itself. Secondary records stay excluded.
-- **Joining.** Two consecutive records of a read share one row and one count if they have the same strand, follow the same order on the read and on the reference, and leave at least one reference base between them. Inversions, tandem duplications and overlapping segments keep separate rows and separate counts.
-- **Window.** Both records must overlap the selected window. Choose a region that contains the two breakpoints.
+- **One read, one row, one count.** All the records of a read that overlap the drawn windows share one row, whatever their strands and positions. They are recognized by query name, read group and mate bits. When several primary records share these, or when the records disagree on the length of the read, each record keeps its own row.
+- **Junctions.** ReadPlate orders the records along the sequenced molecule. The two ends that meet between consecutive records define a junction. Its kind follows from their strands and positions alone. See [structural events](#structural-events).
+- **Window.** A record outside the drawn windows is not read. Choose windows that contain both breakpoints.
 - **Haplotype.** A supplementary record takes HP and PS from its primary record. If the primary lies outside the window or fails a filter, the tags of the supplementary record itself are used. With WhatsHap, such a record stays unassigned.
-- **Depth.** The bases of both records count once each. The interval between them adds nothing.
+- **Depth.** The bases of every record count once each. A duplicated base counts twice for a read that aligns there twice. The interval between two records adds nothing.
 
-A joined read whose junction overlaps the target is classed as `split`, never `exact`. `analysis.target.split_matches` counts the junctions that match both target boundaries within `--tolerance`. When both records align the same read bases, typically because of microhomology, the reference gap is shorter than the deletion by that number of bases. ReadPlate then accepts any placement of the shared bases. `analysis.split_junctions` lists the observed junctions. Its `unaligned` field gives the read bases between the two records, negative when they are shared and positive when extra bases separate them. Extra bases do not affect the match, so check this field before describing a simple deletion.
+A deletion junction that overlaps the target is classed as `split`, never `exact`. `analysis.target.split_matches` counts the junctions that match both target boundaries within `--tolerance`. When both records align the same read bases, typically because of microhomology, the reference gap is shorter than the deletion by that number of bases. ReadPlate then accepts any placement of the shared bases. `analysis.split_junctions` lists the observed junctions. Its `unaligned` field gives the read bases between the two records, negative when they are shared and positive when extra bases separate them. Extra bases do not affect the match, so check this field before describing a simple deletion.
 
 The [SA track](special.md) shows reciprocal segment pairs of any orientation.
+
+## Structural events
+
+Mark one event per panel. Every read counts once.
+
+| Event | Option | What the read shows |
+|---|---|---|
+| Deletion | `--deletion 1157-1220` | A `D` operation, or two segments that skip the interval. Inside one window, the [deletion classes](#deletion-support) apply. |
+| Inversion | `--inversion 5001-9000` | Two segments on opposite strands that meet at one boundary of the interval. Either breakpoint is enough. |
+| Tandem duplication | `--duplication 5001-9000` | Two segments on the same strand, where the read leaves the end of the interval and enters its start again. |
+| Insertion | `--insertion 5000:320` | An `I` operation, or two segments that meet with unaligned bases between them. The position is the last reference base before the inserted sequence. |
+| Translocation | `--translocation 5000,7000` | Two segments on two contigs. Requires a [linked window](#linked-windows). The positions are the last base before each breakpoint, in the main window and in the linked one. |
+
+These names describe how the segments of a read are arranged on the reference. They do not establish the rearrangement of the genome. Template switching during library preparation can imitate an inversion, and a repeat can imitate a duplication.
+
+Outside a deletion in one window, a read is informative when it reaches a boundary. The denominator `eligible` counts the reads with an alignment that covers or touches one of the two boundaries, and the reads that show the event. The [classifier](../readplate/events.py) assigns the first class that applies.
+
+| Class | Decision |
+|---|---|
+| `unanchored` | The read shows the event, with fewer than `--anchor` contiguous aligned bases on either side of the junction. |
+| `exact`, `near` | The read shows the event at the marked boundaries, or within `--tolerance`. Shared bases can be placed on either side. For an insertion, position and length must both agree. |
+| `other` | The read shows the same kind of event elsewhere. An inversion, a duplication or a deletion must overlap the marked interval. An insertion must lie within 50 bases and have at least half of the marked length. |
+| `complex` | Another kind of junction lies within 20 bases of a boundary. For a duplication, an insertion of at least half its length inside or next to the interval also counts, since aligners can report the extra copy that way. |
+| `continuous` | One alignment crosses a boundary with at least 20 bases on each side and no gap of 20 bases or more there. For a duplication, one alignment must cross **both** boundaries, because the reads of a duplicated copy also cross one of them. |
+| `partial` | None of the above. The read stops at the boundary, or a duplication cannot be excluded. |
+
+The classes keep the names of the deletion classes. `skip` and `split` stay at zero. `analysis.rearrangements` lists the observed junctions with their contigs, positions, facing sides, reference length and `unaligned` read bases. An inversion breakpoint keeps its two sides, `LL` or `RR`, so its two ends are listed separately. When a read folds back, its two halves align to the same place on opposite strands and leave less than 20 bases between them. That is not counted as an inversion. `--inspect` reports it as a warning.
+
+A read counts even if only one of its records passes the filters. It then shows no junction. If the other record has a low MAPQ, the read becomes `partial` or `continuous`, not `exact`. Compare `excluded.low_mapq` before describing a low count.
+
+## Linked windows
+
+`--partner contig:start-end` draws a second window beside the first one, in the same panel. Use it for a translocation, or for an event whose two breakpoints lie more than 100,000 bases apart. The two windows cannot overlap. Each one can hold up to 100,000 bases.
+
+- A row is the same read in both windows. A read seen in one window only leaves the other half of its row empty.
+- `available` and the target counts include every read with an eligible alignment in either window.
+- The horizontal scales are proportional to the two lengths, and the depth scale is shared.
+- Local observations stay separate. The report gives depth, clips, insertions and alternate bases of the second window under `partner`. `depth.tsv` and `mismatches.tsv` hold both windows, the main one first. Probes and the clip guide apply to the main window.
+- Existing HP tags are used as they are. WhatsHap assigns one window at a time and is refused here. Two windows rarely share a phase set. HP1 in one phase set and HP1 in another are not the same chromosome copy.
+
+## Gene models
+
+`--genes` reads a local GTF or GFF3, plain or compressed. An up-to-date tabix index is used when present. Without one, the file is read from the start.
+
+ReadPlate draws one transcript per gene. It prefers MANE Select, then Ensembl canonical, then the longest coding sequence and the longest exonic sequence. `--transcripts` takes a comma-separated list of genes or transcripts, with or without the version. A named transcript is always drawn. Coding exons are thicker than the rest, a thin line marks the introns and arrows give the strand. Genes that overlap use up to four lines. The report lists the transcripts drawn under `genes`, and a warning gives the number left out. Gene coordinates in the report are 1-based inclusive.
+
+A gene model is an annotation of the reference. Two genes joined by a translocation in the figure do not establish a transcribed fusion.
 
 ## Bases, sites and probes
 

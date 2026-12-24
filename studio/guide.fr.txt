@@ -1,4 +1,4 @@
-ReadPlate 0.3.0   •   Votre première planche
+ReadPlate 0.4.0   •   Votre première planche
 
 Double-cliquez sur ReadPlate.cmd, puis sur Français pour ouvrir une
 nouvelle fenêtre en français. L’autre fenêtre conserve le travail en
@@ -89,6 +89,12 @@ Interroger le dessin
     segments d’une même lecture. ReadPlate avertit alors que des
     alignements supplémentaires ne sont pas comptés. Cochez Réunir les
     lectures scindées dans Filtres. Des tirets relient les segments.
+  • Choisissez le type d’événement à côté de ses coordonnées. Une
+    inversion, une duplication en tandem, une insertion ou une
+    translocation est comptée par haplotype comme une délétion. Pour
+    deux points de cassure éloignés, remplissez Fenêtre liée. Une
+    extrémité sombre se poursuit dans un autre segment de la lecture.
+    Un fichier GTF ou GFF3 ajoute les gènes.
   • Analyser donne les effectifs avant tirage, les cas partiels et les
     motifs observés. Consultez les blocs de phase séparément. HP1 et HP2
     ne désignent pas des parents. Les comptages décrivent les alignements.

@@ -2,7 +2,7 @@
 const { chromium } = require("playwright-core");
 const { execFileSync, spawn } = require("node:child_process");
 const { once } = require("node:events");
-const { readFile, utimes } = require("node:fs/promises");
+const { readFile, utimes, writeFile } = require("node:fs/promises");
 const { createInterface } = require("node:readline");
 const path = require("node:path");
 const { fileURLToPath, pathToFileURL } = require("node:url");
@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory(dir=PRIVATE,prefix="test studio é ") as tmp:
         cram=data/"demo.cram"
         if kind=="bam" and cram.exists():
             return cram
-        return data/{"bam":"demo.bam","fasta":"reference.fa","bed":"exons.bed","vcf":"variants.vcf"}[kind]
+        return data/{"bam":"demo.bam","fasta":"reference.fa","bed":"exons.bed","genes":"genes.gtf","vcf":"variants.vcf"}[kind]
     host=StudioHost(WebEngine,pick)
     try:
         print(host.launch(tmp),flush=True)
@@ -733,7 +733,7 @@ async function checkSplitReads(browser) {
         await click("demo:0");
         await page.locator("#drawing").waitFor();
         await click("edit");
-        await page.locator("#editor summary").first().click();
+        await page.locator("#editor summary", { hasText: "Eligibility" }).click();
         await page.check("[data-setting=split_reads]");
         await click("apply");
         await page.locator("#drawing").waitFor();
@@ -747,7 +747,7 @@ async function checkSplitReads(browser) {
         await click("lang");
         await page.locator("#observations .chip", { hasText: "Lecture scindée" }).waitFor();
         await click("resetSearch");
-        await page.locator("#observations td", { hasText: "D exacte" }).first().waitFor();
+        await page.locator("#observations td", { hasText: "Correspondance exacte" }).first().waitFor();
         await studio.snap("split");
         assert.deepEqual(errors, []);
         console.log("PASS split reads: setting, alert, search and evidence strip");
@@ -757,6 +757,65 @@ async function checkSplitReads(browser) {
     } finally {
         await studio.stop();
     }
+}
+
+/* Real rearranged reads, from the settings to the counts and the evidence strip. */
+async function checkStructural(browser) {
+    const cases = [
+        {
+            kind: "inversion", region: "synA:9001-16000", mark: "11001-13000",
+            chip: "Inversion · 11001–13000", french: "Inversion · 11001–13000",
+        },
+        {
+            kind: "translocation", region: "synA:10001-12000", mark: "11000,30000", partner: "synB:29001-31000",
+            chip: "Translocation · 11000 → synB:30000", french: "Translocation · 11000 → synB:30000",
+        },
+    ];
+    for (const { kind, region, mark, partner, chip, french } of cases) {
+        const studio = await openStudio(browser);
+        const { page, click, expect, errors } = studio;
+        try {
+            const inputs = path.join(await studio.launch(), "inputs");
+            const bam = path.relative(root, path.join(inputs, "demo.bam")).replaceAll("\\", "/");
+            const engine = win
+                ? ["wsl.exe", "-d", process.env.READPLATE_WSL || "Ubuntu", "--cd", root, "--exec", ".venv/bin/python"]
+                : [path.resolve(root, python)];
+            execFileSync(engine[0], [...engine.slice(1), "-B", "-m", "tests.structural_data", kind, bam], { cwd: root });
+            const exon = (n, a, b) =>
+                `synA\tsyn\texon\t${a}\t${b}\t.\t+\t.\tgene_id "G"; transcript_id "T"; gene_name "SYNGENE"; exon_number "${n}";`;
+            await writeFile(path.join(inputs, "genes.gtf"), [exon(1, 10200, 10500), exon(2, 11400, 11700)].join("\n") + "\n");
+            await click("new");
+            await page.fill("[data-setting=region]", region);
+            await click("pick:genes");
+            await expect("genes.gtf");
+            await page.locator("#editor summary", { hasText: "Structural events" }).click();
+            await page.fill(`[data-setting=${kind}]`, "wrong");
+            await click("apply");
+            await page.locator("#editorError").waitFor();
+            await page.fill(`[data-setting=${kind}]`, mark);
+            if (partner) await page.fill("[data-setting=partner]", partner);
+            await click("apply");
+            await page.locator("#drawing").waitFor();
+            await expect(chip);
+            if (partner) await expect(partner);
+            await studio.snap(kind);
+            await click("nav:evidence");
+            await page.locator("#observations td", { hasText: "Exact match" }).first().click();
+            await page.locator(".readstrip").first().waitFor();
+            assert.ok(await page.locator(".readstrip path[stroke='#16202b']").count() > 0, "No joined end");
+            await studio.snap(kind + "-evidence");
+            await click("nav:explore");
+            await click("lang");
+            await expect(french);
+            assert.deepEqual(errors, []);
+        } catch (e) {
+            await studio.report();
+            throw e;
+        } finally {
+            await studio.stop();
+        }
+    }
+    console.log("PASS structural events: linked window, genes, counts, evidence and French");
 }
 
 /* A CRAM takes the same role as a BAM, but the page must ask for its reference first. */
@@ -813,7 +872,7 @@ async function main() {
         channel: process.env.BROWSER_CHANNEL || (win ? "chrome" : undefined),
         headless: true,
     });
-    const checks = { workflow: checkWorkflow, recovery: checkRecovery, expiry: checkExpiry, controls: checkControls, split: checkSplitReads, cram: checkCram, demo: checkStandaloneDemo };
+    const checks = { workflow: checkWorkflow, recovery: checkRecovery, expiry: checkExpiry, controls: checkControls, split: checkSplitReads, structural: checkStructural, cram: checkCram, demo: checkStandaloneDemo };
     // Name one or more checks to run only those, for example: node tests/web_flow.cjs demo
     const chosen = process.argv.slice(2).filter((name) => name in checks);
     try {

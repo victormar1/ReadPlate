@@ -77,7 +77,9 @@ A full CRAM report records `alignment_format`, `bam_index` (the CRAI status), `f
 
 `--inspect` draws nothing and saves nothing. With a BAM or CRAM alone, it lists the first 100 contigs and says whether an index exists. It names the assembly if chromosome 1 has the length used in GRCh38, GRCh37, T2T-CHM13v2.0, GRCm39 or GRCm38.
 
-With a region, it also counts the eligible alignments of each group and lists the deletions of 20 bp or more seen on at least two alignments. It considers D operations and the gaps between [split segments](methods.md#split-reads). Deletions that overlap by more than half of both lengths are listed together under their most frequent boundaries. Each entry ends with the options that draw it. The list describes the reads. It is not a variant call.
+With a region, it also counts the eligible alignments of each group and lists the deletions of 20 bp or more seen on at least two alignments. It considers D operations and the gaps between [split segments](methods.md#split-reads). Deletions that overlap by more than half of both lengths are listed together under their most frequent boundaries.
+
+It then lists the other [structural events](methods.md#structural-events) seen on at least two reads: inversions, tandem duplications, insertions of 20 bp or more, translocations and deletions that lead out of the window. The SA tag of each read tells where its other segments align, so an event is listed even when its second breakpoint lies far away or on another contig. Each entry ends with the options that draw it, including the linked window when one is needed. Reads that fold back at one place leave no interval to mark, so a warning names them instead. The list describes the reads. It is not a variant call.
 
 `--mapq` and the `--exclude-*` filters apply here as they do to a figure.
 
@@ -95,6 +97,24 @@ For a region with annotations, deletion support and base observations, run the f
 ~~~powershell
 .\ReadPlate.cmd --bam examples\data\demo.bam --fasta examples\data\reference.fa --bed examples\data\exons.bed --region syn1:1001-1360 --deletion 1157-1220 --anchor 5 --tolerance 2 --probes "1120,1190,1300" --title "Synthetic deletion"
 ~~~
+
+### Mark an inversion, a duplication, an insertion or a translocation
+
+Mark one event per panel. The counts per haplotype follow [these rules](methods.md#structural-events).
+
+~~~powershell
+.\ReadPlate.cmd --bam D:/reads.bam --region chr2:1000001-1012000 --inversion 1004001-1008000 --out results\inversion
+.\ReadPlate.cmd --bam D:/reads.bam --region chr2:1000001-1012000 --duplication 1004001-1008000 --out results\duplication
+.\ReadPlate.cmd --bam D:/reads.bam --region chr2:1000001-1004000 --insertion 1002000:320 --tolerance 10 --out results\insertion
+~~~
+
+For breakpoints on two contigs, or too far apart for one window, add the second window with `--partner`. The same reads keep the same rows in both.
+
+~~~powershell
+.\ReadPlate.cmd --bam D:/reads.bam --genes D:/genes.gtf.gz --region chr2:1000001-1008000 --partner chr5:2000001-2008000 --translocation "1004000,2003500" --out results\translocation
+~~~
+
+`--genes` draws the gene models of each window from a GTF or GFF3 of the same assembly. Choose them with `--transcripts "GENE1,GENE2"`.
 
 The Windows launcher resolves relative command-line paths from its own directory. Quote paths containing spaces, titles and comma-separated lists. Use a period as the decimal separator. Use local paths on private storage. URLs and UNC paths are rejected.
 
@@ -120,10 +140,14 @@ Compare `summary.shown` with `summary.eligible`. The two panels contain 90 and 2
 | `--region` | `contig:start-end`, 1-based inclusive, up to 100,000 bp. Match the exact alignment contig name. |
 | `--bam`, `--cram`, `--fasta`, `--bed`, `--vcf` | Supply one sorted single-sample BAM or CRAM. The reference is required for CRAM and WhatsHap. BED and VCF add a feature track and site anchors. |
 | `--mapq` | Minimum mapping quality, 20. Use `--exclude-duplicates`, `--exclude-qcfail` and `--exclude-mapq255` to tighten filtering. |
-| `--split-reads` | Off. Count supplementary alignments and draw the segments of one read on a shared row. Use it for deletions too large for a single alignment. See [split reads](methods.md#split-reads). |
+| `--split-reads` | Off. Count supplementary alignments and draw the segments of one read on a shared row. Use it for deletions too large for a single alignment. Always on for an inversion, a duplication, a translocation or a linked window. See [split reads](methods.md#split-reads). |
 | `--all-reads` | Show all eligible rows. Stops above 500 rows in either HP group or 1,000 unassigned rows. Omit explicit row caps. Use `--no-all-reads` or supply a cap to override a saved full view. |
 | `--per-hp`, `--unphased`, `--seed` | Display cap per HP, 45. The unassigned cap is automatic unless supplied. Seed defaults to 0. Depth uses all eligible alignments. |
 | `--deletion`, `--anchor`, `--tolerance` | Target interval `start-end` within the window, required aligned flank length on each side and allowed endpoint discrepancy for a separate near-match count. Both thresholds default to 0 bp. |
+| `--inversion`, `--duplication` | Interval `start-end` of the event, instead of `--deletion`. See [structural events](methods.md#structural-events). |
+| `--insertion` | `position:length`. The position is the last reference base before the inserted sequence. |
+| `--partner`, `--translocation` | Second window `contig:start-end`, and the last base before each breakpoint as `"position,position"`. See [linked windows](methods.md#linked-windows). |
+| `--genes`, `--transcripts` | Local GTF or GFF3 to draw one transcript per gene, and an optional list of genes or transcripts. |
 | `--probes` | One to 16 distinct positions within the window. Pair counts require callable bases on the same alignment. |
 | `--min-depth`, `--min-alt`, `--min-fraction`, `--min-baseq` | Mismatch thresholds. Defaults are 20 callable bases, 5 combined non-reference bases, fraction 0.10 and base quality 0. Requires FASTA. |
 | `--min-clip`, `--min-ins`, `--clip-after` | Show terminal soft clips from 30 bp and insertions from 5 bp. An optional guide marks the boundary after a specified base. |
@@ -251,7 +275,7 @@ Use `--json` on a run to return structured output on stdout. Check the process e
 | `summary` | For a panel, eligible and displayed counts, excluded alignments, target counts per group, warnings and a draft `caption` |
 | `report` | The full report, as saved in `report.json` |
 
-`summary.target` gives five counts per group. `matching` adds exact deletions, near matches within `--tolerance` and joined segments that match the target. `other_deletion` has other boundaries, `no_deletion` is aligned across the interval and `undetermined` covers partial, complex, skipped and unanchored alignments. Together they equal `overlapping`. The [counting rules](methods.md#deletion-support) define each class. With several phase sets, the counts are given for `all` groups together.
+`summary.target` gives five counts per group. `matching` adds exact deletions, near matches within `--tolerance` and joined segments that match the target. `other_deletion` has other boundaries, `no_deletion` is aligned across the interval (for another event, `other_inversion`, `no_inversion` and so on) and `undetermined` covers partial, complex, skipped and unanchored alignments. Together they equal `overlapping`. `summary.target.kind` names the event. An insertion has a `position` and a translocation has `breakpoints` in place of `interval`. The [counting rules](methods.md#structural-events) define each class. With several phase sets, the counts are given for `all` groups together, then for HP1 and HP2 of each block in `summary.target.phase_sets`. A block of a linked window also names its `contig`.
 
 For an AI assistant, see [AI assistants](ai-assistants.md).
 

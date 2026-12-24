@@ -24,15 +24,28 @@ MAX_FLAGS = 25
 SAMPLING_FIELDS = (
     "reason kind hp ps start end after length side full eligible selected shown delta_pp"
 ).split()
+# Positions of a second window belong to another interval, or to another contig.
+LINKED_FIELDS = [*SAMPLING_FIELDS, "window"]
+# Junctions between two segments of a read, stored with their two boundaries.
+JOINED = ("INV", "DUP", "BND")
 _ROW_FIELDS = (
     "index hp ps mapq reverse start end cigar target_class blocks dels skips clips "
-    "ins splits full_dels full_skips full_splits shown display_index"
+    "ins splits full_dels full_skips full_splits shown display_index contig layers"
 ).split()
+_LAYER_FIELDS = "blocks dels skips clips ins splits inverted lane lanes joins".split()
+
+
+def layers(row):
+    """What to draw for one row. A rearranged read has one layer per aligned part."""
+    return row.get("layers") or [row]
 
 
 def public_row(row):
     """Allowlist the geometry and metadata used by the local viewer."""
-    return {name: row[name] for name in _ROW_FIELDS if name in row}
+    item = {name: row[name] for name in _ROW_FIELDS if name in row}
+    if "layers" in item:
+        item["layers"] = [{name: layer[name] for name in _LAYER_FIELDS} for layer in item["layers"]]
+    return item
 
 
 class InspectionRows:
@@ -47,8 +60,9 @@ class InspectionRows:
         ps = read.get_tag("PS") if read.has_tag("PS") else None
         item["ps_tag"] = ps if type(ps) is int else None
         item["audit_events"] = [
-            [kind, boundary, length, side]
-            for kind, _, boundary, length, side in dict.fromkeys(_signatures(row))
+            # Only a second window needs its number.
+            [kind, boundary, length, side, *([window] if window > 1 else [])]
+            for kind, _, boundary, length, side, window in dict.fromkeys(_signatures(row))
         ]
         # Reserve enough JSON for the final selection flag, index and separator.
         self._bytes += len(json.dumps(item)) + 48
@@ -80,23 +94,28 @@ class InspectionRows:
 def _signatures(row):
     """Count alignments bearing a signature, never operations or molecules."""
     hp = row["hp"]
-    for kind, field in (("D", "full_dels"), ("N", "full_skips")):
-        for left, right in row[field]:
-            yield kind, hp, left, right - left, None
-    for left, right, _ in row["full_splits"]:
-        yield "J", hp, left, right - left, None
-    for after, length in row.get("_insertions", ()):
-        yield "I", hp, after, length, None
-    for after, length, side in row.get("_soft", ()):
-        yield "S", hp, after, length, side
+    for window, traced in enumerate((row, row.get("partner")), 1):
+        if traced is None:
+            return
+        for kind, field in (("D", "full_dels"), ("N", "full_skips")):
+            for left, right in traced[field]:
+                yield kind, hp, left, right - left, None, window
+        for left, right, _ in traced["full_splits"]:
+            yield "J", hp, left, right - left, None, window
+        for after, length in traced.get("_insertions", ()):
+            yield "I", hp, after, length, None, window
+        for after, length, side in traced.get("_soft", ()):
+            yield "S", hp, after, length, side, window
+        for kind, left, right, sides in traced.get("_joined", ()):
+            yield kind, hp, left, right, sides, window
 
 
-def sampling_row(flag):
+def sampling_row(flag, names=SAMPLING_FIELDS):
     """Match one report highlight to its aggregate TSV record."""
-    return "\t".join(str(flag[k]) if flag.get(k) is not None else "" for k in SAMPLING_FIELDS)
+    return "\t".join(str(flag[k]) if flag.get(k) is not None else "" for k in names)
 
 
-def _flag(kind, hp, left, length, side, full, eligible, selected, shown):
+def _flag(kind, hp, left, length, side, window, full, eligible, selected, shown):
     if not full or eligible == shown:
         return None
     # Use integer cross-products for the inclusive 10 percentage point cutoff.
@@ -118,7 +137,13 @@ def _flag(kind, hp, left, length, side, full, eligible, selected, shown):
         delta_pp=round(100 * diff / (eligible * shown), 2) if shown else None,
         reason=reason,
     )
-    if kind in ("D", "N", "J", "target"):
+    if window > 1:
+        event["window"] = window
+    if kind in JOINED:
+        # Two boundaries rather than a boundary and a length.
+        event.update(start=left + (kind != "BND"), end=length, side=side)
+        event["length"] = 0 if kind == "BND" else length - left
+    elif kind in ("D", "N", "J", "target"):
         event.update(start=left + 1, end=left + length)
     else:
         event["after"] = left
@@ -147,6 +172,7 @@ def _scope_events(rows, available, shown, signatures, target, ps=None):
                 left,
                 target["end"] - left,
                 None,
+                1,
                 a["exact"],
                 a["eligible"],
                 b["exact"],
@@ -161,8 +187,10 @@ def _scope_events(rows, available, shown, signatures, target, ps=None):
         if event:
             # Only suppress a generic D when both numerator and denominator
             # match the explicit target in this very same scope.
-            if key[0] == "D" and dict(event, kind="target") in target_flags:
-                continue
+            if key[0] in ("D", "DUP"):
+                same = {k: v for k, v in event.items() if k != "side"}
+                if dict(same, kind="target") in target_flags:
+                    continue
             yield event
 
 
@@ -223,12 +251,13 @@ class SamplingAudit:
             ):
                 yield dict(flag, ps=ps)
 
-    def finish(self, rows, available, shown, target, *, phase_sets=None):
+    def finish(self, rows, available, shown, target, *, phase_sets=None, linked=False):
         counts = dict.fromkeys(HPS, 0)
         omissions = Counter()
         singletons = 0
         table = StringIO()
-        table.write("\t".join(SAMPLING_FIELDS) + "\n")
+        names = LINKED_FIELDS if linked else SAMPLING_FIELDS
+        table.write("\t".join(names) + "\n")
 
         def events():
             nonlocal singletons
@@ -237,7 +266,7 @@ class SamplingAudit:
                 if flag["reason"] == "omitted":
                     omissions[flag["kind"]] += 1
                     singletons += flag["full"] == 1
-                table.write(sampling_row(flag) + "\n")
+                table.write(sampling_row(flag, names) + "\n")
                 yield flag
 
         def priority(flag):

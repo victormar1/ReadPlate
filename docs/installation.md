@@ -119,7 +119,7 @@ The [standalone demo](web-studio.md) runs separately and only uses its built-in 
 2. There, compare the hash of the ZIP with its line in `SHA256SUMS`. Adjust the filename for your version.
 
    ~~~powershell
-   Get-FileHash .\ReadPlate-0.3.0-offline.zip -Algorithm SHA256
+   Get-FileHash .\ReadPlate-0.4.0-offline.zip -Algorithm SHA256
    Get-Content .\SHA256SUMS
    ~~~
 

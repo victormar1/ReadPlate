@@ -19,6 +19,7 @@ from readplate import __version__
 from readplate.__main__ import _parser, main
 from readplate.brief import assembly, candidates
 from readplate.examples import ROOT
+from tests.structural_data import translocation, write
 
 GUIDE = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
 SPLIT = (3201, 8200)  # 1-based inclusive, carried by split reads on HP1
@@ -451,6 +452,12 @@ class GuideTest(unittest.TestCase):
                 reply("--demo", "del64", "--dpi", 150, "--out", Path(tmp) / "out")[1],
                 reply("--verify", Path(tmp) / "out")[1],
             ]
+            # Two contigs hold two phase sets.
+            linked = Path(tmp) / "linked.bam"
+            write(linked, [read for molecule in translocation() for read in molecule])
+            windows = ("--region", "synA:10001-12000", "--partner", "synB:29001-31000")
+            mark = ("--translocation", "11000,30000", "--dpi", 150, "--out", Path(tmp) / "linked")
+            answers.append(reply("--bam", linked, *windows, *mark)[1])
         names = set(re.findall(r"`((?:summary|report)\.(?!json`)[\w.]+)`", GUIDE))
         self.assertGreater(len(names), 8)
 
