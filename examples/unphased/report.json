@@ -1,5 +1,5 @@
 {
-  "readplate": "0.3.0",
+  "readplate": "0.4.0",
   "pysam": "0.24.1",
   "matplotlib": "3.10.9",
   "region": "syn1:5001-5420",
@@ -1222,6 +1222,7 @@
     ],
     "junctions": [],
     "split_junctions": [],
+    "rearrangements": [],
     "omitted_events": {},
     "sampling": {
       "subsampled": true,
@@ -1678,13 +1679,14 @@
       },
       "skips": 0,
       "split_links": 0,
+      "segment_ends": 0,
       "soft_clips": 48,
       "depth_positions": 420,
       "stacked_depth": false
     },
     "support_sha256": {
-      "settings.json": "cd4d1edfdce8993ea6e485c92c942c8b4dd65898de7188b1a72f27ead8ddc01e",
-      "methods.txt": "66e3d2cdc93d94dd5d2d520ee2324debd50a55ef8bfe556678543b249e75195f",
+      "settings.json": "aee062fef5b6f1d39ec37d366bffd58f2acd5f24ebe93ae133e304fdd26fab5f",
+      "methods.txt": "1330ef040dfecf8116cfa3806f5c5485acc9c6c3745c2455c60d75ab796b02d2",
       "depth.tsv": "487e86eac7272257e069ddaef8fe501e4c6dad7c8ba786fc33969c08acf72b2a",
       "mismatches.tsv": "353f781fac59aa17a4fbefdbf30ca56bb44f5eb494f4b1bb9b0415e4f3723745",
       "sampling.tsv": "fe55e0496144a67faf6dc8a0e08cc681f0b3e0d1ead01deb5956942f08b8d470"

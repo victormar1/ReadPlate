@@ -1,5 +1,5 @@
 {
-  "readplate": "0.3.0",
+  "readplate": "0.4.0",
   "pysam": "0.24.1",
   "matplotlib": "3.10.9",
   "region": "syn1:5001-5420",
@@ -1233,6 +1233,7 @@
     ],
     "junctions": [],
     "split_junctions": [],
+    "rearrangements": [],
     "omitted_events": {},
     "sampling": {
       "subsampled": true,
@@ -1651,7 +1652,7 @@
         "geometry": 321,
         "text": 9,
         "images": 0,
-        "sha256": "1d4fcf7f2eb3e7f7517f1df051bb4ce915785e265cb32a946304151a60e41a55"
+        "sha256": "094cb01ec67d8ce539cd4befd90fe5149ab4a0310f8edf8442fd058563ca6e3b"
       },
       "svg": {
         "width_mm": 90.0,
@@ -1660,7 +1661,7 @@
         "text": 9,
         "images": 0,
         "external_refs": 0,
-        "sha256": "6cbb27801546265872d2b7f1de2c6efa4b42613c9fea800dc573c23b9c4697f7"
+        "sha256": "776725139272882fea73e842a6afecef7b260ec8b4802d13247b5136781507f8"
       },
       "png": {
         "width_px": 2125,
@@ -1669,13 +1670,13 @@
         "height_mm": 44.49233,
         "dpi": 600,
         "readable": true,
-        "sha256": "66bbecc8e46af7da60f91de051d1e1497175b8bfa9464b9c0a0158e610b283e9"
+        "sha256": "4d8cc335f83e822874ac4afc9329d87624c2caa862e19189b8a8f449a2c8becb"
       }
     },
     "fidelity": {
       "status": "verified",
       "scope": "selected_rows_and_pre_sampling_depth",
-      "svg_sha256": "6cbb27801546265872d2b7f1de2c6efa4b42613c9fea800dc573c23b9c4697f7",
+      "svg_sha256": "776725139272882fea73e842a6afecef7b260ec8b4802d13247b5136781507f8",
       "tolerance_pt": 3e-06,
       "x_tolerance_pt": 3.0000018189894036e-06,
       "rows": 100,
@@ -1688,13 +1689,14 @@
       },
       "skips": 0,
       "split_links": 0,
+      "segment_ends": 0,
       "soft_clips": 52,
       "depth_positions": 420,
       "stacked_depth": false
     },
     "support_sha256": {
-      "settings.json": "bed0a9e82545715a1057fcb554734256f2c8ad654466537110debf7743a4a2c2",
-      "methods.txt": "ce41a2453d2df3b5f904dde61645246c67f06416f10ce0ed14808e97687d38bd",
+      "settings.json": "d85c870d4cc8506557aeec43e7dd6ddf5116a99bcd0d83b50be93a3f11e6ed03",
+      "methods.txt": "dca058d5827b00915259bec8096dc5c62f8f3cc1823b400d15763ac24fb7dd1f",
       "depth.tsv": "cec97aa8457959051077cd52d06155ce16ab3c7a58e560afb0de0bcf9cfb8e9f",
       "mismatches.tsv": "353f781fac59aa17a4fbefdbf30ca56bb44f5eb494f4b1bb9b0415e4f3723745",
       "sampling.tsv": "d6357b3abafc05f06771656e9a29f282922d7bad6bae215c79c5b7cdd7925e86"

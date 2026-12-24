@@ -1,5 +1,5 @@
 {
-  "readplate": "0.3.0",
+  "readplate": "0.4.0",
   "pysam": "0.24.1",
   "matplotlib": "3.10.9",
   "region": "syn1:3001-3096",
@@ -15,8 +15,10 @@
   "vcf_sites_1based": [],
   "analysis": {
     "target": {
+      "kind": "deletion",
       "start": 3052,
       "end": 3055,
+      "length": 4,
       "anchor": 0,
       "tolerance": 0,
       "by_hp": {
@@ -164,6 +166,13 @@
         "1": 0,
         "2": 0,
         "0": 0
+      },
+      "split_matches_by_ps": {
+        "P1": {
+          "1": 0,
+          "2": 0,
+          "0": 0
+        }
       }
     },
     "phase_sets": [
@@ -258,6 +267,7 @@
     ],
     "junctions": [],
     "split_junctions": [],
+    "rearrangements": [],
     "omitted_events": {},
     "sampling": {
       "subsampled": true,
@@ -673,7 +683,7 @@
         "geometry": 180,
         "text": 7,
         "images": 0,
-        "sha256": "4e6d494b51cec6eddf1a86de3ed90b4b124b880f03e6dd25e028fc6f97551c49"
+        "sha256": "e3a123642c2dafd1fa00b268fe2b734dd97a906954be0db4afcc7c43ba489f66"
       },
       "svg": {
         "width_mm": 90.0,
@@ -682,7 +692,7 @@
         "text": 7,
         "images": 0,
         "external_refs": 0,
-        "sha256": "4acc7942de3c3f2d1a6b3be8cdfb9c85123347cafc057501e981a3e7abd842c6"
+        "sha256": "434a0d63c00aeb3c73ca7d34170ba31141d08463a27bac3b37a720678eaf7251"
       },
       "png": {
         "width_px": 2125,
@@ -691,13 +701,13 @@
         "height_mm": 44.49233,
         "dpi": 600,
         "readable": true,
-        "sha256": "e1ab5e01804dd8838db773a279a5e0976070f47c993ecc78cf0bb06d5ad172d5"
+        "sha256": "a60d9142b1c2ef0457fe8534da9830c0955205d6f0567da03d1b1a0f965ecf3a"
       }
     },
     "fidelity": {
       "status": "verified",
       "scope": "selected_rows_and_pre_sampling_depth",
-      "svg_sha256": "4acc7942de3c3f2d1a6b3be8cdfb9c85123347cafc057501e981a3e7abd842c6",
+      "svg_sha256": "434a0d63c00aeb3c73ca7d34170ba31141d08463a27bac3b37a720678eaf7251",
       "tolerance_pt": 3e-06,
       "x_tolerance_pt": 3.000003637978807e-06,
       "rows": 90,
@@ -710,13 +720,14 @@
       },
       "skips": 0,
       "split_links": 0,
+      "segment_ends": 0,
       "soft_clips": 0,
       "depth_positions": 96,
       "stacked_depth": false
     },
     "support_sha256": {
-      "settings.json": "6555bc4595013d0f108b2ccc5122139c12ddfba2d322cb3f7613d04a145eba85",
-      "methods.txt": "fcdc48817887b58823a24bd2e9bac37df92187473614da1376637567d3e14ca9",
+      "settings.json": "f2ff7d300ba4d5712e209f6477bf331209af3f80a81a63044638c86dc1d1c158",
+      "methods.txt": "9036faa954bbf0b3afa58f7dab8eb2577d91d4e921cdfa4d3a70f28af247ce9f",
       "depth.tsv": "118518546976b6da88debf9160810da67102f08c812efd9b2b919eb020dabb38",
       "mismatches.tsv": "d8b7dbd92aa4183f07c63b7960288dd5e8869860ce5cfbf2823ba0ed8e959221",
       "sampling.tsv": "6263d5b9da93b225b3037bfd4c0570fb00928d238a99f88c64402ad0156c7210"

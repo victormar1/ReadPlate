@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0 - 2026-12-24
+
+- Mark an inversion, a tandem duplication, an insertion or a translocation and count it per haplotype, as for a deletion. Use `--inversion`, `--duplication`, `--insertion` or `--translocation`, or the event menu in Desktop.
+- Draw two linked windows in one panel with `--partner`. The same reads keep the same rows, for breakpoints on two contigs or more than 100,000 bases apart.
+- Draw genes from a GTF or GFF3 with `--genes`. ReadPlate prefers the MANE Select transcript of each gene. `--transcripts` chooses others. Names that would overlap are left out with a warning.
+- List every structural event of a region with `--inspect`, with the options that draw it. SA tags reveal breakpoints that lie outside the region. `--split-reads` is suggested when the counts depend on it. A region that holds only supplementary alignments no longer stops with an error.
+- Give each read one row and one count with `--split-reads`, whatever the arrangement of its segments. Version 0.3.0 kept separate rows for inverted, duplicated and overlapping segments, so their counts can differ.
+- Shade inverted segments, mark the ends that continue elsewhere and stack segments that cover the same bases.
+- Set aside indels shorter than 20 bases when the marked deletion has at least 40. Version 0.3.0 left most reads without the deletion as undetermined, since real reads have small indels in any long interval. Counts of `no_deletion`, `other_deletion` and `undetermined` can therefore differ, in ReadPlate Web too.
+- Warn when `--inspect` finds a breakpoint whose other side is missing from the file, as in a regional extract.
+- Give the target counts of each phase set when a panel holds several, in the caption and in `summary.target.phase_sets`.
+- Draw rows at full height next to a haplotype divider, and fit event names and axis ticks to short windows.
+- Check the second window, the joined ends and the divided rows in the saved SVG.
+
 ## 0.3.0 - 2026-12-24
 
 - Open CRAM directly in the CLI, Desktop and Local Studio. Use `--cram` with the original `--fasta` for regional analysis. Verify the selected contig against M5 when available, use adjacent CRAI files or temporary indexes, and support mixed BAM and CRAM plates.

@@ -1293,6 +1293,11 @@ L 8.418898 36.790696
 z
 " style="fill: #ffffff"/>
    </g>
+   <g id="line2d_1">
+    <path d="M 8.418898 73.095789 
+L 246.699213 73.095789 
+" clip-path="url(#p97b311e120)" style="fill: none; stroke: #ffffff; stroke-width: 0.92; stroke-linecap: square"/>
+   </g>
    <g id="panel-1-reads-hp1">
     <path d="M 8.418898 36.871374 
 L 111.673701 36.871374 
@@ -2505,7 +2510,7 @@ z
    </g>
    <g id="matplotlib.axis_3">
     <g id="xtick_1">
-     <g id="line2d_1">
+     <g id="line2d_2">
       <defs>
        <path id="mf9b0d9123d" d="M 0 0 
 L 0 1.630715 
@@ -2520,7 +2525,7 @@ L 0 1.630715
      </g>
     </g>
     <g id="xtick_2">
-     <g id="line2d_2">
+     <g id="line2d_3">
       <g>
        <use xlink:href="#mf9b0d9123d" x="140.465906" y="109.400882" style="fill: #596676; stroke: #596676; stroke-width: 0.48"/>
       </g>
@@ -2530,7 +2535,7 @@ L 0 1.630715
      </g>
     </g>
     <g id="xtick_3">
-     <g id="line2d_3">
+     <g id="line2d_4">
       <g>
        <use xlink:href="#mf9b0d9123d" x="206.654882" y="109.400882" style="fill: #596676; stroke: #596676; stroke-width: 0.48"/>
       </g>
@@ -2646,11 +2651,6 @@ L 111.673701 36.790696
     <path d="M 154.034646 109.400882 
 L 154.034646 36.790696 
 " clip-path="url(#p97b311e120)" style="fill: none; stroke-dasharray: 1.081,0.799; stroke-dashoffset: 0; stroke: #465363; stroke-opacity: 0.87; stroke-width: 0.47"/>
-   </g>
-   <g id="line2d_4">
-    <path d="M 8.418898 73.095789 
-L 246.699213 73.095789 
-" clip-path="url(#p97b311e120)" style="fill: none; stroke: #ffffff; stroke-width: 0.92; stroke-linecap: square"/>
    </g>
    <g id="panel-1-group-divider-1">
     <path d="M 8.418898 73.095789 

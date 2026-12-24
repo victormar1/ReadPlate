@@ -41,5 +41,11 @@
   "depth_max": null,
   "font_pt": null,
   "annotate_vcf": false,
-  "all_reads": false
+  "all_reads": false,
+  "inversion": "",
+  "duplication": "",
+  "insertion": "",
+  "translocation": "",
+  "partner": "",
+  "transcripts": ""
 }
