@@ -7,7 +7,9 @@ Start with [your first figure](first-figure.md). It takes one synthetic deletion
 | Question | Guide |
 | --- | --- |
 | How do I install, repair or upgrade? | [Windows, Linux and offline setup](installation.md) |
-| How do I work in a browser? | Run **ReadPlate Studio.cmd** after installation. [Local Studio guide](local-studio.md) |
+| How do I open an indexed BAM or CRAM without installing the engine? | [ReadPlate Web, offline file and project replay](browser.md) |
+| How do I use a CRAM in the CLI or Desktop? | [Reference checks, temporary indexes and commands](cli.md#read-a-cram-directly) |
+| How do I work with the installed engine in a browser? | Run **ReadPlate Studio.cmd** after installation. [Local Studio guide](local-studio.md) |
 | Which desktop button do I need? | Run **ReadPlate.cmd**. [English walkthrough](../Guide.txt) · [French help](../studio/guide.fr.txt) · [Language selection](installation.md#choose-an-interface) |
 | How do I rerun a figure or a whole series? | [CLI and recipes](cli.md) · [Six-panel example](../examples/plate.json) · [Batch TSV](../examples/batch.tsv) |
 | Can my AI assistant do it? | [Message to send, privacy and checks](ai-assistants.md) · [Instructions for the assistant](../AGENTS.md) |

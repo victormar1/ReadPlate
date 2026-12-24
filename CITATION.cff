@@ -6,8 +6,8 @@ authors:
   - family-names: "Marin"
     given-names: "Victor"
     orcid: "https://orcid.org/0009-0000-7439-192X"
-version: "0.1.0"
-date-released: "2026-12-23"
+version: "0.3.0"
+date-released: "2026-12-24"
 license: GPL-3.0-or-later
 repository-code: "https://github.com/victormar1/ReadPlate"
 keywords:

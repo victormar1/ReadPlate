@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 import pysam
 
+from readplate import __version__
 from readplate.__main__ import _parser, main
 from readplate.brief import assembly, candidates
 from readplate.examples import ROOT
@@ -335,7 +336,7 @@ class CaptionTest(AssistantTest):
             "The drawing shows 10 of 12 HP1, 10 of 14 HP2 and 3 of 3 unassigned alignments. "
             "Dashed lines join the segments of one split read. "
             "The top track shows the depth of all 29 alignments. "
-            "HP labels do not indicate parental origin. Drawn with ReadPlate 0.1.0.",
+            f"HP labels do not indicate parental origin. Drawn with ReadPlate {__version__}.",
         )
 
     def test_other_boundaries_and_tolerance_are_stated(self):

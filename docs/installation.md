@@ -1,6 +1,8 @@
 # Installation and recovery
 
-ReadPlate is installed from its **source code**. The first setup downloads the locked packages once. After that, everything runs offline. For a computer without internet access, [build an offline kit](#offline-kit) on a connected one.
+For a single, self-contained browser application, see [ReadPlate Web](browser.md). It requires no engine installation on the analysis machine.
+
+The desktop application and CLI are installed from **source code**. The first setup downloads the locked packages once. After that, everything runs offline. For a computer without internet access, [build an offline kit](#offline-kit) on a connected one.
 
 | What you want | Prerequisites | Start here |
 | --- | --- | --- |
@@ -117,7 +119,7 @@ The [standalone demo](web-studio.md) runs separately and only uses its built-in 
 2. There, compare the hash of the ZIP with its line in `SHA256SUMS`. Adjust the filename for your version.
 
    ~~~powershell
-   Get-FileHash .\ReadPlate-0.1.0-offline.zip -Algorithm SHA256
+   Get-FileHash .\ReadPlate-0.3.0-offline.zip -Algorithm SHA256
    Get-Content .\SHA256SUMS
    ~~~
 

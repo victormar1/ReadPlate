@@ -2,7 +2,7 @@
 
 [Launch the demo](https://readplate.pubmatcher.fr/) or open [demo.html](demo.html) from disk to work offline. Both versions start in English. Select **FR** for French controls. The demo contains five synthetic examples and cannot open your files.
 
-Select **Synthetic demo** to see how the examples differ from [Local Studio](local-studio.md). The demo uses precomputed results. To analyze your own BAM, save a private revision or verify a figure, [install ReadPlate](installation.md).
+Select **Synthetic demo** to see how the examples differ from [Local Studio](local-studio.md). The demo uses precomputed results. Use the separate [ReadPlate Web](browser.md) application to analyze an indexed BAM without installation. For verified bundles and installed project revisions, [install ReadPlate](installation.md).
 
 Move the pointer across the alignment display to read the genomic position and the full depth at that base. **Paper** switches to a white background for print preview. Neither setting changes the exported figure.
 

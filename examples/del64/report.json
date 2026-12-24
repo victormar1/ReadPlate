@@ -1,5 +1,5 @@
 {
-  "readplate": "0.1.0",
+  "readplate": "0.3.0",
   "pysam": "0.24.1",
   "matplotlib": "3.10.9",
   "region": "syn1:1001-1360",
@@ -1061,7 +1061,7 @@
     },
     "support_sha256": {
       "settings.json": "ce2fa1b775de21fa26c1259af8f811986e8c7184a0f9a5e479d8281bc9986036",
-      "methods.txt": "3a0d6440cc5bc6200369acba280c0b217b4ca26539e77dba4c6e076b30e9de94",
+      "methods.txt": "0abffaf55dbd93d6b6f2f4262eda0fb0e5486318389e758c480e075ec12dda30",
       "depth.tsv": "a0e2a380b648ef02eb1ef9c9095d08432027dcd0c3053a125a168ff928259510",
       "mismatches.tsv": "d8b7dbd92aa4183f07c63b7960288dd5e8869860ce5cfbf2823ba0ed8e959221",
       "sampling.tsv": "2b1d7b6689d8008fb323f4484e718c59ca8254ec984f47778582cc284440d4d8"

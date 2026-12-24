@@ -1,6 +1,7 @@
 """Exercise outgoing history in a disposable local repository, without contacting GitHub."""
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -8,7 +9,6 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from readplate import __version__
 from readplate.examples import ROOT
 from tools import push_check as push
 from tools import repo_check as policy
@@ -231,13 +231,21 @@ class GitPolicyTest(unittest.TestCase):
             push.history(self.base, {leak}, contributors=True)
 
     def test_main_and_release_updates(self):
-        tag = "v" + __version__
+        # The synthetic commit uses HEAD's tree, even when a new release is being prepared locally.
+        source = policy.git("show", f"{self.tip}:readplate/__init__.py").decode()
+        version = re.search(r'^__version__ = "([0-9.]+)"$', source, re.M)[1]
+        tag = "v" + version
         ref = "refs/tags/" + tag
         policy.git("tag", "-a", tag, "-m", "Synthetic release", self.tip)
         oid = policy.git("rev-parse", ref).decode().strip()
         valid = f"{ref} {oid} {ref} {push.ZERO}"
         main = f"HEAD {self.tip} {push.MAIN} {self.base}"
         self.assertEqual(push.updates([valid, main], self.base), {self.tip})
+        wrong = f"v{int(version.split('.')[0]) + 1}.0.0"
+        policy.git("tag", "-a", wrong, "-m", "Wrong version", self.tip)
+        wrong_oid = policy.git("rev-parse", "refs/tags/" + wrong).decode().strip()
+        with self.assertRaisesRegex(ValueError, "versions differ"):
+            push.updates([f"HEAD {wrong_oid} refs/tags/{wrong} {push.ZERO}"], self.base)
         for dest, tip, old in (
             (push.MAIN, push.ZERO, self.base),
             (push.MAIN, self.tip, push.ZERO),

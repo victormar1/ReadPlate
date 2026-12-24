@@ -1,4 +1,4 @@
-ReadPlate 0.1.0  |  Your first manuscript plate
+ReadPlate 0.3.0  |  Your first manuscript plate
 
 On Windows, start ReadPlate.cmd without arguments. This guide follows
 the English desktop. Press Ctrl+1 through Ctrl+4 to switch workspaces.
@@ -15,9 +15,12 @@ launch ReadPlate Studio.cmd and follow docs/local-studio.md.
 
 2. Open one interval
 
-   In Explore, select New panel. Drop a coordinate-sorted BAM
-   onto the window or use the file picker. An absent index is built in
-   temporary storage. The original source stays in place.
+   In Explore, select New panel. Drop a coordinate-sorted BAM or
+   CRAM onto the window or use the file picker. An absent index is built
+   in temporary storage. The original source stays in place.
+
+   A CRAM also needs the reference FASTA used to create it. Contigs works
+   without it. A .cram.crai or .crai index beside the CRAM is recognized.
 
    Enter a 1-based inclusive region such as syn1:1001-1360. Use Contigs
    to check names or Gene or variant to search a local BED, VCF, GTF
@@ -104,7 +107,7 @@ launch ReadPlate Studio.cmd and follow docs/local-studio.md.
 
    For your figure, replace examples\del64 with the complete original
    export folder. This compares all recorded file hashes and reported row
-   counts without reopening the BAM. Preserve trusted reports and save artwork
+   counts without reopening the source. Preserve trusted reports and save artwork
    edits separately. See docs/validation.md for limits.
 
 To let an AI assistant make the figure, see docs/ai-assistants.md. Its

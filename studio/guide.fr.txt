@@ -1,4 +1,4 @@
-ReadPlate 0.1.0   •   Votre première planche
+ReadPlate 0.3.0   •   Votre première planche
 
 Double-cliquez sur ReadPlate.cmd, puis sur Français pour ouvrir une
 nouvelle fenêtre en français. L’autre fenêtre conserve le travail en
@@ -54,16 +54,20 @@ Relire les alignements
 
 Préparer un panneau
 
-  • Dans Explorer, cliquez sur Nouveau panneau. Déposez un BAM local
-    trié par coordonnées ou cliquez sur « … ». Un seul échantillon par
-    BAM. Un index absent est créé temporairement sans modifier la source.
+  • Dans Explorer, cliquez sur Nouveau panneau. Déposez un BAM ou un
+    CRAM local trié par coordonnées ou cliquez sur « … ». Un seul
+    échantillon par fichier. Un index absent est créé temporairement
+    sans modifier la source.
+  • Un CRAM nécessite aussi le FASTA de référence utilisé pour le créer.
+    Contigs fonctionne sans lui. Un index .cram.crai ou .crai placé à
+    côté du CRAM est reconnu.
   • Saisissez par exemple syn1:1001-1360, première base 1 et fin incluse.
-    Contigs lit le dictionnaire du BAM. Gène ou variant recherche dans
+    Contigs lit le dictionnaire du fichier. Gène ou variant recherche dans
     un BED, un VCF, un GTF ou un GFF3 local. Choisissez un transcrit,
     un exon et une marge si nécessaire.
   • Ajoutez le FASTA du même assemblage pour afficher les différences
     de bases et un BED3/4 pour les exons. En BED, début 0 et fin exclue.
-  • Les tags HP du BAM donnent HP1 en bleu et HP2 en orange. Sans HP,
+  • Les tags HP du fichier donnent HP1 en bleu et HP2 en orange. Sans HP,
     les lignes restent grises. Le VCF seul ajoute des repères. Pour une
     réattribution, choisissez WhatsHap, un VCF phasé et son FASTA.
     Un seul bloc de phase sur la portée des lectures est pris en charge.
@@ -88,7 +92,7 @@ Interroger le dessin
   • Analyser donne les effectifs avant tirage, les cas partiels et les
     motifs observés. Consultez les blocs de phase séparément. HP1 et HP2
     ne désignent pas des parents. Les comptages décrivent les alignements.
-  • Les pistes N, SA et MM/ML utilisent une analyse séparée du BAM
+  • Les pistes N, SA et MM/ML utilisent une analyse séparée du fichier
     initial. Essayez Voir la démo des trois pistes pour comprendre
     les symboles.
 

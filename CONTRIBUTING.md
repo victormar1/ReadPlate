@@ -33,7 +33,7 @@ ruff format --check desktop.py readplate studio tests tools
 
 ### Browser checks
 
-Install Node.js, npm and Chrome for this test. The first command installs the test driver pinned by [browser.lock](browser.lock) under `.runtime/` and runs the test. The second runs it again without installing anything. The application itself does not require Node.js.
+Install Node.js 22, npm and Chrome for this test. The first command installs the build dependencies and test driver pinned by [browser.lock](browser.lock) under `.runtime/` and runs the test. The second runs it again without installing anything. The application itself does not require Node.js.
 
 ~~~bash
 .venv/bin/python -B tools/browser_test.py --install
@@ -41,6 +41,10 @@ Install Node.js, npm and Chrome for this test. The first command installs the te
 ~~~
 
 On Windows replace `.venv/bin/python` with `.\.desktop\Scripts\python.exe`. The [Chrome test](tests/web_flow.cjs) drives Local Studio with the actual companion and worker. A test picker supplies only synthetic paths. It covers language switching, omitted reads, panel comparison, plate composition, saved revisions and exports. It also opens the [standalone demo](docs/web-studio.md) offline and checks the five examples and downloads.
+
+Append `--web-only` for the standalone [ReadPlate Web](docs/browser.md) tests. Keep the source in `web/`, generate the single-file build with `python -B tools/build_web.py` and leave generated artifacts under `dist/`. The suite generates temporary synthetic CRAMs with the installed engine environment (WSL on Windows). It checks indexed BAM and CRAM parity, bad references and indexes, the scientific calculations, renderer, exports, offline use and project replay. When upgrading the decoder, check the tag type guard and the local-only module substitutions in `web/bundle.cjs`. It exercises a local document, simulated HTTPS and a [private loopback instance](tests/web_private.cjs). The temporary server serves only the generated HTML on a random path and port at `127.0.0.1`. The test checks for additional requests, browser storage, stale filters, cancellation and damaged inputs. Keep the older synthetic-only demo independent of real file selection.
+
+Append `--web-only --stress` to repeat the browser limits test with a 346 MB synthetic BAM and its BAI and CSI indexes. Allow 500 MB of free space. It uses the installed Python engine environment for fixture generation (WSL on Windows) and removes the temporary files on exit. The test checks all 100,000 depth positions, the 20,000-record boundary, cancellation, full display and recovery after errors.
 
 ### Scientific changes
 

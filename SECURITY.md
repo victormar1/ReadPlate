@@ -1,6 +1,6 @@
 # Security and research data
 
-ReadPlate processes BAMs locally. Use only synthetic examples in issues, pull requests, tests and demonstrations. Treat the full contents of a real analysis as sensitive, including outputs that omit read names.
+ReadPlate processes BAM and CRAM files locally. Regional CRAM reads require an explicit local reference FASTA. Keep reference files, indexes and temporary storage on an approved drive. Use only synthetic examples in issues, pull requests, tests and demonstrations. Treat the full contents of a real analysis as sensitive, including outputs that omit read names.
 
 ## Reporting a problem
 
@@ -28,6 +28,12 @@ If sensitive material enters a commit or log, stop further transfers, restrict a
 The [HG002 benchmarks](docs/validation.md#public-hg002-validation) and [public long-read atlas](docs/validation.md#public-long-read-atlas) include real public alignment patterns, coordinates and public dataset identifiers. The repository checks pin the reviewed figures and tables by digest. Keep their attribution, source checksums and reuse conditions with them. Both application kits exclude the public studies and their replay tools. The built-in examples remain synthetic.
 
 For an optional replay, follow each study's download and reuse instructions in a separate workspace. Keep its inputs, logs and intermediate files out of Git.
+
+## Standalone Web application
+
+[ReadPlate Web](docs/browser.md) uses local files, a dedicated worker and in-memory project state. The embedded policy pins the inline script, allows a local blob worker and WebAssembly compilation for the CRAM codecs, and disables network connections, forms and external resources. No analytics, service worker or remote asset is needed. **Save offline app** recreates the static build. Other downloads can reveal coordinates, labels, counts or alignment information.
+
+A hosted page requires trusting the delivered code and can leave access logs. For sensitive data, obtain an approved HTML file and verify its checksum independently before going offline. Keep the workstation, browser extensions, download locations and backups within institutional rules. Clearing a session releases the application's references. It does not erase browser history, swap, crashes, downloads or operating system caches. A Web project fingerprint checks recomputed window evidence only. Keep the source files and their indexes together and verify their provenance separately.
 
 ## Local processing
 

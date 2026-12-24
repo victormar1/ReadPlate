@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 - 2026-12-24
 
+- Open CRAM directly in the CLI, Desktop and Local Studio. Use `--cram` with the original `--fasta` for regional analysis. Verify the selected contig against M5 when available, use adjacent CRAI files or temporary indexes, and support mixed BAM and CRAM plates.
+- Add ReadPlate Web as one self-contained HTML file. Open an indexed BAM or CRAM from disk, examine coverage and alignments, and compare the compact sample with the full evidence. The browser uses a disposable worker and requires no local server.
+- Decode CRAM 2.1, 3.0 and 3.1 with the matching CRAI, FASTA and FAI on the user's device. Read BAM with BAI or CSI and an optional FASTA with FAI. Support BED and VCF annotations. Use existing HP and PS tags. The installed engine remains available for WhatsHap, split reads and batches.
+- Assemble up to eight panels and save vector PDF, SVG, high-resolution PNG, methods, counts and sampling tables. Replay a Web project against reselected inputs or export a window configuration for the CLI.
+- Check the browser calculations against synthetic CLI results. Test an offline file, simulated HTTPS and a temporary loopback instance.
+- Check project settings and panel fingerprints before replay. Prevent exports with unapplied filters. Flag unresolved PNG details, overlapping annotations and inconsistent input indexes.
 - Flag sampling omissions even when a single alignment carries the pattern. Include the counts and per-panel `sampling.tsv` in verification. Preserve the seed, display ranking and full depth.
 - Add **Show all reads** to Desktop and Studio, `--all-reads` to the CLI and `--brief` for compact machine-readable results.
 
