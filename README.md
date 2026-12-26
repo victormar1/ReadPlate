@@ -2,31 +2,41 @@
 
 [![Synthetic checks on main](https://github.com/victormar1/ReadPlate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/victormar1/ReadPlate/actions/workflows/ci.yml) [![Release v0.6.0](docs/badges/version.svg)](https://github.com/victormar1/ReadPlate/tree/v0.6.0) [![CLI for Windows and Linux](docs/badges/cli.svg)](docs/cli.md) [![HG002, 600 SVGs checked](docs/badges/hg002.svg)](docs/validation.md#public-hg002-validation)
 
-**Turn a genomic interval into a figure you can check.** ReadPlate draws BAM and CRAM alignments to scale, groups them by haplotype when tags are available and measures depth before selecting rows. Export a vector PDF, editable SVG and high-resolution PNG with the counts, settings and methods.
+**Go from an indexed BAM or CRAM to a publication figure entirely in your browser.** ReadPlate Web runs offline from one HTML file. Open local alignments, inspect the reads left out of the drawing and export a vector PDF, editable SVG or high-resolution PNG. No uploads, server, Python or WSL required to use the file.
 
-[**Try the demo**](https://readplate.pubmatcher.fr/) · [**Download v0.6.0 source**](https://github.com/victormar1/ReadPlate/archive/refs/tags/v0.6.0.zip) · [Install](docs/installation.md) · [First figure](docs/first-figure.md) · [Guide en français](docs/prise-en-main.md) · [All guides](docs/README.md)
+[**Get ReadPlate Web**](docs/browser.md#get-the-file) · [Try the synthetic demo](https://readplate.pubmatcher.fr/) · [Download v0.6.0 source](https://github.com/victormar1/ReadPlate/archive/refs/tags/v0.6.0.zip) · [Guide en français](docs/prise-en-main.md) · [All guides](docs/README.md)
 
-The demo uses five synthetic examples. It has no upload control. For your own files, choose a [local workflow](#start-here). ReadPlate describes alignments. It does not call variants or genotypes.
+**For your own data**, open `ReadPlate-Web-0.6.0.html` and choose **Open files**. The [online demo](docs/web-studio.md) has five precomputed examples only. The optional [installed engine](docs/installation.md) adds WhatsHap, automated batches and checks of the exported SVG geometry.
 
 [![Synthetic 64 bp deletion. Blue HP1 segments have different endpoints inside the marked interval. Orange HP2 rows span it. Open the PDF to inspect the gaps.](examples/del64/figure.png)](examples/del64/figure.pdf)
 
 **Why do some blue lines continue into the gap?** In this synthetic example, 78 of 120 overlapping HP1 alignments have the exact 64 bp deletion and 42 have different boundaries. None of the 120 HP2 alignments has the exact deletion. Only 45 rows per group are drawn. The blue rows show 32 exact matches and miss all four 57 bp deletions.
 
-**See the difference yourself.** In the [demo](https://readplate.pubmatcher.fr/), open **Evidence**, type `57D` in the CIGAR field and press **Enter**. Switch from **Omitted** to **Shown**. The count falls from four to zero. The depth trace still uses all 240 eligible alignments.
+**See the difference yourself.** [Open the same example offline in ReadPlate Web](docs/browser.md#try-it-offline) to find the four missing rows and redraw all 240. In the [online demo](https://readplate.pubmatcher.fr/), open **Evidence**, type `57D` in the CIGAR field and press **Enter**. Switch from **Omitted** to **Shown**. The count falls from four to zero. The depth trace still uses all 240 eligible alignments.
 
 [Find the four omitted rows](docs/first-figure.md#find-the-omitted-57d) · [Open the SVG](examples/del64/figure.svg) · [Inspect the counts](examples/del64/report.json) · [Browse 100 public panels](#public-long-reads)
 
 ## Start here
 
+The browser app and the installed engine draw alignments to scale, group reads by existing haplotype tags and calculate depth before selecting rows. ReadPlate describes observed alignments. It does not call variants or genotypes.
+
 The [source ZIP](docs/installation.md#get-the-source) contains code and examples. The installed engine runs on Linux x86-64 or Windows x64 with WSL. After setup you can run it offline. Keep research files and exports in a private, unsynced workspace outside the checkout.
 
 | I want to… | Start with |
 | --- | --- |
+| Make a figure entirely in the browser | [ReadPlate Web](docs/browser.md#get-the-file). Select a BAM with BAI or CSI, or a CRAM with CRAI, original FASTA and FAI. [Try the offline walkthrough](docs/browser.md#try-it-offline) |
 | Explore the example right now | [Online demo](https://readplate.pubmatcher.fr/) or open `docs/demo.html` from the extracted source. [Demo walkthrough](docs/web-studio.md) |
-| Open an indexed BAM or CRAM without installing the engine | [ReadPlate Web](docs/browser.md). [Build the standalone HTML](docs/browser.md#get-the-file) or use a trusted build, then open it locally. Supply the index and, for CRAM, the original FASTA and FAI. |
 | Prepare a figure for a journal on Windows | [Install](docs/installation.md#windows-from-source), then open **ReadPlate Studio.cmd**. [Local Studio](docs/local-studio.md) runs the installed engine in WSL and shows the figure in a browser. |
 | Use the Windows desktop application | Open **ReadPlate.cmd** after installation. [Desktop guide](Guide.txt) · [Aide en français](studio/guide.fr.txt) |
 | Automate, reproduce or verify figures | [Command line](docs/cli.md) on Windows, Linux or WSL. Start with the [two commands below](#render-and-verify-one-panel). [Assistant instructions and privacy](docs/ai-assistants.md) |
+
+## From local files to a figure in the browser
+
+1. Open the [standalone HTML](docs/browser.md#get-the-file) in a recent version of Chrome on your computer. Select **Open files**, choose the [required files](docs/browser.md#choose-the-files) and click **Read header**. Check the contig and enter a 1-based inclusive region. Choose **Analyze window**.
+2. In **Explore**, compare eligible and displayed reads. Open **Sampling alerts** to find CIGAR patterns missing from the drawing and inspect their supporting rows in **Evidence**.
+3. Choose **Export** for one window or **Add to plate** for up to eight panels from the same dataset. Save the artwork, counts, sampling table and methods. [Project JSON](docs/browser.md#reproduce-the-result) lets you replay the panels with the original inputs.
+
+You can disconnect before opening the HTML. The browser reads the indexed region directly from disk. Keep the inputs and downloads on [approved local storage](SECURITY.md#standalone-web-application).
 
 ## Prepare a plate for a paper
 

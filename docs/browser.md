@@ -1,22 +1,39 @@
 # ReadPlate Web
 
-Open one HTML file in a recent desktop browser. It contains the viewer, the alignment engine, fonts and two small synthetic BAMs. It works offline, including on a machine without Python, WSL or a server. The first example runs from BAM bytes every time.
+**Analyze an indexed BAM or CRAM and export a figure entirely in your browser.** ReadPlate Web is a single HTML file. It includes the analysis code, CRAM decoder, fonts and two synthetic BAMs. You can disconnect before opening it. The application reads your files on the device and runs without a server or a Python installation.
 
-**ReadPlate Web** reads files with browser APIs. The [synthetic demo](web-studio.md) uses precomputed examples only. [Local Studio](local-studio.md) runs the installed Python engine. Choose it for WhatsHap, [print customization](local-studio.md#customize-a-figure-before-export) with a verified bundle, or plate revisions that can be replayed by the CLI.
+[Get the file](#get-the-file) · [Try it offline](#try-it-offline) · [Input checklist](#choose-the-files) · [Export and replay](#reproduce-the-result) · [Limits](#evidence-and-limits)
 
 ## Get the file
 
-The [v0.6.0 source ZIP](installation.md#get-the-source) includes the build script. The file `docs/demo.html` inside that ZIP only explores synthetic examples. Build `ReadPlate-Web-0.6.0.html` below to open local alignments. If you already have a trusted build, double-click it. **Save offline app** recreates the original HTML without including the current session. Compare its SHA-256 with a trusted copy supplied separately. For sensitive work use an approved, offline workstation and a fixed, reviewed build.
+Look for **`ReadPlate-Web-0.6.0.html`** and its `.sha256` file under **Assets** for v0.6.0 on [GitHub Releases](https://github.com/victormar1/ReadPlate/releases). If you already have an approved copy, open the HTML directly. If only source archives are available, [build the HTML once](#build-from-source) on a separate machine.
 
-To generate the file from a trusted source checkout, use Python 3.10 or later, Node.js 22 and npm on the build machine. The first build with `--install` fetches the packages pinned by [browser.lock](../browser.lock) into `.runtime/` with installation scripts disabled. Later builds can omit `--install` and run offline. The HTML embeds the local decoder, codecs and [notices](cram-notices.md). No npm installation is needed to open it. On Windows run these commands from the repository root.
+Use a recent version of Chrome on a desktop or laptop, as in our automated tests. For sensitive work, use an approved offline workstation. The app needs only the HTML at run time.
 
-~~~powershell
-py -3.13 -B tools/build_web.py --install
-Get-FileHash dist/ReadPlate-Web-0.6.0.html -Algorithm SHA256
-Start-Process dist/ReadPlate-Web-0.6.0.html
-~~~
+Before opening a downloaded copy, compare its SHA-256 with the value supplied by the release or your administrator through a trusted channel. Run one of these commands in the download folder. If the values differ, stop and check the file’s source.
 
-On Linux use `python3 -B tools/build_web.py --install` and `(cd dist && sha256sum -c ReadPlate-Web-0.6.0.html.sha256)`. Copy the HTML alone to the analysis machine. Protect any copies of the checksum through a separate trusted channel.
+| System | Command |
+| --- | --- |
+| Windows PowerShell | `Get-FileHash .\ReadPlate-Web-0.6.0.html -Algorithm SHA256` |
+| Linux | `sha256sum ReadPlate-Web-0.6.0.html` |
+| macOS | `shasum -a 256 ReadPlate-Web-0.6.0.html` |
+
+## Which version am I using?
+
+| What you opened | Where the analysis happens |
+| --- | --- |
+| `ReadPlate-Web-0.6.0.html` with **Open files** | The browser reads the selected local files, calculates depth and sampling alerts, draws the figure and creates the downloads. |
+| [Public demo](https://readplate.pubmatcher.fr/) or `docs/demo.html` | Five examples use precomputed results. [Demo guide](web-studio.md) |
+| [Local Studio](local-studio.md) launched by `ReadPlate Studio.cmd` | The browser controls the installed engine on Windows through WSL. Choose it for WhatsHap, linked details, full plate editing and verified export bundles. |
+
+## Try it offline
+
+1. Disconnect from the network and open the HTML file from disk. The first example runs from the embedded BAM each time. **Explore** shows 90 of 240 eligible alignments.
+2. Under **Sampling alerts**, choose **Browse all**, filter for `57D` and select the result. In **Evidence**, four supporting alignments are marked **Omitted**. Select **Back to locus → All rows**. The drawing expands to 240 rows and the depth trace stays the same.
+3. Choose **Restore limits**. Select **Export → Vector PDF** or **Editable SVG**. Save **Sampling TSV** and **Methods + captions** to keep the counts with the figure.
+4. Save **Project JSON** to replay the analysis. **On this device → Save offline app** saves a fresh copy of the application without the open session. Your project and downloads can still contain sensitive information.
+
+[How we test offline use](validation.md#browser-only-checks) · [Data handling](../SECURITY.md#standalone-web-application)
 
 ## Choose the files
 
@@ -31,9 +48,9 @@ If the reference check fails, confirm that you selected the original assembly, s
 
 ## Make a figure
 
-1. Open **Explore**. The first synthetic window contains 240 eligible alignments. The default drawing shows 90. Select **57D** under **Sampling alerts** to inspect four supporting rows missing from the drawing. **All rows** restores them. Full depth stays unchanged.
+1. Keep the application and your files in approved local folders. Opening a new dataset replaces the current workspace. [Save a project](#reproduce-the-result) first if needed.
 2. Select **Open files** and choose a single-sample, coordinate-sorted alignment file and its companion files from the [input table](#choose-the-files). Optional BED3/4 and VCF tracks accept plain UTF-8 or gzip text. Select **Read header**. Check the contigs, assembly and index provenance. A matching contig length cannot establish assembly identity.
-3. Enter a region such as `syn1:1001-1360` and, optionally, a target deletion such as `1157-1220`. Both ends are included and the first base is 1. BED starts at 0 and excludes its right endpoint. Select **Analyze window**. A new dataset replaces the current workspace.
+3. Enter a region such as `syn1:1001-1360` and, optionally, a target deletion such as `1157-1220`. Both ends are included and the first base is 1. BED starts at 0 and excludes its right endpoint. Select **Analyze window**.
 4. Use **Observed deletions** for up to ten recurring D operations inside the current window. Selecting one fills the target field. Apply it with **Analyze window**. A CIGAR event can reflect noise or a different placement. It does not establish a variant or a genotype.
 5. Check full counts, exclusions, warnings and **Evidence** before interpreting the figure. The target denominator is the number of eligible alignments overlapping the target in that group. In Evidence or Sampling alerts, enter a complete operation such as `57D` to match that length exactly. **All rows** uses the same filters. Moving or zooming reanalyzes the interval and can change which reads appear. Changes to filters require **Analyze window** or **Discard edits** before you can export. A failed or cancelled analysis leaves the previous figure in place.
 6. **Add to plate** saves the analyzed window as a panel. **Studio** edits titles, order, column count and print width. Use **Explore** to analyze more windows from the same files. Inspect **Export** at the final print size and save the desired formats.
@@ -66,6 +83,20 @@ The CLI and browser have independent renderers. Compare counts and events across
 - Use [Local Studio](local-studio.md) or the [CLI](cli.md) for WhatsHap, joins across supplementary alignments, or missing index creation in working storage. Use the CLI for resumable batches.
 - Browser support requires a secure context, Web Crypto, Web Workers, DecompressionStream and local File access. CRAM decoding also needs WebAssembly SIMD. The automated workflow covers desktop Chrome. For a local HTML file, the page reads the requested byte ranges asynchronously and transfers them to a disposable worker. This allows indexed reads on browsers that restrict access to files from workers. When hosted, the worker reads the selected files directly.
 - The [optional stress test](../CONTRIBUTING.md#browser-checks) uses a synthetic BAM larger than the per-window read budget. Test the browser and input sizes you plan to use before relying on the output. A WebKit automation run does not establish support for Safari or iOS.
+
+## Build from source
+
+This section is for the person preparing the HTML. Use the [source](installation.md#get-the-source) of the intended version, Python 3.10 or later, Node.js 22 and npm on the build machine. The first build with `--install` fetches the packages pinned by [browser.lock](../browser.lock) into `.runtime/` with installation scripts disabled. Later builds can omit `--install` and run offline. The HTML embeds the local decoder, codecs and [notices](cram-notices.md).
+
+On Windows run these commands from the repository root.
+
+~~~powershell
+py -3.13 -B tools/build_web.py --install
+Get-FileHash dist/ReadPlate-Web-0.6.0.html -Algorithm SHA256
+Start-Process dist/ReadPlate-Web-0.6.0.html
+~~~
+
+On Linux use `python3 -B tools/build_web.py --install` and `(cd dist && sha256sum -c ReadPlate-Web-0.6.0.html.sha256)`. Copy the HTML alone to the analysis machine. Protect any copies of the checksum through a separate trusted channel.
 
 ## Static hosting
 

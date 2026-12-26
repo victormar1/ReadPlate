@@ -4,6 +4,10 @@ Four alignments in the synthetic `del64` example carry a 57 bp deletion. None ap
 
 [Guide en français](prise-en-main.md) · [Installation](installation.md) · [Reference figure](../examples/del64/figure.pdf) · [Reference report](../examples/del64/report.json)
 
+## Try the same example entirely in a browser
+
+Open [ReadPlate Web](browser.md#try-it-offline) from disk. It analyzes the synthetic BAM again on each launch. Find the four omitted rows, export a vector figure and save a Web project without installing the engine. The steps below use the installed engine to produce a bundle for `--verify`.
+
 ## Render the synthetic panel
 
 We recommend the [command line](#command-line) for repeatable runs. To work without a terminal, choose [Local Studio](#local-studio) or the [Windows desktop](#windows-desktop). Keep the defaults of seed 0 and 45 rows per haplotype. The panel covers `syn1:1001-1360` and marks bases 1157–1220 inclusive as the 64 bp target.

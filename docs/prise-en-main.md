@@ -1,10 +1,19 @@
 # Première figure avec ReadPlate 0.6.0
 
-Pour essayer sans installation, ouvre la [démo publique](https://readplate.pubmatcher.fr/). Elle contient cinq exemples synthétiques. Pour travailler sur tes fichiers et conserver un dossier vérifiable, utilise **ReadPlate Studio.cmd** après [installation sous Windows](installation.md#windows-from-source).
+**Du BAM ou du CRAM à la figure, tout se fait dans le navigateur.** ReadPlate Web tient dans un seul fichier HTML. Une fois ce fichier sur ton ordinateur, tu peux couper le réseau. Tu n’as besoin ni de Python, ni de WSL, ni d’un serveur pour l’utiliser.
 
-[Accueil du projet](../README.md) · [Aide du logiciel de bureau](../studio/guide.fr.txt) · [Documentation complète en anglais](README.md)
+[Obtenir ReadPlate Web](browser.md#get-the-file) · [Démo publique sur cinq exemples](https://readplate.pubmatcher.fr/) · [Accueil du projet](../README.md) · [Aide du logiciel de bureau](../studio/guide.fr.txt) · [Documentation complète en anglais](README.md)
 
-## Installer la version 0.6.0
+## Essayer hors ligne
+
+1. [Vérifie l’empreinte SHA-256 du fichier](browser.md#get-the-file), puis ouvre `ReadPlate-Web-0.6.0.html` dans une version récente de Chrome sur ordinateur. Le navigateur analyse le BAM synthétique intégré. Dans **Explore**, la figure montre 90 des 240 alignements retenus.
+2. Dans **Sampling alerts**, ouvre la liste avec **Browse all**, filtre sur `57D` et sélectionne le résultat. Tu retrouves dans **Evidence** les quatre lectures absentes du dessin. Reviens avec **Back to locus** puis sélectionne **All rows**. La profondeur reste identique.
+3. Pour tes fichiers, clique sur **Open files**. Sélectionne le BAM et son BAI ou CSI, ou le CRAM avec son CRAI, le FASTA d’origine non compressé et son FAI. Clique sur **Read header**, vérifie le chromosome, saisis la région et clique sur **Analyze window**. Les données restent sur ton poste.
+4. Choisis **Export** ou **Add to plate** pour assembler jusqu’à huit panneaux du même jeu de données. Tu peux enregistrer le PDF vectoriel, le SVG, le PNG, les effectifs et les méthodes. Garde **Project JSON** et les fichiers d’origine pour refaire l’analyse.
+
+La démo publique et `docs/demo.html` proposent uniquement des exemples précalculés. Pour attribuer les lectures avec WhatsHap ou vérifier la géométrie du SVG à l’export, utilise le moteur installé.
+
+## Installer le moteur de la version 0.6.0
 
 [Télécharge le code source de la v0.6.0](https://github.com/victormar1/ReadPlate/archive/refs/tags/v0.6.0.zip) et extrais le ZIP dans un dossier local. Ouvre le dossier qui contient `wheels.lock`. Tu peux déjà ouvrir `docs/demo.html` hors ligne pour explorer les cinq exemples.
 
@@ -23,7 +32,7 @@ Après installation, vérifie le moteur avec `.\ReadPlate.cmd --diagnose --json`
 | Régler une figure à la taille de la revue | [Local Studio](local-studio.md), lancé par **ReadPlate Studio.cmd**. Le navigateur pilote le moteur local. |
 | Traiter une série sous Windows | [Application de bureau](../studio/guide.fr.txt), lancée par **ReadPlate.cmd** sans argument, ou [ligne de commande](cli.md). |
 
-Les commandes suivantes utilisent uniquement les données synthétiques fournies. Pour un travail réel, garde les fichiers, les projets et les exports dans un répertoire privé non synchronisé, hors du dépôt. Les coordonnées, les légendes et les tableaux peuvent suffire à identifier un cas.
+La suite du guide utilise le moteur installé et les données synthétiques fournies. Pour un travail réel, garde les fichiers, les projets et les exports dans un répertoire privé non synchronisé, hors du dépôt. Les coordonnées, les légendes et les tableaux peuvent suffire à identifier un cas.
 
 ## Retrouver quatre lectures absentes de la figure
 

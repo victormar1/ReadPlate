@@ -4,11 +4,27 @@ ReadPlate counts eligible alignments, selects rows for display and draws those r
 
 | Question | Where to check |
 | --- | --- |
+| Can the browser do the analysis offline? | [Browser-only checks](#browser-only-checks) cover local files, downloads and project replay. |
 | Did sampling leave out an event? | Compare [eligible and displayed rows](#compare-the-selected-and-eligible-rows) and read the [sampling alerts](#read-the-sampling-alerts). |
 | Did a print change preserve the counts? | [Check a customized panel](#check-a-customized-panel) against the three original TSVs and the analysis. |
 | Are the selected blocks in the right place? | Include SVG and inspect the [geometry checks](#what-export-checks-cover). |
 | Do the saved files still match their reports? | [Verify the complete export](#verify-a-saved-export) against a trusted record. |
 | How closely do the figures match independent counts? | [Replay the synthetic cases](#replay-the-synthetic-cases), [compare public DNA and RNA](#public-long-read-atlas) or examine the [HG002 benchmarks](#public-hg002-validation). |
+
+## Browser-only checks
+
+[ReadPlate Web](browser.md#try-it-offline) has its own decoder and renderer. You can test it with the network disconnected. Open the HTML directly, switch the synthetic `del64` example between 90 and 240 rows and compare the two **Depth TSV** downloads. They should be identical. Save a project before closing the tab, then reopen the HTML and use **Open files → Reopen a synthetic project**.
+
+Our [Chrome tests](../CONTRIBUTING.md#browser-checks) use synthetic data. Python and Node.js prepare fixtures or automate the tests. The browser does the analysis and export.
+
+| Check | Evidence |
+| --- | --- |
+| Local file, network disabled | The [offline workflow](../tests/web_offline.cjs) opens an indexed BAM, compares depth and sampling with the installed engine’s reference tables, exports a two-panel PDF, SVG and PNG, then checks that reopening the project reproduces the SVG. |
+| Indexed CRAM | The [CRAM workflow](../tests/web_cram.cjs) compares window fingerprints and depth against BAM for CRAM 2.1, 3.0 and 3.1, checks reference errors and exports a PDF directly from a local CRAM with Chrome offline. |
+| Requests and storage | The [isolated browser test](../tests/web_private.cjs) allows the initial HTML request, checks for further network requests and inspects browser storage. **Save offline app** must reproduce the original HTML byte for byte. |
+| Large indexed file | The optional [stress test](../tests/web_stress.cjs) checks BAI and CSI, 100,000 depth positions, acceptance of 20,000 records and rejection of 20,001 without partial results. |
+
+These checks cover the tested application and browser. They cannot rule out workstation logging, extensions or synchronized downloads. [Web projects](browser.md#reproduce-the-result) check the recomputed window evidence. The [SVG geometry check](#what-export-checks-cover) and `--verify` below apply to the installed engine.
 
 ## Compare the selected and eligible rows
 

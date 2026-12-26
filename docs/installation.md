@@ -1,6 +1,8 @@
 # Installation and recovery
 
-To try the five synthetic examples, [open the demo](web-studio.md). For an indexed BAM or CRAM on a machine without the installed engine, use [ReadPlate Web](browser.md). Install the engine below for WhatsHap, automated analysis and verified exports.
+**Want to use your own files entirely in a browser?** [Get ReadPlate Web](browser.md#get-the-file). Open the single HTML file on your computer, even offline. The browser needs [indexed input files](browser.md#choose-the-files). You can skip the installation steps below.
+
+The [hosted demo](web-studio.md) contains five synthetic examples. Install the engine for WhatsHap, automation and verified export bundles.
 
 The desktop application and CLI are installed from **source code**. The first setup downloads the locked packages once. After that, everything runs offline. For a computer without internet access, [build an offline kit](#offline-kit) on a connected one.
 
@@ -47,7 +49,7 @@ A detached HEAD is expected when cloning a tag. Keep the tag and commit ID with 
 | --- | --- |
 | GitHub ZIP or clone | Open the folder containing `wheels.lock`. Continue with [Windows prerequisites](#check-windows-and-wsl) or [Linux setup](#linux-engine). Both need a first download of dependencies. |
 | Self-built ZIP with `wheels/` and `REVISION.txt` | Check its hash and follow [offline setup](#offline-kit). |
-| Just want to explore an example | Open `docs/demo.html` from the extracted folder. To use your own files in a browser without the Python engine, [build ReadPlate Web](browser.md#get-the-file). |
+| Just want to explore an example | Open `docs/demo.html` from the extracted folder. For local alignments, [get ReadPlate Web](browser.md#get-the-file). |
 
 ### Check Windows and WSL
 

@@ -102,6 +102,8 @@ start(app, async ({ page, el, click, save, context, html }) => {
     await reject([[crai, ...fasta], binary("truncated.cram", truncated)], /Truncated CRAM/, true);
     await reject([[...pair("operations"), ...fasta]], /Multiple samples/, false, "syn1:1101-1250");
     // Exercise the file:// range proxy separately with a reference, BED and a plain CRAI.
+    // WebKit's offline switch blocks file:// navigation itself. The harness also denies HTTP.
+    if (context.browser().browserType().name() !== "webkit") await context.setOffline(true);
     const local = await context.newPage();
     await local.goto(pathToFileURL(app).href);
     await local.locator(".stats").waitFor();
@@ -114,11 +116,18 @@ start(app, async ({ page, el, click, save, context, html }) => {
     await local.locator("#open-form button").click();
     await local.locator("#modal").waitFor({ state: "hidden" });
     await local.locator('[data-do="export-current"]').click();
-    const [dl] = await Promise.all([
-        local.waitForEvent("download"),
-        local.locator('[data-do="report"]').click(),
-    ]);
-    assert.equal(JSON.parse(fs.readFileSync(await dl.path())).panels[0].hash, baseline.hash);
+    const downloadLocal = async (id) => {
+        const [dl] = await Promise.all([
+            local.waitForEvent("download"),
+            local.locator(`[data-do="${id}"]`).click(),
+        ]);
+        return fs.readFileSync(await dl.path());
+    };
+    assert.equal(JSON.parse(await downloadLocal("report")).panels[0].hash, baseline.hash);
+    const pdf = await downloadLocal("pdf");
+    assert.equal(pdf.toString("ascii", 0, 5), "%PDF-");
+    assert.ok(!pdf.includes(Buffer.from("/Subtype /Image")));
+    console.log("PASS CRAM to vector PDF from standalone offline HTML");
     await local.close();
     console.log(
         "PASS indexed CRAM 2.1/3.0/3.1, BAM parity, embedded reference, CRAI, error recovery and offline replay",

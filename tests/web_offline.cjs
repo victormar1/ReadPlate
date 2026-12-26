@@ -65,6 +65,19 @@ const main = async () => {
     await click("all"); await stats("240,240,0,0");
     assert.deepEqual(await download("depth"),depth);
     await click("all"); await stats("240,90,150,0");
+    // Follow the offline guide across a fresh load, with only the HTML and a synthetic project.
+    await click("export-current");
+    const exampleSvg=await download("svg",false);
+    const exampleProject=await download("project",false);
+    await page.reload();
+    await stats("240,90,150,0");
+    await click("open");
+    await $("#example-project").setInputFiles({name:"example.json",mimeType:"application/json",buffer:exampleProject});
+    await $("#plate svg").waitFor();
+    await click("export");
+    assert.ok((await download("svg",false)).equals(exampleSvg),"Offline project must replay the original figure");
+    await click("page"); // Explore
+    console.log("PASS offline synthetic project and identical SVG after reload");
     for(const n of [1,2,3,4,0]){
       await $('.examples-menu [data-id="'+n+'"]').click();
       await $("#progress").waitFor({state:"hidden"});
