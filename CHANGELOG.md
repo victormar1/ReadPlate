@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 - 2026-12-26
+
+- Customize panel A and track B independently in Local Studio before export. Preview print dimensions, typography, colours, row fill and depth with the rendering engine. Restore the original figure at any time.
+- Save the verified preview as article files or a complete bundle. The comparison, evidence and plate keep their original settings. The export checks counts and the depth, mismatch and sampling tables against the source panel.
+- Speed up regional inspection when no supplementary records pass the filters. Retain links to other windows from SA tags. Count recurrent clipped ends directly from their histogram, including at high depth.
+- Update the public atlas replay for the split-read layout introduced in 0.4.0. Check dashed links and segment ends separately.
+
 ## 0.4.0 - 2026-12-24
 
 - Mark an inversion, a tandem duplication, an insertion or a translocation and count it per haplotype, as for a deletion. Use `--inversion`, `--duplication`, `--insertion` or `--translocation`, or the event menu in Desktop.

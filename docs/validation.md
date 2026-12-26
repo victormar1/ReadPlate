@@ -17,6 +17,12 @@ In the default example, 78 of 120 eligible HP1 alignments match both deletion bo
 
 Inspection rescans the parent window locally, including when you preview a linked detail. The preview and source metadata must still match. If they change, render again. Inspection stops above 20,000 eligible alignments or the 16 MiB response budget. Choose a smaller **parent** region if necessary. A linked zoom retains the parent selection. The inspection rows stay out of exported reports.
 
+## Benchmark regional inspection
+
+On Linux or in WSL, run `.venv/bin/python -B tools/benchmark_survey.py` from the project folder. It creates two temporary indexed BAMs, one with 8,000 reads clipped at the same end and one with a million primary alignments containing a mix of matches, deletions and insertions. The script times three fresh sessions per case without including fixture generation. It checks the full eligible count and the repeatability of each inspection report.
+
+Compare the reported digests across builds before comparing times on the same machine. The times cover the regional survey only. Startup, figure export, split reads and long, complex alignments can have different costs.
+
 ## Read the sampling alerts
 
 Use **Locate alert** in the alignment inspector to step through supporting rows. To check a pattern independently of alerts, choose **Find…**. Enter the first affected base for D or N, or the preceding base for I, then the operation length. The result counts matching rows across groups before and after sampling. This is an exact CIGAR search on the parent interval. It does not impose target anchors, compare inserted sequences or merge neighboring operations. The minimum insertion length still applies.

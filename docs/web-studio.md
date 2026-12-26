@@ -44,7 +44,7 @@ git show HEAD:docs/demo.html > "$site/index.html"
 sha256sum "$site/index.html"
 ```
 
-Serve only that file over HTTPS from a read-only directory. Allow GET and HEAD. Keep the embedded content security policy, disable framing and leave uploads and API routes disabled. Never expose the checkout, [Local Studio](local-studio.md), its session files or its worker. Compare the downloaded HTML digest with the local digest and check the language switch, the two omitted reads and both image downloads. Retain the previous file for rollback.
+Serve only that file over HTTPS from a read-only directory. Allow GET and HEAD. Keep the embedded content security policy, disable framing and leave uploads and API routes disabled. Never expose the checkout, [Local Studio](local-studio.md), its session files or its worker. Compare the downloaded HTML digest with the local digest and check the language switch, the four omitted 57D reads and both image downloads. Retain the previous file for rollback.
 
 ## Refresh the examples
 

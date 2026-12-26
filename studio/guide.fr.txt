@@ -1,4 +1,4 @@
-ReadPlate 0.4.0   •   Votre première planche
+ReadPlate 0.5.0   •   Votre première planche
 
 Double-cliquez sur ReadPlate.cmd, puis sur Français pour ouvrir une
 nouvelle fenêtre en français. L’autre fenêtre conserve le travail en

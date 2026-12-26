@@ -1,6 +1,6 @@
 # <img src="studio/brand.svg" width="42" alt=""> ReadPlate
 
-[![Synthetic checks on main](https://github.com/victormar1/ReadPlate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/victormar1/ReadPlate/actions/workflows/ci.yml) [![Release v0.4.0](docs/badges/version.svg)](https://github.com/victormar1/ReadPlate/tree/v0.4.0) [![CLI for Windows and Linux](docs/badges/cli.svg)](docs/cli.md) [![HG002, 600 SVGs checked](docs/badges/hg002.svg)](docs/validation.md#public-hg002-validation)
+[![Synthetic checks on main](https://github.com/victormar1/ReadPlate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/victormar1/ReadPlate/actions/workflows/ci.yml) [![Release v0.5.0](docs/badges/version.svg)](https://github.com/victormar1/ReadPlate/tree/v0.5.0) [![CLI for Windows and Linux](docs/badges/cli.svg)](docs/cli.md) [![HG002, 600 SVGs checked](docs/badges/hg002.svg)](docs/validation.md#public-hg002-validation)
 
 **Turn an alignment file and a genomic interval into a compact, haplotype-aware figure.** ReadPlate draws selected alignments to scale, calculates depth across all eligible reads and lets you inspect omitted rows. Export a vector PDF, editable SVG and high-resolution PNG with the methods and counts.
 
@@ -14,7 +14,7 @@
 
 ## Open a BAM or CRAM without installing the engine
 
-Open **ReadPlate-Web-0.4.0.html** in a recent desktop browser. Choose **Open files** and select a coordinate-sorted BAM with its BAI or CSI, or a **CRAM with its CRAI and original FASTA + FAI**. Enter the region. The browser decodes the indexed slices locally. All five built-in examples run on synthetic BAMs. The same file works offline. [Build the HTML with one command and follow the walkthrough](docs/browser.md).
+Open **ReadPlate-Web-0.5.0.html** in a recent desktop browser. Choose **Open files** and select a coordinate-sorted BAM with its BAI or CSI, or a **CRAM with its CRAI and original FASTA + FAI**. Enter the region. The browser decodes the indexed slices locally. All five built-in examples run on synthetic BAMs. The same file works offline. [Build the HTML with one command and follow the walkthrough](docs/browser.md).
 
 Web reads local files in a browser worker. It has no upload endpoint, telemetry or persistent project storage. The browser and the CLI implement the same core counting rules with different renderers. Confirm the assembly and matching index, keep downloads private and read the [limits](docs/browser.md#evidence-and-limits).
 
@@ -28,6 +28,7 @@ Web reads local files in a browser worker. It has no upload endpoint, telemetry 
 | Let your AI assistant do it | Send it [this message](docs/ai-assistants.md#what-to-send). It follows [AGENTS.md](AGENTS.md) to find the event, draw the figure, check it and draft the caption. Read the [privacy note](docs/ai-assistants.md#before-you-share-patient-data) first. |
 | Analyze a BAM or CRAM in a browser without a server | [ReadPlate Web](docs/browser.md) opens indexed alignments on this device. Save a plate or replay a project. The installed CLI also accepts both formats. |
 | Work with the installed engine in a browser | After [installation](docs/installation.md), double-click **ReadPlate Studio.cmd**. [Inspect the four omitted reads](docs/local-studio.md#first-run-in-five-steps), compare a second BAM or CRAM, compose a plate and save a verified export. |
+| Fit a panel to a journal column | In Local Studio, [customize the export](docs/local-studio.md#customize-a-figure-before-export). Check the actual SVG, dimensions and PNG resolution before saving. |
 | Try five synthetic examples without installing anything | [Open the online demo](https://readplate.pubmatcher.fr/) or run the [standalone HTML file](docs/demo.html) from disk. The demo has no file upload. [Walkthrough](docs/web-studio.md) |
 | Use your own BAM or CRAM on Windows | [Install from source](docs/installation.md#windows-from-source). For a computer without internet access, [build an offline kit](docs/installation.md#offline-kit) on a connected one. Double-click `ReadPlate.cmd`. [Desktop guide](Guide.txt) |
 | Prepare a manuscript | [Prepare a caption and methods](docs/manuscript.md), [check the export](docs/validation.md#verify-a-saved-export) and preserve the original recipe. |

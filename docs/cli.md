@@ -81,7 +81,7 @@ With a region, it also counts the eligible alignments of each group and lists th
 
 It then lists the other [structural events](methods.md#structural-events) seen on at least two reads: inversions, tandem duplications, insertions of 20 bp or more, translocations and deletions that lead out of the window. The SA tag of each read tells where its other segments align, so an event is listed even when its second breakpoint lies far away or on another contig. Each entry ends with the options that draw it, including the linked window when one is needed. Reads that fold back at one place leave no interval to mark, so a warning names them instead. The list describes the reads. It is not a variant call.
 
-`--mapq` and the `--exclude-*` filters apply here as they do to a figure.
+`--mapq` and the `--exclude-*` filters apply here as they do to a figure. If no supplementary alignments pass those filters, inspection reuses the primary analysis. It still checks SA tags for links to other windows. At high depth, the warning about shared clipped ends uses a histogram of positions. Every eligible occurrence contributes to the count.
 
 ## Render a panel
 
