@@ -21,7 +21,7 @@ from urllib.parse import urlencode
 
 from readplate import __version__
 from readplate.examples import ROOT
-from readplate.settings import Settings
+from readplate.settings import EXPORT_STYLE, Settings
 from studio import projects
 from studio.typography import font_faces
 from studio.webfiles import SessionFolder, remove_abandoned
@@ -30,10 +30,10 @@ from studio.webpipe import WebError, cancelled, french
 HERE = Path(__file__).resolve().parent
 VERSION = 1
 ACTIONS = frozenset(
-    "demo demo_plate open render inspect check compose compare export save clear contigs".split()
+    "demo demo_plate open render restyle inspect check compose compare export save clear contigs".split()
 )
 # These pass one atomic point in the engine. A later cancellation cannot undo them.
-COMMITTED = frozenset("render compose compare export save clear".split())
+COMMITTED = frozenset("render restyle compose compare export save clear".split())
 TYPES = {
     "bam": "BAM / CRAM (*.bam *.cram)",
     "bed": "BED (*.bed *.bed.gz)",
@@ -79,6 +79,7 @@ def page(token, nonce):
             version=__version__,
             protocol=VERSION,
             defaults=asdict(Settings()),
+            exportStyle=sorted(EXPORT_STYLE),
             idle=IDLE,
         )
     )

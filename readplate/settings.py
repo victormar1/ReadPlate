@@ -61,6 +61,10 @@ def analysis_positions(marks, probes, region, partner=None):
 
 MAX_HP_ROWS = 500
 MAX_UNASSIGNED_ROWS = 1000
+# Studio can change these fields on an export copy without changing the analysis.
+EXPORT_STYLE = frozenset(
+    "title width_mm height_mm dpi font_pt row_fill hp1 hp2 grey grayscale labels depth_by_hp".split()
+)
 
 
 def all_rows_fit(counts):

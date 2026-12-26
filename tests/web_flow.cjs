@@ -867,12 +867,101 @@ async function checkCram(browser) {
     }
 }
 
+async function checkPrint(browser) {
+    const studio = await openStudio(browser);
+    const { page, act, click, errors, snap, expect } = studio;
+    const field = name => page.locator('[data-print="' + name + '"]');
+    // Keep the actual SVG blobs for byte comparison. The app deliberately
+    // blocks fetch(blob:) and the browser test must run under that policy.
+    await page.addInitScript(() => {
+        const create = URL.createObjectURL.bind(URL);
+        window.testFigures = new Map();
+        URL.createObjectURL = blob => {
+            const url = create(blob);
+            window.testFigures.set(url, blob);
+            return url;
+        };
+    });
+    const image = () => page.locator("#printPreview img").evaluate(async el => {
+        await el.decode();
+        return window.testFigures.get(el.src).text();
+    });
+    try {
+        const work = await studio.launch();
+        await click("demo:0");
+        await click("export:panel");
+        const original = await image();
+        await click("customize");
+        await snap("print");
+        assert.ok(await act("proof").isDisabled());
+        await click("printWidth:135");
+        await field("title").fill("Synthetic panel");
+        await field("dpi").fill("300");
+        await field("row_fill").press("ArrowLeft");
+        assert.equal(await page.locator("#fillValue").textContent(), "79%");
+        await field("depth_by_hp").check();
+        await field("grayscale").check();
+        assert.ok(await field("hp1").isDisabled());
+        await field("grayscale").uncheck();
+        await field("hp1").fill("#16558a");
+        assert.equal(await act("archive").count(), 0);
+        assert.ok(await page.locator("#pendingPrint").isVisible());
+        assert.equal(await image(), original);
+        await click("lang");
+        await expect("Réglages de la figure");
+        assert.equal(await field("width_mm").inputValue(), "135");
+        await click("proof");
+        await expect("Copie d’export vérifiée");
+        await expect("La profondeur et les effectifs incluent toutes les lignes éligibles.");
+        await expect("135 × 44.5 mm");
+        const styled = await image();
+        assert.ok(styled.includes("Synthetic panel") && styled.toLowerCase().includes("#16558a"));
+        assert.ok(await act("proof").isDisabled());
+        await snap("print-fr");
+        await click("printZoom");
+        assert.ok(await page.locator("#printPreview .viewport").evaluate(el => el.scrollWidth > el.clientWidth));
+        await click("printZoom");
+        await field("width_mm").fill("1");
+        await click("proof");
+        await page.locator("#message.error").waitFor();
+        assert.equal(await image(), styled);
+        assert.equal(await field("width_mm").inputValue(), "1");
+        await click("dismiss");
+        await click("nav:explore");
+        await expect("78 / 120");
+        await click("export:panel");
+        assert.equal(await field("width_mm").inputValue(), "1");
+        await click("finishPrint");
+        await click("archive");
+        const name = (await page.locator(".notice b").first().innerText()).split(" · ").at(-1);
+        assert.equal(await readFile(path.join(work, name, "figure.svg"), "utf8"), styled);
+        await click("resetPrint");
+        await page.locator(".print-head", { hasText: "Figure d’origine" }).waitFor();
+        assert.ok(await image() === original, "Reset must restore the original engine SVG");
+        await page.setViewportSize({ width: 390, height: 844 });
+        await click("customize");
+        await click("printWidth:180");
+        await snap("print-narrow");
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+        await click("resetPrint");
+        await page.locator('[data-do="printWidth:90"][aria-pressed=true]').waitFor();
+        assert.equal(await field("width_mm").inputValue(), "90");
+        assert.deepEqual(errors, []);
+        console.log("PASS export settings, verified preview, recovery, original panel and French mobile layout");
+    } catch (e) {
+        await studio.report();
+        throw e;
+    } finally {
+        await studio.stop();
+    }
+}
+
 async function main() {
     const browser = await chromium.launch({
         channel: process.env.BROWSER_CHANNEL || (win ? "chrome" : undefined),
         headless: true,
     });
-    const checks = { workflow: checkWorkflow, recovery: checkRecovery, expiry: checkExpiry, controls: checkControls, split: checkSplitReads, structural: checkStructural, cram: checkCram, demo: checkStandaloneDemo };
+    const checks = { workflow: checkWorkflow, recovery: checkRecovery, expiry: checkExpiry, controls: checkControls, print: checkPrint, split: checkSplitReads, structural: checkStructural, cram: checkCram, demo: checkStandaloneDemo };
     // Name one or more checks to run only those, for example: node tests/web_flow.cjs demo
     const chosen = process.argv.slice(2).filter((name) => name in checks);
     try {

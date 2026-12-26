@@ -221,7 +221,10 @@ const unsaved = () =>
     (dialog.open && touched) ||
     !!lastJob ||
     (jobs.length > 0 && plain([jobs, options]) !== savedPlan) ||
-    [panel, comparison].some((r) => r && !r.kept && !jobs.some((job) => plain(job) === plain(r.job)));
+    [panel, comparison].some((r) => r && (
+        (r.styled && !r.styled.kept) || styleChanged(r) ||
+        (!r.kept && !jobs.some((job) => plain(job) === plain(r.job)))
+    ));
 const clearPanel = () => {
     matches = [];
     panel = inspection = comparison = null;
@@ -295,6 +298,12 @@ async function reconcile() {
         clearPanel();
     }
     if (await rejected(comparison)) comparison = null;
+    for (const base of [panel, comparison]) {
+        if (base?.styled && await rejected(base.styled)) {
+            delete base.styled;
+            lastSaved = null;
+        }
+    }
     if (await rejected(plate)) plate = null;
     draw();
 }
@@ -356,7 +365,7 @@ $("#busy").oncancel = (e) => {
 /* Redraw without losing the keyboard position. A control that is gone hands over to its neighbour. */
 function keepFocus(update) {
     const old = document.activeElement,
-        name = ["id", "data-do", "data-layout"].find((attribute) => old?.hasAttribute(attribute));
+        name = ["id", "data-do", "data-layout", "data-print"].find((attribute) => old?.hasAttribute(attribute));
     if (!name) return update();
     const same = (key) => $$(`[${name}="${CSS.escape(key)}"]`),
         key = old.getAttribute(name),
@@ -411,6 +420,7 @@ function redraw() {
         export: exportsPage,
     }[page]();
     if (page === "evidence" && inspection) drawMatches();
+    if (page === "export" && $("#printControls")) refreshPrintControls();
     if (page === "compare" && comparison) {
         const pair = $$(".viewport");
         for (const [i, view] of pair.entries())
@@ -459,7 +469,8 @@ function home() {
 function display(result, interactive = false) {
     const url = URL.createObjectURL(new Blob([result.svg], { type: "image/svg+xml" }));
     urls.push(url);
-    return `<div class="viewport" tabindex="0" aria-label="${t("Figure viewport", "Zone de la figure")}"><img ${interactive ? 'id="drawing"' : ""} style="width:${interactive ? zoom * 100 : 100}%" alt="${esc(result.report.region || t("Composed plate", "Planche composée"))}" src="${url}"></div>`;
+    const zoomStyle = interactive ? `id="drawing" style="width:${zoom * 100}%"` : "";
+    return `<div class="viewport" tabindex="0" aria-label="${t("Figure viewport", "Zone de la figure")}"><img ${zoomStyle} alt="${esc(result.report.region || t("Composed plate", "Planche composée"))}" src="${url}"></div>`;
 }
 const hpName = (h) => (+h ? "HP" + h : t("Unphased", "Sans phase"));
 const ratio = (r) => (r?.eligible ? `${r.exact} / ${r.eligible}` : "—");
@@ -503,7 +514,7 @@ function groups(p = panel) {
      .join("")}
  <p class="sub">${target ? (isInterval(target) ? t("Exact deletions / target overlaps. An em dash means no overlaps.", "Délétions exactes / chevauchements de la cible. Un tiret indique une absence de chevauchement.") : t("Exact matches / reads that reach a boundary. An em dash means no such read.", "Correspondances exactes / lectures qui atteignent une borne. Un tiret indique l’absence de telles lectures.")) : t("Displayed / eligible alignments", "Alignements affichés / éligibles")}</p></div>`;
 }
-function notices(report) {
+function notices(report, translations = {}) {
     return [
         ...new Set([
             ...(report.warnings || []),
@@ -515,7 +526,7 @@ function notices(report) {
         ]),
     ]
         .filter(Boolean)
-        .map((s) => `<div class="notice warn">${esc(s)}</div>`)
+        .map((s) => `<div class="notice warn">${esc(t(s, Object.hasOwn(translations, s) ? translations[s] : s))}</div>`)
         .join("");
 }
 function explore() {
@@ -535,7 +546,7 @@ function explore() {
  <div class="actions zoom">${square("less", t("Zoom out", "Réduire"), "minus")}${btn("fit", Math.round(zoom * 100) + "%", "small", "", `title="${t("Fit to width", "Ajuster à la largeur")}"`)}${square("more", t("Zoom in", "Agrandir"), "plus")}</div></div></div>
  ${display(panel, true)}<div class="between caption"><span id="position">${t("Hover for depth · Click a row to inspect", "Survolez pour la profondeur · Cliquez sur une ligne")}</span><b>${t("Peak", "Pic")} ${r.preflight.max_depth}×</b></div></section>
  <div class="between"><span class="sub">${s.width_mm} × ${s.height_mm} mm · ${s.dpi} dpi · ${esc(phaseLabel(r.phase.method))}</span>${btn("detail", t("Linked detail", "Zoom lié"), "", "plus")}</div>
- ${notices(r)}</div>
+ ${notices(r, p.warnings_fr)}</div>
  <aside class="card summary"><h2>${r.preflight.linked_zoom ? t("Parent alignments", "Alignements du parent") : t("Alignments", "Alignements")}</h2>${totals()}${groups()}${toggle}${btn("nav:evidence", t("Inspect all reads", "Examiner les lectures"), "primary", "evidence")}${btn("export:panel", t("Export panel", "Exporter le panneau"), "", "export")}</aside></div>
  ${flags()}</div>`;
 }
@@ -802,7 +813,7 @@ function compare() {
     if (!panel) return needPanel();
     const track = (p, l) => `<div class="grid">
  <section class="stack"><div class="between"><div><h2>${l} · ${esc(p.job.names.bam)}</h2><p class="sub">${esc(phaseLabel(p.report.phase.method))} · MAPQ ≥ ${p.job.settings.mapq} · ${t("Peak", "Pic")} ${p.report.preflight.max_depth}× · ${t("Scale", "Échelle")} 0–${p.report.preflight.depth_limit}×</p></div>${btn("export:" + (l === "A" ? "panel" : "comparison"), t("Export", "Exporter") + " " + l, "small", "export")}</div>
- <div class="card figure">${display(p)}</div>${notices(p.report)}</section>
+ <div class="card figure">${display(p)}</div>${notices(p.report, p.warnings_fr)}</section>
  <aside class="card summary"><h3>${l} · ${esc(p.job.names.bam)}</h3>${totals(p)}${groups(p)}</aside>
  </div>`;
     return `<div class="stack"><div class="between"><div><strong class="mono">${esc(panel.report.preflight.region)}</strong><p class="sub">${t("Evidence shows the reads in track A.", "L’onglet Lectures concerne la piste A.")}</p></div><div class="actions">
@@ -838,6 +849,87 @@ function studio() {
  <div id="plateArea">${plate ? `<section class="stack"><div class="between"><h2>${t("Plate preview", "Aperçu de la planche")}</h2>${btn("export:plate", t("Export plate", "Exporter la planche"), "primary", "export", when(true))}</div><div class="notice warn" ${when(false)}>${t("This is the previous version. Compose again to save or export your changes.", "Ceci est la version précédente. Recomposez la planche pour enregistrer ou exporter vos modifications.")}</div><div class="figure card">${display(plate)}</div>${notices(plate.report)}<p>${esc(plate.legend)}</p></section>` : ""}</div></div>`;
 }
 const outputs = () => ({ panel, comparison, plate: plateCurrent() ? plate : null });
+// Each track keeps its own draft and last verified export. Explore, Evidence
+// and the plate always use the source panel, even while a draft is open.
+const exportCopy = (base) => base?.styled || base;
+const printValues = (base) => {
+    const s = exportCopy(base).job.settings;
+    return Object.fromEntries(config.exportStyle.map((key) => [key, s[key]]));
+};
+const styleChanged = (base) => !!base.printDraft &&
+    config.exportStyle.some((key) => base.printDraft[key] !== exportCopy(base).job.settings[key]);
+function printControls(base) {
+    const s = base.printDraft;
+    const field = (key, label, type = "number") => control(key, label, type, s, "print");
+    const colorField = (key, label) => `<label>${esc(label)}
+        <input data-print="${key}" type="color" value="${esc(s[key])}">
+        <span class="hex" aria-hidden="true">${esc(s[key].toUpperCase())}</span></label>`;
+    return `<aside class="card compact" id="printControls" aria-labelledby="printHeading">
+ <div class="between"><h2 id="printHeading">${t("Figure settings", "Réglages de la figure")}</h2>
+ ${square("resetPrint", t("Restore original figure", "Rétablir la figure d’origine"), "reset")}</div>
+ <p class="sub">${t("Changes apply to this export only. Explore and your plate stay as they are.", "Seul cet export change. Le panneau dans Explorer et la planche restent intacts.")}</p>
+ <label>${t("Figure title", "Titre de la figure")}<input type="text" data-print="title" value="${esc(s.title)}" maxlength="100" placeholder="${t("Optional", "Facultatif")}" autocomplete="off"></label>
+ <div class="thirds presets" role="group" aria-label="${t("Print width", "Largeur imprimée")}">
+ ${[90, 135, 180].map((w) => btn("printWidth:" + w, w + " mm", "small")).join("")}</div>
+ <div class="editor-grid">
+ ${field("width_mm", t("Width (mm)", "Largeur (mm)"))}${field("height_mm", t("Height (mm)", "Hauteur (mm)"))}
+ ${field("dpi", t("PNG resolution (dpi)", "Résolution PNG (ppp)"))}
+ <label>${t("Text (pt)", "Texte (pt)")}<input type="number" step="any" data-print="font_pt" value="${esc(s.font_pt)}" placeholder="Auto"></label>
+ </div>
+ <div class="rule fill-setting">
+ <label for="rowFill">${t("Row fill", "Hauteur des traits")}</label><output for="rowFill" id="fillValue"></output>
+ <input id="rowFill" type="range" min="0.2" max="1" step="0.01" value="${s.row_fill}" data-print="row_fill">
+ </div>
+ <div class="thirds inks">${colorField("hp1", "HP1")}${colorField("hp2", "HP2")}${colorField("grey", t("Unphased", "Sans phase"))}</div>
+ <div class="print-checks">${field("grayscale", t("Grayscale", "Niveaux de gris"), "check")}
+ ${field("labels", t("Labels", "Libellés"), "check")}
+ ${field("depth_by_hp", t("Depth by haplotype", "Profondeur par haplotype"), "check")}</div>
+ <div class="rule compact">
+ ${btn("proof", t("Update preview", "Actualiser l’aperçu"), "primary", "check", 'aria-keyshortcuts="Control+Enter"')}
+ ${btn("finishPrint", t("Back to export", "Retour à l’export"), "", "export")}
+ </div></aside>`;
+}
+function refreshPrintControls() {
+    const base = outputs()[output], s = base.printDraft, changed = styleChanged(base);
+    for (const el of $$("[data-do^='printWidth:']"))
+        el.setAttribute("aria-pressed", Number(el.dataset.do.split(":")[1]) === s.width_mm);
+    $("#fillValue").textContent = Math.round(s.row_fill * 100) + "%";
+    for (const el of $$(".inks input")) {
+        el.disabled = s.grayscale;
+        el.nextElementSibling.textContent = el.value.toUpperCase();
+    }
+    $("#pendingPrint").hidden = !changed;
+    const preview = $('[data-do="proof"]'), finish = $('[data-do="finishPrint"]');
+    preview.disabled = !changed;
+    preview.classList.toggle("primary", changed);
+    finish.classList.toggle("primary", !changed);
+    $('[data-do="finishPrint"] span').textContent = changed
+        ? t("Discard pending edits", "Annuler les modifications en attente")
+        : t("Back to export", "Retour à l’export");
+    $('[data-do="resetPrint"]').disabled = !changed && !base.styled;
+}
+async function updatePreview() {
+    const base = outputs()[output];
+    if (!base?.printDraft || !styleChanged(base)) return;
+    const next = await run("restyle", { id: base.id, settings: base.printDraft },
+        t("Preparing the export preview", "Préparation de l’aperçu avant export"));
+    base.styled = next;
+    base.printDraft = printValues(base);
+    lastSaved = null;
+    draw();
+    $("#printPreview").focus({ preventScroll: true });
+    $("#printPreview").scrollIntoView({ block: "nearest" });
+}
+function printPreview(base) {
+    const r = exportCopy(base), p = r.report.preflight, png = p.exports.png;
+    return `<section class="figure card" id="printPreview" tabindex="-1" aria-label="${t("Export preview", "Aperçu avant export")}">
+ <div class="between print-head"><span class="line">${icon("check")}${base.styled ? t("Verified export copy", "Copie d’export vérifiée") : t("Original figure", "Figure d’origine")}</span>
+ <div class="line">${btn("printZoom", "2×", "small", "", `aria-pressed="false" aria-label="${t("Enlarge preview", "Agrandir l’aperçu")}"`)}</div></div>
+ <div class="pending-print" id="pendingPrint" role="status" hidden>${t("Changes pending. This preview still shows the last verified figure.", "Modifications en attente. L’aperçu montre encore la dernière figure vérifiée.")}</div>
+ ${display(r)}
+ <div class="caption between"><b>${p.width_mm} × ${p.height_mm} mm</b><span>PNG · ${png.width_px} × ${png.height_px} px · ${png.dpi} ${t("dpi", "ppp")}</span></div>
+ </section>`;
+}
 function receipt() {
     return lastSaved
         ? `<div class="notice"><b>${t("Saved", "Enregistré")} · ${esc(lastSaved.name)}</b><br>${lastSaved.files.map(esc).join(" · ")}</div>`
@@ -846,12 +938,12 @@ function receipt() {
 function exportsPage() {
     const source = outputs();
     if (!source[output]) output = Object.keys(source).find((k) => source[k]);
-    const r = source[output];
+    const base = source[output], r = exportCopy(base);
     if (!r)
         return jobs.length
             ? btn("nav:studio", t("Compose the plate", "Composer la planche"), "primary", "studio")
             : needPanel();
-    return `<div class="stack"><div class="line">${Object.keys(source)
+    return `<div class="stack"><div class="between"><div class="line">${Object.keys(source)
         .map((k, i) =>
             source[k]
                 ? btn(
@@ -861,15 +953,20 @@ function exportsPage() {
                   )
                 : "",
         )
-        .join("")}</div>${receipt()}
- <div class="grid"><div class="stack"><div class="figure card">${display(r)}</div>${notices(r.report)}
- <details class="card"><summary>${t("Methods", "Méthodes")} · EN</summary><pre>${esc(r.methods)}</pre></details></div><aside class="card stack">
- <h2>${t("Original bundle", "Archive complète")}</h2><p>${t("All three formats, methods and verification files. Keep this folder together for replay.", "Les trois formats, les méthodes et les fichiers de contrôle. Conservez le dossier complet.")}</p>
+        .join("")}</div>${base.job && !base.printDraft ? btn("customize", t("Customize figure", "Personnaliser la figure"), "", "edit") : ""}</div>${receipt()}
+ <div class="grid print-grid"><div class="stack">${base.job ? printPreview(base) : `<div class="figure card">${display(r)}</div>`}${notices(r.report, r.warnings_fr)}
+ <details class="card"><summary>${t("Methods", "Méthodes")} · EN</summary><pre>${esc(r.methods)}</pre></details></div>
+ ${base.printDraft ? printControls(base) : saveControls(base)}</div></div>`;
+}
+function saveControls(base) {
+    return `<aside class="card stack">
+ <h2>${t("Complete bundle", "Archive complète")}</h2><p>${t("All three formats, methods and verification files. Keep this folder together for replay.", "Les trois formats, les méthodes et les fichiers de contrôle. Conservez le dossier complet.")}</p>
  ${btn("archive", t("Save verified bundle", "Enregistrer l’archive vérifiée"), "primary", "export")}
  <div class="rule stack"><h3>${t("Article files", "Fichiers pour l’article")}</h3>
  <div class="line">${["pdf", "svg", "png"].map((k) => `<label class="check"><input type="checkbox" value="${k}" name="formats" ${formats.includes(k) ? "checked" : ""}>${k.toUpperCase()}</label>`).join("")}</div>
  ${btn("article", t("Save selection", "Enregistrer la sélection"))}</div><p class="sub">${t("Files are checked against the engine report at save time. Check labels, coordinates and annotations before sharing.", "Les fichiers sont contrôlés à l’enregistrement. Relisez les libellés, coordonnées et annotations avant tout partage.")}</p>
- </aside></div></div>`;
+ ${base.styled ? btn("resetPrint", t("Restore original figure", "Rétablir la figure d’origine"), "bare", "reset") : ""}
+ </aside>`;
 }
 function modal(title, body, controls) {
     dialog.innerHTML = `<div class="between dialog-head"><h2 id="editorTitle">${esc(title)}</h2>${square("dismissEditor", t("Close", "Fermer"), "close")}</div><div class="dialog-body stack"><div class="notice warn" hidden id="editorError"></div>${body}</div><div class="between dialog-foot">${btn("dismissEditor", t("Close", "Fermer"))}${controls || ""}</div>`;
@@ -1096,7 +1193,7 @@ async function restore(demo) {
 async function save(kind) {
     const revision = kind === "save",
         article = kind === "article";
-    const target = revision ? plate : outputs()[output];
+    const target = revision ? plate : exportCopy(outputs()[output]);
     if (article && !formats.length)
         throw Error(t("Select at least one format.", "Sélectionnez un format."));
     const dest = await choose("output");
@@ -1137,6 +1234,7 @@ function help() {
  <p>${t("Open BAM or CRAM starts a local file dialog. Enter a region with both endpoints included. A missing index is built in temporary storage. Add the reference for base differences. It is required for CRAM. Choose WhatsHap explicitly to reassign reads on a working copy.", "Ouvrir un BAM ou CRAM lance un sélecteur local. Les deux bornes de la région sont incluses. Un index manquant est créé en zone temporaire. Ajoutez la référence pour les différences de bases. Elle est obligatoire pour un CRAM. Sélectionnez WhatsHap pour réassigner les lectures sur une copie de travail.")}</p>
  <p>${t("Run the 64 bp example. Under Evidence search for 57D, then choose Omitted. All four matches remain. Returning to Explore preserves the figure. D marks a deletion, N a reference skip, and dotted lines project unaligned sequence.", "Lancez l’exemple de 64 pb. Dans Lectures, recherchez 57D, puis choisissez Omises. Les quatre résultats restent. Le retour à Explorer préserve la figure. D désigne une délétion, N un saut, les pointillés projettent la séquence non alignée.")}</p>
  <p>${t("Add panels to Studio. Save a private revision to reproduce the plate. In Export save a complete bundle for verification. Keep your inputs, projects and exports on approved local storage.", "Ajoutez vos panneaux au Studio. Enregistrez une révision privée pour reproduire la planche. Dans Export, enregistrez l’archive complète pour la vérification. Conservez les fichiers sur un disque local autorisé.")}</p>
+ <p>${t("In Export, choose Customize figure for panel A or track B. Adjust the print settings, update the preview and return to Export. The saved files use the verified preview.", "Dans Export, choisissez Personnaliser la figure pour le panneau A ou la piste B. Réglez la mise en page, actualisez l’aperçu et revenez à l’export. Les fichiers reprennent l’aperçu vérifié.")}</p>
  <h3>${t("Keyboard", "Clavier")}</h3><p>Alt + 1–6 · ${t("Navigate", "Naviguer")}<br>Ctrl + Enter · ${t("Apply settings", "Appliquer les paramètres")}<br>← → · ${t("Browse matches", "Parcourir les résultats")}<br>+ / − · Zoom</p>
  <div class="notice">${t("Closing or reloading this tab ends the session. An inactive session ends after 30 minutes, with a warning five minutes earlier.", "Fermer ou recharger cet onglet termine la session. Une session inactive se termine après 30 minutes, avec un avertissement cinq minutes avant.")}</div>`,
         btn("clear", t("Clear workspace", "Vider l’espace"), "danger"),
@@ -1191,7 +1289,7 @@ async function action(key) {
                     explore: panel,
                     compare: comparison || panel,
                     studio: plate,
-                    export: outputs()[output] || panel || plate,
+                    export: exportCopy(outputs()[output] || panel || plate),
                 }[k],
                 k,
             );
@@ -1339,10 +1437,44 @@ async function action(key) {
         case "compose":
             return compose();
         case "export":
-            await rpc("check", { id: outputs()[k].id });
+            await rpc("check", { id: exportCopy(outputs()[k]).id });
             output = k;
             lastSaved = null;
             return go("export");
+        case "customize": {
+            const base = outputs()[output];
+            base.printDraft = printValues(base);
+            lastSaved = null;
+            draw();
+            return $('[data-print="title"]').focus();
+        }
+        case "printWidth": {
+            const field = $('[data-print="width_mm"]');
+            field.value = n;
+            field.dispatchEvent(new Event("input", { bubbles: true }));
+            return;
+        }
+        case "printZoom": {
+            const viewport = $("#printPreview .viewport");
+            const enlarged = viewport.classList.toggle("enlarged");
+            $('[data-do="printZoom"]').setAttribute("aria-pressed", enlarged);
+            viewport.scrollLeft = enlarged ? (viewport.scrollWidth - viewport.clientWidth) / 2 : 0;
+            return;
+        }
+        case "proof":
+            return updatePreview();
+        case "resetPrint": {
+            const base = outputs()[output];
+            await rpc("check", { id: base.id });
+            delete base.styled;
+            if (base.printDraft) base.printDraft = printValues(base);
+            lastSaved = null;
+            return draw();
+        }
+        case "finishPrint":
+            delete outputs()[output].printDraft;
+            draw();
+            return $('[data-do="customize"]').focus();
         case "save":
         case "archive":
         case "article":
@@ -1370,6 +1502,13 @@ document.addEventListener("click", (e) => {
 document.addEventListener("input", (e) => {
     const el = e.target;
     if (dialog.contains(el)) touched = true;
+    if (el.dataset.print) {
+        const draft = outputs()[output].printDraft;
+        draft[el.dataset.print] = el.type === "range" ? el.valueAsNumber
+            : el.type === "number" && el.validity.badInput ? null
+            : el.type === "color" ? el.value.toUpperCase() : readValue(el);
+        refreshPrintControls();
+    }
     if (el.id === "contig" && el.value) $("[data-setting=region]").value = el.value;
     if (el.dataset.layout) {
         options[el.dataset.layout] = el.type === "number" && el.validity.badInput ? null : readValue(el);
@@ -1421,7 +1560,8 @@ document.addEventListener("keydown", (e) => {
         alt = e.altKey && !e.ctrlKey && !e.metaKey && !e.getModifierState("AltGraph");
     if (dialog.open) {
         if (e.ctrlKey && e.key === "Enter" && $("[data-do=apply]")) key = "apply";
-    } else if (alt && pages[digit - 1]) key = "nav:" + pages[digit - 1];
+    } else if (e.ctrlKey && e.key === "Enter" && $("#printControls")) key = "proof";
+    else if (alt && pages[digit - 1]) key = "nav:" + pages[digit - 1];
     else if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.target.matches("input,select,textarea")) {
         if (page === "evidence" && inspection) key = { ArrowLeft: "prev", ArrowRight: "next" }[e.key];
         if (page === "explore" && panel)

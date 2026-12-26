@@ -169,6 +169,45 @@ class StudioServiceTest(unittest.TestCase):
         self.engine.close()
         self.rejected("closed", "demo", key="del64")
 
+    def test_export_style_uses_the_rendered_selection_and_cannot_change_filters(self):
+        job = self.call("demo", key="del64")["job"]
+        panel = self.call("render", job=job)
+        key = panel["id"]
+        for change in ({"seed": 3}, {"mapq": 0}, {"region": "syn1:1-2"}, {"bam": "a"}, {"dpi": 0}):
+            self.rejected("invalid", "restyle", id=key, settings=change)
+        changes = dict(title="Synthetic panel", width_mm=135, row_fill=0.65, hp1="#005D8D", dpi=300)
+        proof = self.call("restyle", id=key, settings=changes)
+        self.assertTrue(proof["cached"])
+        self.assertNotEqual(proof["svg"], panel["svg"])
+        self.assertEqual(proof["report"]["analysis"], panel["report"]["analysis"])
+        self.assertEqual(proof["report"]["preflight"]["width_mm"], 135)
+        self.assertEqual(proof["job"]["settings"], {**job["settings"], **changes})
+        self.assertEqual(len(self.call("inspect", id=key)["rows"]), 240)
+        self.rejected("stale", "inspect", id=proof["id"])
+        self.rejected("invalid", "restyle", id=key, settings={"width_mm": 1})
+        saved = self.work / self.call("export", id=proof["id"], output=self.output)["name"]
+        self.assertEqual(verify_bundle(saved)["status"], "matched")
+        self.assertEqual((saved / "figure.svg").read_text(encoding="utf-8"), proof["svg"])
+        self.assertEqual(json.loads((saved / "settings.json").read_text())["title"], changes["title"])
+        # A newer preview retires only its predecessor. Replacing A retires both.
+        next_proof = self.call("restyle", id=key, settings={"grayscale": True})
+        self.rejected("stale", "check", id=proof["id"])
+        self.call("check", id=key)
+        self.call("render", job=job)
+        self.rejected("stale", "export", id=next_proof["id"], output=self.output)
+
+    def test_export_styles_follow_their_own_track(self):
+        a = self.call("render", **self.call("demo", key="del64"))
+        b_job = self.call("demo", key="whatshap")["job"]
+        b = self.call("compare", id=a["id"], job=b_job)
+        first = self.call("restyle", id=a["id"], settings={"width_mm": 135})
+        second = self.call("restyle", id=b["id"], settings={"width_mm": 180})
+        self.assertEqual(second["report"]["analysis"], b["report"]["analysis"])
+        self.call("compare", id=a["id"], job=b_job)
+        self.rejected("stale", "check", id=second["id"])
+        self.call("check", id=first["id"])
+        self.call("check", id=a["id"])
+
     def test_reference_workflow_comparison_and_omissions(self):
         job = self.call("demo", key="del64")["job"]
         self.assertEqual(self.call("contigs", bam=job["bam"]), {"contigs": {"syn1": 6000}})

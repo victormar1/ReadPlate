@@ -25,7 +25,7 @@ from .inspection import InspectionRows, layers
 from .messages import tr
 from .observations import mixed_phase_sets
 from .phasing import haplotag, local_vcf
-from .settings import Settings, region_parts
+from .settings import EXPORT_STYLE, Settings, region_parts
 from .sources import (
     bed_features,
     index_warning,
@@ -43,10 +43,7 @@ PRIVATE = ROOT / ".private"
 
 # Explicitly list rendering-only keys so new scientific options invalidate old
 # analyses without requiring the author to remember to change this list.
-STYLE = frozenset(
-    "width_mm height_mm row_fill dpi hp1 hp2 grey labels depth_scale "
-    "title tick_step clip_after depth_by_hp grayscale depth_max font_pt".split()
-)
+STYLE = EXPORT_STYLE | {"depth_scale", "tick_step", "clip_after", "depth_max"}
 SOURCES = {"bam": "BAM/CRAM", "fasta": "FASTA", "bed": "BED", "vcf": "VCF", "genes": "GTF/GFF3"}
 
 

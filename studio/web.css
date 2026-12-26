@@ -367,6 +367,36 @@ tr:hover td { background: #ffffff07 }
 tr.active { background: #2a331f; box-shadow: inset 2px 0 var(--acid) }
 tr.active button { background: var(--acid); color: var(--base) }
 
+/* Keep the verified print beside the controls. The paper itself is the engine SVG. */
+.print-head { padding: 8px 14px; font-size: 14px }
+.print-head .glyph { color: var(--acid) }
+.print-head button { min-width: 46px; font-family: var(--mono) }
+.pending-print { padding: 8px 14px; border-top: 1px solid var(--line); color: var(--warn); font-size: 13px }
+#printPreview:focus-visible { outline: 2px solid var(--acid); outline-offset: 3px }
+#printPreview .viewport img { min-width: 0 }
+#printPreview .enlarged img { width: 200% }
+#printPreview .caption { font-family: var(--mono); font-size: 12px }
+#printControls { gap: 12px }
+#printControls .thirds, #printControls .editor-grid { gap: 8px }
+#printControls .small { padding-inline: 5px }
+.print-grid button[aria-pressed="true"] { border-color: var(--acid); color: var(--acid); background: #283221 }
+.fill-setting { display: grid; grid-template-columns: 1fr auto; align-items: center }
+.fill-setting output { font: 14px var(--mono); color: var(--acid) }
+.fill-setting input[type="range"] {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 0;
+    min-height: 28px;
+    accent-color: var(--acid);
+    cursor: pointer;
+}
+.inks .hex { font: 12px var(--mono); color: var(--muted) }
+.inks input:disabled { opacity: .4; cursor: default }
+.print-checks { display: flex; flex-wrap: wrap; column-gap: 16px }
+@media (min-width: 881px) and (min-height: 640px) {
+    .print-grid:has(#printControls) > .stack { position: sticky; top: 76px }
+}
+
 /* File selection, layout and dialogs */
 label {
     display: flex;

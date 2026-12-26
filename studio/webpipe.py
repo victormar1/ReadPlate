@@ -42,6 +42,7 @@ FRENCH = {
     "The local engine stopped. Check the installation and retry.": "Le moteur local s’est arrêté. Vérifiez l’installation et réessayez.",
     "The local session is closed.": "La session locale est terminée.",
     "The original SVG has changed.": "Le SVG d’origine a été modifié.",
+    "The export counts changed. Render the original panel again.": "Les décomptes de l’export ont changé. Générez à nouveau le panneau d’origine.",
     "The preview or its files have changed. Render again.": "L’aperçu ou ses fichiers ont été modifiés. Relancez le calcul.",
     "The saved report differs from the engine result.": "Le rapport enregistré diffère du résultat du moteur.",
     "The selected contig differs between the alignment files.": "Le contig sélectionné diffère entre les fichiers d’alignement.",

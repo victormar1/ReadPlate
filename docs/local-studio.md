@@ -55,6 +55,17 @@ Press **Ctrl+Enter** to apply settings. The editor holds a draft until you apply
 
 **Export** distinguishes a complete bundle from article files. Select A, B or the plate. Complete bundles retain the original artwork, report and methods. Article files contain only the selected graphic formats and applicable legend. Neither choice replaces a private project revision. Inspect the final files for identifying content.
 
+## Customize a figure before export
+
+1. In **Export**, select **Panel A** or **Track B** and choose **Customize figure**. Each track keeps its own export copy. To change a multi-panel layout, use **Studio** and compose the plate again.
+2. Choose 90, 135 or 180 mm, or enter a width and height in millimetres. Set the PNG resolution, adjust type size or leave it on **Auto**, and change row fill, colours, labels or depth by haplotype. Use a short title without identifying details.
+3. Choose **Update preview** or press **Ctrl+Enter**. While changes are pending, the left side shows the last verified figure. If the new settings fail or you cancel, the previous preview stays available. **Discard pending edits** returns to that version.
+4. Inspect the new SVG and warnings. **2×** enlarges the view only. The footer gives the physical dimensions and actual PNG pixel count. Choose **Back to export** and save the complete bundle or the selected article files.
+
+The engine reuses the analysis when it is still in memory. It checks counts and the depth, mismatch and sampling tables against the source before accepting a new preview. The SVG you save is the engine file shown on screen. The PDF, PNG, methods and settings come from that same render.
+
+**Restore original figure** returns to the source panel. Explore, Evidence, Compare and the plate keep their original settings. Replacing the source panel clears its export copy. Save a bundle before replacing the panel or ending the session if you want to keep those settings.
+
 ## Stop, recover or switch interfaces
 
 Use **Alt+1** through **Alt+6** to switch between Home, Explore, Evidence, Compare, Studio and Export. The number row works without **Shift** on AZERTY keyboards. **Quick guide** includes **Clear workspace**. Clearing discards the session's active bindings and unsaved work. Saved exports and revisions remain.

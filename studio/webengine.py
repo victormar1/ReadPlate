@@ -14,10 +14,17 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from readplate.audit import file_digest, verify_bundle
-from readplate.settings import region_parts
+from readplate.settings import EXPORT_STYLE, region_parts
 from studio import projects, webpipe
 from studio.webfiles import Bindings, SessionFolder, invalid, layout, snapshot, stale
 from studio.webpipe import WebError, Worker, cancelled
+
+# Keep at most one export copy per single-panel result. A comparison also
+# depends on A, so retiring A retires both copies in the same operation.
+DEPENDENTS = {
+    "panel": ("comparison", "print_panel", "print_comparison"),
+    "comparison": ("print_comparison",),
+}
 
 
 @dataclass
@@ -141,6 +148,7 @@ class WebEngine:
                 "open": self._files.open,
                 "contigs": self._contigs,
                 "render": self._render,
+                "restyle": self._restyle,
                 "inspect": self._inspect,
                 "check": self._check,
                 "compare": self._compare,
@@ -184,14 +192,13 @@ class WebEngine:
             if proof and proof.folder.name == id:
                 try:
                     proof.verify()
-                    if slot == "comparison":
-                        self._current(self._proofs["panel"].folder.name, "panel")
+                    parent = "panel" if slot == "comparison" else slot.removeprefix("print_")
+                    if parent != slot:
+                        self._current(self._proofs[parent].folder.name, parent)
                 except WebError:
                     # Once drift is observed, removing a changed sidecar must not
                     # resurrect the old result. A comparison depends on its parent.
-                    self._forget(slot)
-                    if slot == "panel":
-                        self._forget("comparison")
+                    self._forget(slot, *DEPENDENTS.get(slot, ()))
                     raise
                 return proof
         raise stale()
@@ -202,7 +209,7 @@ class WebEngine:
 
     def _accept(self, slot, proof):
         """Replace the previous result, but only when the new one is complete and wanted."""
-        replaced = (slot, "comparison") if slot == "panel" else (slot,)
+        replaced = (slot, *DEPENDENTS.get(slot, ()))
         with self._gate:
             self._abort_if_requested()
             self._busy = False  # Too late to cancel.
@@ -236,6 +243,16 @@ class WebEngine:
                 svg=svg.decode("utf-8"),
                 methods=(dest / "methods.txt").read_text(encoding="utf-8"),
             )
+            # Keep reports and article text in English. Translate warnings only
+            # for the local view, including when switching languages later.
+            report = data["report"]
+            preflight = report.get("preflight", {})
+            warnings = [
+                *report.get("warnings", []),
+                *preflight.get("warnings", []),
+                preflight.get("phase_note"),
+            ]
+            data["warnings_fr"] = {w: webpipe.french(w) for w in warnings if isinstance(w, str) and w}
             if proof.plate:
                 data.update(
                     jobs=[self._files.encode(j) for j in jobs],
@@ -247,8 +264,10 @@ class WebEngine:
                     next(table)
                     depth = [int(line.rsplit("\t", 1)[1]) for line in table]
                 data.update(job=self._files.encode(jobs[0]), depth=depth)
+                if slot != "comparison":
+                    data["cached"] = reply["cached"]
                 if slot == "panel":
-                    data.update(rows=reply["rows"], cached=reply["cached"])
+                    data["rows"] = reply["rows"]
             if check is not None:
                 check(data["report"])
             proof.verify()
@@ -260,6 +279,30 @@ class WebEngine:
 
     def _render(self, job):
         return self._build("panel", [self._files.decode(job)])
+
+    def _restyle(self, id, settings):
+        """Render a verified copy, keeping the source panel and comparison available."""
+        if not isinstance(settings, dict) or settings.keys() - EXPORT_STYLE:
+            raise invalid()
+        source = self._current(id, "panel", "comparison")
+        base = source.jobs[0]
+        try:
+            job = projects.checked_job({**base, "settings": {**base["settings"], **settings}})
+        except ValueError as exc:
+            raise WebError("invalid", str(exc)) from None
+
+        def unchanged(report):
+            self._current(id, source.slot)
+            original = json.loads(source.manifest.read_text(encoding="utf-8"))
+            tables = ("depth.tsv", "sampling.tsv", "mismatches.tsv")
+            before, after = (r["preflight"]["support_sha256"] for r in (original, report))
+            if any(before[k] != after[k] for k in tables) or any(
+                original[k] != report[k]
+                for k in ("analysis", "available", "shown", "excluded", "sampled_events")
+            ):
+                raise WebError("integrity", "The export counts changed. Render the original panel again.")
+
+        return self._build("print_" + source.slot, [job], check=unchanged)
 
     def _compose(self, jobs, options=None):
         if not isinstance(jobs, list) or not 1 <= len(jobs) <= 26:
@@ -289,7 +332,7 @@ class WebEngine:
         if len(shown) != len(panel.rows) or any(
             row != {key: shown.get(row["index"], {}).get(key) for key in row} for row in panel.rows
         ):
-            self._forget("panel", "comparison")
+            self._forget("panel", *DEPENDENTS["panel"])
             raise stale()
         return dict(rows=result["rows"], report=result["report"])
 
