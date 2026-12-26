@@ -17,6 +17,17 @@ In the [synthetic 64 bp panel](../examples/del64/figure.pdf), the dashed guides 
 
 The short blue lines extending into the marked interval are aligned bases. Each gap starts and ends where that alignment's CIGAR places it. ReadPlate leaves the boundaries as observed even when they differ from the guides. The [depth table](../examples/del64/depth.tsv) includes the rows left out of the picture. Changing the seed can alter which rows are visible while preserving this table.
 
+### Which number belongs in a caption?
+
+| Stage | Field | Meaning in this example |
+| --- | --- | --- |
+| Regional survey | `report.deletions[0].alignments` | 120 alignments in a cluster of overlapping deletions. The representative boundaries occur on 78 (`same_boundaries`). |
+| Rendered target | `summary.target.HP1.matching` divided by `summary.target.HP1.overlapping` | 78 of 120 HP1 alignments match the target with the default exact-boundary rule. |
+| Drawing | `analysis.target.shown_by_hp["1"].exact` | 32 of 45 displayed HP1 rows have the exact deletion. |
+| Sampling audit | `analysis.sampling.flags` and `sampling.tsv` | All four HP1 rows with `57D` at 1157–1213 are absent from this selection. |
+
+Use the rendered target for the caption. The [survey](cli.md#look-before-drawing) proposes boundaries and can use split segments. In the compact answer, `matching` can also include near or joined matches when those modes apply. Use the full target breakdown for an exact-only claim. Where phase blocks are independent, report counts within each block.
+
 ## Coordinates and inputs
 
 | Input or result | Convention |
@@ -43,6 +54,8 @@ The analysis uses decoded records. CRAM may reconstruct CIGAR matches without th
 2. **Count depth.** At each reference base, count `M`, `=` and `X` across all eligible alignments before sampling. The depth calculation ignores base quality. Reference skips, deletions, clips and insertions contribute zero. A record spanning a window via a skip or deletion can count as available with no aligned base there.
 3. **Choose display rows.** Rank independently within HP1, HP2 and unassigned by ascending SHA-256 digest of the UTF-8 string made from decimal seed, RG (empty if absent), query name and decimal `FLAG & 192`, separated by NUL bytes. File order breaks ties and supplies an ordinal for a missing query name. Allele, CIGAR, bases, span and position do not enter the ranking. The default cap is 45 per HP. The automatic unassigned cap is 10 if at least 20 eligible alignments have HP1 or HP2, otherwise twice `per_hp`. These caps make row proportions unsuitable for estimating allele fractions.
 4. **Draw the selection.** The renderer groups the selected rows by phase set and retains the HP ordering within each set. Selection is capped by HP across the window, so a small phase set can be absent from the sample. A linked zoom clips the same rows to a smaller interval. Some rows may be empty in the zoom. Analysis counts and TSV files still refer to the parent window.
+
+**Print settings.** Changing dimensions, resolution, row fill, text or palette in [Local Studio's export editor](local-studio.md#customize-a-figure-before-export) preserves the selection. The engine checks the analysis and the three TSVs before accepting a preview. Zooming the browser viewport only changes magnification. A linked detail retains the parent sample, whereas an independent region starts a fresh selection.
 
 **All eligible rows.** `--all-reads` preserves eligibility, depth and ordering and draws every eligible row. The renderer stops above 500 rows in either HP group or 1,000 unassigned rows. A full view can still contain hidden marks, overlapping features and empty rows in linked details. Check the settings and final size.
 

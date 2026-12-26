@@ -5,6 +5,7 @@ ReadPlate counts eligible alignments, selects rows for display and draws those r
 | Question | Where to check |
 | --- | --- |
 | Did sampling leave out an event? | Compare [eligible and displayed rows](#compare-the-selected-and-eligible-rows) and read the [sampling alerts](#read-the-sampling-alerts). |
+| Did a print change preserve the counts? | [Check a customized panel](#check-a-customized-panel) against the three original TSVs and the analysis. |
 | Are the selected blocks in the right place? | Include SVG and inspect the [geometry checks](#what-export-checks-cover). |
 | Do the saved files still match their reports? | [Verify the complete export](#verify-a-saved-export) against a trusted record. |
 | How closely do the figures match independent counts? | [Replay the synthetic cases](#replay-the-synthetic-cases), [compare public DNA and RNA](#public-long-read-atlas) or examine the [HG002 benchmarks](#public-hg002-validation). |
@@ -47,9 +48,22 @@ The [single-panel table](../examples/del64/sampling.tsv) lists every detected al
 
 Thresholds, geometry and row sampling are separate checks. Insertions and soft clips below the configured length are outside the sampling screen. The audit checks row selection even when the corresponding marks are hidden. If an event matters, inspect all eligible rows, keep the preselected seed and report the full counts. Display fractions cannot establish an allele frequency.
 
+## Check a customized panel
+
+In Local Studio, save the original **Panel A** bundle and then [customize it](local-studio.md#customize-a-figure-before-export). Save the accepted preview in a second folder. For a command-line equivalent, follow the [135 mm recipe](cli.md#fit-a-journal-column).
+
+1. Compare eligible, displayed and excluded counts and the target breakdown. In `del64` the wider print layout still shows 90 of 240 alignments, including 32 of 78 exact HP1 matches.
+2. Compare `depth.tsv`, `mismatches.tsv` and `sampling.tsv` byte for byte. The engine checks these tables and the underlying counts before accepting an export preview. The illustrated 135 mm example preserves the original 118 alerts.
+3. [Verify each complete folder](#verify-a-saved-export) against its own trusted report. Changing print size can change all three graphics and their hashes. Check the physical dimensions and legibility at final size.
+4. Save the panel's own settings for replay. A plate revision preserves the plate jobs independently of the two panel export copies.
+
+The [engine tests](../tests/test_webengine.py) cover selection, filters, source changes and independent A/B settings. The [browser workflow](../tests/web_flow.cjs) exercises the preview and save controls.
+
 ## What export checks cover
 
 When a regular alignment panel or plate includes SVG, ReadPlate reads the finished SVG and independently projects the selected rows into the plotted window. It checks each continuous aligned rectangle by HP and row, including its height and endpoints. Adjacent aligned operations share a rectangle. Real deletion gaps remain empty between blocks. The check also covers N bridges, projected soft clip endpoints, clipping rectangles, and the depth outline and filled areas, including stacked depth by HP. Depth uses all eligible alignments before sampling. Linked details retain their parent row positions, including blank rows. A mismatch stops the export before the staged files are published.
+
+The check distinguishes dashed links between split segments (`split_links`) from segment end marks (`segment_ends`). These marks add no depth. For a linked partner window, check the geometry of both windows.
 
 Find the evidence in `report.json → preflight.fidelity`, `plate.json → panels[i].fidelity` and `panels.json → [i].preflight.fidelity`. Each verified entry records the SHA-256 of the entire SVG, row and block counts, skips, projected clips, depth span and drawing tolerances in points. The default tolerance is 0.000003 pt. The horizontal check allows additional floating-point rounding at large reference coordinates. A plate exported without SVG records `not_checked` with reason `svg_not_requested`.
 
@@ -65,7 +79,7 @@ Keep the complete, original export directory and a trusted copy of its reports. 
 
 The command verifies the recorded SHA-256 digests and checks group counts, regions and depth spans. It requires no BAM or reference and exits nonzero on a mismatch. A matching result establishes consistency with those reports. It cannot authenticate coordinated replacement of a bundle and its reports. Matching a PDF or PNG digest does not assess the accuracy of its content. It cannot repeat the geometry check or establish which input produced the figure. To repeat the geometry check, render from the preserved inputs and recipe.
 
-For this example, expect `report.status` to be `matched`, with 90 displayed rows, 201 aligned blocks and 360 depth positions. A plate exported without SVG can pass a digest check without a geometric audit. Keep artwork edits in a separate file. Even a formatting-only SVG change can alter the digest.
+For this example, expect `ok: true`, `report.status` equal to `matched` and an empty `report.unverified_formats` list. The saved `preflight.fidelity.status` in `report.json` is `verified`, with 90 displayed rows, 201 aligned blocks and 360 depth positions. A plate exported without SVG can pass a digest check without a geometric audit. Keep artwork edits in a separate file. Even a formatting-only SVG change can alter the digest.
 
 ## Replay the synthetic cases
 
@@ -75,7 +89,7 @@ Run these commands from a [configured Linux or WSL checkout](installation.md#lin
 .venv/bin/python -m readplate --diagnose --json
 .venv/bin/python -m readplate --verify examples/del64 --json
 .venv/bin/python -m unittest discover -s tests -q
-.venv/bin/python -m readplate --compose examples/plate.json --out results/verification
+.venv/bin/python -m readplate --compose examples/plate.json --out results/verification --json
 .venv/bin/python -m readplate --verify results/verification --json
 ~~~
 
@@ -134,7 +148,7 @@ In the 80 Vienna panels, **49 had no exact match** to the target CIGAR operation
 
 Sampling raised **5,382 alerts across 18 panels**. An alert can concern any screened event in the panel. In the second RPS24 replicate, 90 of 6,201 eligible alignments were drawn. Of those 90 rows, 88 contained at least one reference skip and produced 112 bridges. These quantities describe different things. No isoform assignment or variant calling was performed.
 
-The [split-read comparison](https://github.com/victormar1/ReadPlate/blob/main/validation/atlas/split.pdf) checks depth again with supplementary records included and verifies that the number of dashed links equals the displayed split count. It does not independently establish whether segments should be joined. See [split-read rules](methods.md#split-reads).
+In the [split-read comparison](https://github.com/victormar1/ReadPlate/blob/main/validation/atlas/split.pdf), the archived panel D shows ten links. Since 0.4.0, replaying D retains those ten links and adds one between parts of a read. The check distinguishes **eleven dashed links** and **six segment ends** in the replay. Peak depth remains 45×. The replay also checks depth with supplementary records included. These checks confirm how the selected records were drawn. Whether those segments belong together depends on the [split-read rules](methods.md#split-reads). See the [archived results and replay notes](https://github.com/victormar1/ReadPlate/blob/main/validation/atlas/README.md).
 
 [Replay the atlas outside the checkout](https://github.com/victormar1/ReadPlate/tree/main/validation/atlas#replay-the-atlas) · [Citations and reuse terms](https://github.com/victormar1/ReadPlate/tree/main/validation/atlas#sources-and-reuse)
 

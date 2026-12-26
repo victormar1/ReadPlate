@@ -1,6 +1,6 @@
-# Additional BAM tracks
+# Additional BAM and CRAM tracks
 
-This separate figure summarizes three observations from a coordinate-sorted BAM. It draws supported reference skips, reciprocal primary and supplementary segment pairs, and explicit base modification entries. Empty tracks are omitted. If all three are empty, the figure records that no observations could be displayed.
+This separate figure summarizes three observations from a coordinate-sorted BAM or CRAM. It draws supported reference skips, reciprocal primary and supplementary segment pairs, and explicit base modification entries. Empty tracks are omitted. If all three are empty, the figure records that no observations could be displayed.
 
 [Standard panel methods](methods.md) · [Command-line guide](cli.md) · [Synthetic regression tests](../tests/test_special.py)
 
@@ -9,18 +9,22 @@ This separate figure summarizes three observations from a coordinate-sorted BAM.
 In the desktop app, choose **Analyze → Try the three-track demo**. To keep the output, run the following command from the project directory and choose a new destination.
 
 ~~~powershell
-.\ReadPlate.cmd --demo-tracks --out results\synthetic-tracks
+.\ReadPlate.cmd --demo-tracks --out results/synthetic-tracks --json
 ~~~
 
 The fixture is generated locally in temporary storage. Expect 17 eligible primary alignments, four distinct supported skip intervals, one reciprocal segment pair and six modification groups. The fixture deliberately includes malformed tags and unmatched segments to exercise warnings.
 
 Use `--special --bam PATH --region CONTIG:START-END` for BAM or `--special --cram PATH --fasta REFERENCE --region CONTIG:START-END` for CRAM. Optional controls are `--mapq` (20), `--min-ml` (128), `--dpi` (600) and `--out`. The result includes vector `figure.pdf` and `figure.svg`, raster `figure.png`, all aggregates in `report.json` and an English `methods.txt`.
 
+For a CRAM, keep the matching CRAI beside the alignment file and supply the original local FASTA. See [CRAM reference checks](cli.md#read-a-cram-directly).
+
+**Keep all five files.** This view has its own aggregate report. The regular panel's sampling tables, SVG geometry audit and `--verify` workflow do not apply. Preserve the command and input versions and check all three formats at their intended size.
+
 ## Which records enter this figure?
 
-The region is 1-based inclusive and can cover up to 100,000 bases. ReadPlate creates a temporary BAM index if needed. The analysis uses all mapped, non-secondary records with a CIGAR that pass the MAPQ threshold. Flagged duplicates, QC failures and MAPQ 255 (unavailable) remain eligible. Only the segment-pair track uses supplementary records.
+The region is 1-based inclusive and can cover up to 100,000 bases. The installed engine can build a missing alignment index in temporary storage. The analysis uses all mapped, non-secondary records with a CIGAR that pass the MAPQ threshold. Flagged duplicates, QC failures and MAPQ 255 (unavailable) remain eligible. Only the segment-pair track uses supplementary records.
 
-Supply a single-sample BAM. Multiple known sample names in the eligible records trigger an error. Missing read groups can conceal a mixture. The report omits read and sample identifiers. Contig names, coordinates and aggregate counts can still be sensitive.
+Supply a single-sample alignment file. Multiple known sample names in the eligible records trigger an error. Missing read groups can conceal a mixture. The report omits read and sample identifiers. Contig names, coordinates and aggregate counts can still be sensitive.
 
 ## Read the tracks
 

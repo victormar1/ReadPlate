@@ -2,9 +2,9 @@
 
 The CLI is optional. We recommend it for manuscript figures, repeated analyses and pipelines. [Desktop](../Guide.txt) and [Local Studio](local-studio.md) can also save a private revision that you can [replay here](#replay-a-studio-revision).
 
-Run the examples from the ReadPlate directory after [installation](installation.md). They use only the [synthetic fixtures](../examples/data). In PowerShell, `.\ReadPlate.cmd` launches the desktop without arguments and runs the CLI with arguments. On Linux or in WSL, use `.venv/bin/python -m readplate` and forward slashes.
+Run the examples from the ReadPlate directory after [installation](installation.md). Paths starting with `examples/` refer to the [included synthetic fixtures](../examples/data). Paths under `data/` are placeholders for your own files. Keep real inputs and outputs on private storage outside the checkout. In PowerShell, `.\ReadPlate.cmd` launches the desktop without arguments and runs the CLI with arguments. On Linux or in WSL, use `.venv/bin/python -m readplate` and forward slashes.
 
-[Counting rules](methods.md) · [Sampling alerts](validation.md#read-the-sampling-alerts) · [Additional tracks](special.md) · [Plate recipe](../examples/plate.json) · [Batch template](../examples/batch.tsv)
+[Journal layout](#fit-a-journal-column) · [Read the JSON answer](#read-the-json-answer) · [Counting rules](methods.md) · [Sampling alerts](validation.md#read-the-sampling-alerts) · [Additional tracks](special.md) · [Plate recipe](../examples/plate.json) · [Batch template](../examples/batch.tsv)
 
 ## Render, replay and verify
 
@@ -13,18 +13,18 @@ Choose one shell. Start with two unused output directories. The second command r
 **Windows PowerShell**
 
 ~~~powershell
-.\ReadPlate.cmd --demo del64 --out results/original
-.\ReadPlate.cmd --config results/original/settings.json --bam examples/data/demo.bam --fasta examples/data/reference.fa --bed examples/data/exons.bed --out results/replay
+.\ReadPlate.cmd --demo del64 --out results/original --brief --json
+.\ReadPlate.cmd --config results/original/settings.json --bam examples/data/demo.bam --fasta examples/data/reference.fa --bed examples/data/exons.bed --out results/replay --brief --json
 .\ReadPlate.cmd --verify results/replay --json
 ~~~
 
 **Linux or WSL**
 
 ~~~bash
-.venv/bin/python -m readplate --demo del64 --out results/original
+.venv/bin/python -m readplate --demo del64 --out results/original --brief --json
 .venv/bin/python -m readplate --config results/original/settings.json \
   --bam examples/data/demo.bam --fasta examples/data/reference.fa \
-  --bed examples/data/exons.bed --out results/replay
+  --bed examples/data/exons.bed --out results/replay --brief --json
 .venv/bin/python -m readplate --verify results/replay --json
 ~~~
 
@@ -43,13 +43,12 @@ A successful diagnostic returns `ok: true` with `report.render`, `report.cram` a
 ## Verify an existing export
 
 ~~~powershell
-.\ReadPlate.cmd --verify examples\del64
-.\ReadPlate.cmd --verify examples\del64 --json
+.\ReadPlate.cmd --verify examples/del64 --json
 ~~~
 
 Give `--verify` a complete, trusted panel or plate directory. ReadPlate checks SHA-256 hashes for the requested graphics, legend and supporting files against the report. It also checks the consistency of panel counts without opening the sources. Check `unverified_formats` for any graphics without a recorded hash. A mismatch returns a nonzero exit code. Keep edited artwork separately. To repeat the geometry checks against the analysis, render a fresh export from your inputs. See [verification limits](validation.md#verify-a-saved-export).
 
-For `examples\del64`, expect `ok` to be true and `report.status` to be `matched`. The first entry in `report.panels` summarizes 90 displayed rows out of 240 eligible alignments, 201 aligned blocks and 360 depth positions. The 118 sampling alerts include 112 omitted patterns supported by a single row. The SVG matches the selected rows.
+For `examples/del64`, expect `ok` to be true and `report.status` to be `matched`. The first entry in `report.panels` summarizes 90 displayed rows out of 240 eligible alignments, 201 aligned blocks and 360 depth positions. The 118 sampling alerts include 112 omitted patterns supported by a single row. The SVG matches the selected rows.
 
 ## Read a CRAM directly
 
@@ -71,31 +70,42 @@ A full CRAM report records `alignment_format`, `bam_index` (the CRAI status), `f
 ## Look before drawing
 
 ~~~powershell
-.\ReadPlate.cmd --inspect --bam examples\data\demo.bam
-.\ReadPlate.cmd --inspect --bam examples\data\demo.bam --region syn1:1001-1360
+.\ReadPlate.cmd --inspect --bam examples/data/demo.bam --json
+.\ReadPlate.cmd --inspect --bam examples/data/demo.bam --region syn1:1001-1360 --json
 ~~~
 
-`--inspect` draws nothing and saves nothing. With a BAM or CRAM alone, it lists the first 100 contigs and says whether an index exists. It names the assembly if chromosome 1 has the length used in GRCh38, GRCh37, T2T-CHM13v2.0, GRCm39 or GRCm38.
+`--inspect` draws nothing and writes no export. Without a region, inspect `report.contigs` for the first 100 names in JSON (30 in the text preview) and check the index status. `report.assembly` uses the length of chromosome 1 as a hint for GRCh38, GRCh37, T2T-CHM13v2.0, GRCm39 or GRCm38. It is null for `syn1`. Confirm the assembly from the source records.
 
 With a region, it also counts the eligible alignments of each group and lists the deletions of 20 bp or more seen on at least two alignments. It considers D operations and the gaps between [split segments](methods.md#split-reads). Deletions that overlap by more than half of both lengths are listed together under their most frequent boundaries.
 
-It then lists the other [structural events](methods.md#structural-events) seen on at least two reads: inversions, tandem duplications, insertions of 20 bp or more, translocations and deletions that lead out of the window. The SA tag of each read tells where its other segments align, so an event is listed even when its second breakpoint lies far away or on another contig. Each entry ends with the options that draw it, including the linked window when one is needed. Reads that fold back at one place leave no interval to mark, so a warning names them instead. The list describes the reads. It is not a variant call.
+It then lists the other [structural events](methods.md#structural-events) seen on at least two reads: inversions, tandem duplications, insertions of 20 bp or more, translocations and deletions that lead out of the window. The SA tag of each read tells where its other segments align, so an event is listed even when its second breakpoint lies far away or on another contig. Each entry ends with the options that draw it, including the linked window when one is needed. Reads that fold back at one place leave no interval to mark, so a warning names them instead. These are observations from the alignments. Inspection does not call variants.
+
+**Read the first suggestion for the synthetic BAM.** The top entry in `report.deletions` groups 120 alignments. Of these, 78 have the most frequent pair of boundaries (`same_boundaries`). The entry's `options` give `--region syn1:1001-1360 --deletion 1157-1220`. To reproduce the target counts, run the following commands.
+
+~~~powershell
+.\ReadPlate.cmd --bam examples/data/demo.bam --region syn1:1001-1360 --deletion 1157-1220 --out results/target --brief --json
+.\ReadPlate.cmd --verify results/target --json
+~~~
+
+With the default filters, `summary.target.HP1` gives 78 matching and 42 other deletions among 120 overlaps. Only 32 of those 78 exact matches appear in the drawing. Use the [rendered panel's counts](methods.md#a-worked-example) for a caption.
+
+Each list (`report.deletions` and `report.events`) contains up to ten entries. Check `deletions_omitted`, `events_omitted` and `warnings` in `report` before treating a list as complete. An empty list can reflect the survey thresholds or the boundaries of the window.
 
 `--mapq` and the `--exclude-*` filters apply here as they do to a figure. If no supplementary alignments pass those filters, inspection reuses the primary analysis. It still checks SA tags for links to other windows. At high depth, the warning about shared clipped ends uses a histogram of positions. Every eligible occurrence contributes to the count.
 
 ## Render a panel
 
 ~~~powershell
-.\ReadPlate.cmd --demo del64 --out results\panel-A
-.\ReadPlate.cmd --demo del4 --zoom syn1:3040-3070
-.\ReadPlate.cmd --demo clips --per-hp 30 --depth-by-hp --depth-scale
-.\ReadPlate.cmd --bam examples\data\demo.bam --region syn1:1001-1360
+.\ReadPlate.cmd --demo del64 --out results/panel-A --brief --json
+.\ReadPlate.cmd --demo del4 --zoom syn1:3040-3070 --brief --json
+.\ReadPlate.cmd --demo clips --per-hp 30 --depth-by-hp --depth-scale --brief --json
+.\ReadPlate.cmd --bam examples/data/demo.bam --region syn1:1001-1360 --brief --json
 ~~~
 
 For a region with annotations, deletion support and base observations, run the following command.
 
 ~~~powershell
-.\ReadPlate.cmd --bam examples\data\demo.bam --fasta examples\data\reference.fa --bed examples\data\exons.bed --region syn1:1001-1360 --deletion 1157-1220 --anchor 5 --tolerance 2 --probes "1120,1190,1300" --title "Synthetic deletion"
+.\ReadPlate.cmd --bam examples/data/demo.bam --fasta examples/data/reference.fa --bed examples/data/exons.bed --region syn1:1001-1360 --deletion 1157-1220 --anchor 5 --tolerance 2 --probes "1120,1190,1300" --title "Synthetic deletion" --brief --json
 ~~~
 
 ### Mark an inversion, a duplication, an insertion or a translocation
@@ -103,15 +113,15 @@ For a region with annotations, deletion support and base observations, run the f
 Mark one event per panel. The counts per haplotype follow [these rules](methods.md#structural-events).
 
 ~~~powershell
-.\ReadPlate.cmd --bam D:/reads.bam --region chr2:1000001-1012000 --inversion 1004001-1008000 --out results\inversion
-.\ReadPlate.cmd --bam D:/reads.bam --region chr2:1000001-1012000 --duplication 1004001-1008000 --out results\duplication
-.\ReadPlate.cmd --bam D:/reads.bam --region chr2:1000001-1004000 --insertion 1002000:320 --tolerance 10 --out results\insertion
+.\ReadPlate.cmd --bam "data/reads.bam" --region chr2:1000001-1012000 --inversion 1004001-1008000 --out results/inversion --brief --json
+.\ReadPlate.cmd --bam "data/reads.bam" --region chr2:1000001-1012000 --duplication 1004001-1008000 --out results/duplication --brief --json
+.\ReadPlate.cmd --bam "data/reads.bam" --region chr2:1000001-1004000 --insertion 1002000:320 --tolerance 10 --out results/insertion --brief --json
 ~~~
 
 For breakpoints on two contigs, or too far apart for one window, add the second window with `--partner`. The same reads keep the same rows in both.
 
 ~~~powershell
-.\ReadPlate.cmd --bam D:/reads.bam --genes D:/genes.gtf.gz --region chr2:1000001-1008000 --partner chr5:2000001-2008000 --translocation "1004000,2003500" --out results\translocation
+.\ReadPlate.cmd --bam "data/reads.bam" --genes "data/genes.gtf.gz" --region chr2:1000001-1008000 --partner chr5:2000001-2008000 --translocation "1004000,2003500" --out results/translocation --brief --json
 ~~~
 
 `--genes` draws the gene models of each window from a GTF or GFF3 of the same assembly. Choose them with `--transcripts "GENE1,GENE2"`.
@@ -153,21 +163,36 @@ Compare `summary.shown` with `summary.eligible`. The two panels contain 90 and 2
 | `--min-clip`, `--min-ins`, `--clip-after` | Show terminal soft clips from 30 bp and insertions from 5 bp. An optional guide marks the boundary after a specified base. |
 | `--zoom` | Subregion on the same contig. Rows and analysis counts come from the parent region. A row can have no aligned bases in the detail. |
 | `--depth-by-hp`, `--depth-scale`, `--depth-max` | Stack groups, display the scale or set a ceiling. A ceiling below the observed peak is rejected. |
-| `--width-mm`, `--height-mm`, `--dpi` | Defaults of 90 × 44.5 mm and 600 dpi. The PNG is limited to 45 million pixels per panel. |
-| `--row-fill`, `--font-pt`, `--tick-step` | Relative row height (default 0.8), font size in points and axis interval in bases. |
+| `--width-mm`, `--height-mm`, `--dpi` | Default 90 × 44.5 mm at 600 dpi. Width 55–250 mm, height 30–160 mm and 150–1,200 dpi, subject to a 45 million pixel limit per panel. |
+| `--row-fill`, `--font-pt`, `--tick-step` | Relative row height 0.2–1 (default 0.8), automatic type size unless set to 4–12 pt, and axis interval in bases. |
 | `--hp1`, `--hp2`, `--grey`, `--grayscale` | Quote colors such as `"#1F77B4"`. In grayscale, use the base tables to distinguish substitutions. |
 
 Use `--no-clips`, `--no-insertions`, `--no-mismatches` or `--no-labels` to disable individual layers. See [settings.py](../readplate/settings.py) for all field names, types and bounds.
 
+### Fit a journal column
+
+This recipe uses the same synthetic inputs and row selection as `del64`. It sets a 135 × 52 mm panel, fills 85% of each row, darkens HP1 and stacks depth by group. Quote hex colours in both shells.
+
+~~~powershell
+.\ReadPlate.cmd --demo del64 --width-mm 135 --height-mm 52 --dpi 600 --row-fill 0.85 --hp1 "#16558A" --depth-by-hp --title "Synthetic deletion" --out results/journal --brief --json
+.\ReadPlate.cmd --verify results/journal --json
+.\ReadPlate.cmd --config results/journal/settings.json --bam examples/data/demo.bam --fasta examples/data/reference.fa --bed examples/data/exons.bed --out results/journal-replay --brief --json
+.\ReadPlate.cmd --verify results/journal-replay --json
+~~~
+
+Expect 90 of 240 rows, 201 aligned blocks and 360 depth positions in both verification results. Open the PDF at final size. Compare `depth.tsv`, `mismatches.tsv` and `sampling.tsv` with the default panel to check that the layout change preserved the evidence. Replaying a customized [Local Studio](local-studio.md#customize-a-figure-before-export) export follows the same steps. Use its saved `settings.json` and the inputs for that panel.
+
 ### Reuse a configuration
 
 ~~~powershell
-.\ReadPlate.cmd --config examples\del64\settings.json --bam examples\data\demo.bam --fasta examples\data\reference.fa --bed examples\data\exons.bed --width-mm 88 --font-pt 6 --dpi 600
+.\ReadPlate.cmd --config examples/del64/settings.json --bam examples/data/demo.bam --fasta examples/data/reference.fa --bed examples/data/exons.bed --width-mm 88 --font-pt 6 --dpi 600 --brief --json
 ~~~
 
 `settings.json` includes the region and its guides. Supply source paths again. If changing regions, remove or update any target, probes and clip guide in a private copy of the preset. Supply a linked zoom separately. Explicit flags override preset values. JSON uses underscores where CLI names use hyphens, as in `depth_by_hp` and `--depth-by-hp`. A demo accepts setting overrides but cannot be combined with `--config` or input files.
 
 ### Files to keep
+
+A standard single-panel bundle contains **nine files**. Keep the originals in one folder for `--verify`. `--brief` changes only the answer printed to the terminal. It leaves all nine files in place.
 
 | Panel output | Use |
 |---|---|
@@ -180,9 +205,9 @@ Use `--no-clips`, `--no-insertions`, `--no-mismatches` or `--no-labels` to disab
 ## Distinguish annotation from assignment
 
 ~~~powershell
-.\ReadPlate.cmd --demo unphased
-.\ReadPlate.cmd --demo whatshap
-.\ReadPlate.cmd --bam examples\data\untagged.bam --region syn1:1001-1360 --phase whatshap --fasta examples\data\reference.fa --vcf examples\data\variants.vcf --no-annotate-vcf
+.\ReadPlate.cmd --demo unphased --brief --json
+.\ReadPlate.cmd --demo whatshap --brief --json
+.\ReadPlate.cmd --bam examples/data/untagged.bam --region syn1:1001-1360 --phase whatshap --fasta examples/data/reference.fa --vcf examples/data/variants.vcf --no-annotate-vcf --brief --json
 ~~~
 
 The first demo shows VCF anchors on a BAM without HP tags. The second runs WhatsHap. The final command supplies the files explicitly and hides the VCF diamonds. In the default `--phase hp` mode, adding a VCF leaves existing HP assignments unchanged.
@@ -194,18 +219,18 @@ To check dependence on the target, add `--exclude-target` in WhatsHap mode. This
 ## Render additional tracks
 
 ~~~powershell
-.\ReadPlate.cmd --demo-tracks --out results\tracks
-.\ReadPlate.cmd --special --bam examples\data\demo.bam --region syn1:1001-1360 --mapq 20 --min-ml 128 --out results\empty-tracks
+.\ReadPlate.cmd --demo-tracks --out results/tracks --json
+.\ReadPlate.cmd --special --bam examples/data/demo.bam --region syn1:1001-1360 --mapq 20 --min-ml 128 --out results/empty-tracks --json
 ~~~
 
-The dedicated synthetic demo exercises reference skips, reciprocal supplementary segments and explicit MM/ML annotations. The ordinary deletion example in the second command has no displayable observations on these tracks. See [additional tracks](special.md) for counting rules and display limits.
+These commands produce three figures, `methods.txt` and `report.json`. The specialist output has its own schema and cannot be passed to `--verify`. The dedicated synthetic demo exercises reference skips, reciprocal supplementary segments and explicit MM/ML annotations. The ordinary deletion example in the second command has no displayable observations on these tracks. See [additional tracks](special.md) for counting rules and display limits.
 
 ## Validate and resume a batch
 
 ~~~powershell
-.\ReadPlate.cmd --batch examples\batch.tsv --validate-only
-.\ReadPlate.cmd --batch examples\batch.tsv --out results\series --digest-inputs
-.\ReadPlate.cmd --batch examples\batch.tsv --out results\series --digest-inputs --resume
+.\ReadPlate.cmd --batch examples/batch.tsv --validate-only --json
+.\ReadPlate.cmd --batch examples/batch.tsv --out results/series --digest-inputs --json
+.\ReadPlate.cmd --batch examples/batch.tsv --out results/series --digest-inputs --resume --json
 ~~~
 
 A UTF-8 TSV describes one panel per row. The following example uses literal tabs. If saved in the project root, its file paths point to the supplied fixtures.
@@ -224,10 +249,10 @@ A resumed batch reuses a panel only if the job, ReadPlate version, source and in
 ## Compose a vector plate
 
 ~~~powershell
-.\ReadPlate.cmd --compose examples\plate.json --out results\plate-A-F
+.\ReadPlate.cmd --compose examples/plate.json --out results/plate-A-F --json
 ~~~
 
-The [A–F recipe](../examples/plate.json) combines five examples and a linked detail. To create a two-panel plate with a shared legend, save the following as `plan.json` and run `.\ReadPlate.cmd --compose plan.json --out results\detail`.
+The [A–F recipe](../examples/plate.json) combines five examples and a linked detail. To create a two-panel plate with a shared legend, save the following as `plan.json` and run `.\ReadPlate.cmd --compose plan.json --out results/detail --json`.
 
 ~~~json
 {
@@ -243,7 +268,7 @@ The [A–F recipe](../examples/plate.json) combines five examples and a linked d
 }
 ~~~
 
-Supply 1–26 jobs and 1–4 columns. A file-based job accepts `bam` (BAM or CRAM), `fasta` (required for CRAM), optional `bed`, `vcf` and `sample`, and a `settings` object including `region`. Put `zoom` alongside `settings`. The JSON file's directory anchors relative paths. For a linked parent and detail, keep sources, scientific settings and seed identical. A shared legend requires compatible palettes. With `shared_depth` disabled, compare numeric depth maxima across panels.
+Supply 1–26 jobs and 1–4 columns. Here `width_mm` sets the width of the **whole plate**. Set `panel_height_mm` for individual panel height. A file-based job accepts `bam` (BAM or CRAM), `fasta` (required for CRAM), optional `bed`, `vcf` and `sample`, and a `settings` object including `region`. Put `zoom` alongside `settings`. The JSON file's directory anchors relative paths. For a linked parent and detail, keep sources, scientific settings and seed identical. A shared legend requires compatible palettes. With `shared_depth` disabled, compare numeric depth maxima across panels.
 
 The default formats are `plate.pdf`, `plate.svg` and `plate.png`. The example above selects only the two vector formats. The output `plate.json` describes layout and `panels.json` contains panel settings and reports. Retain the **input recipe** separately for replay. `legend.txt` and `methods.txt` are in English.
 
@@ -255,7 +280,7 @@ Use **Compose → Save** in Desktop or **Save revision** in Local Studio. Keep t
 
 ~~~powershell
 $revision = Read-Host "Full path to project.json"
-.\ReadPlate.cmd --compose "$revision" --out results\studio-replay
+.\ReadPlate.cmd --compose "$revision" --out results/studio-replay --json
 ~~~
 
 ## Automate locally
@@ -273,9 +298,9 @@ Use `--json` on a run to return structured output on stdout. Check the process e
 | `ok` | `true` if the command succeeded |
 | `out` | The output directory, for commands that write files |
 | `summary` | For a panel, eligible and displayed counts, excluded alignments, target counts per group, warnings and a draft `caption` |
-| `report` | The full report, as saved in `report.json` |
+| `report` | Operation-specific details. A standard single render with `--json` includes the full saved report. `--brief` omits this field on success. |
 
-`summary.target` gives five counts per group. `matching` adds exact deletions, near matches within `--tolerance` and joined segments that match the target. `other_deletion` has other boundaries, `no_deletion` is aligned across the interval (for another event, `other_inversion`, `no_inversion` and so on) and `undetermined` covers partial, complex, skipped and unanchored alignments. Together they equal `overlapping`. `summary.target.kind` names the event. An insertion has a `position` and a translocation has `breakpoints` in place of `interval`. The [counting rules](methods.md#structural-events) define each class. With several phase sets, the counts are given for `all` groups together, then for HP1 and HP2 of each block in `summary.target.phase_sets`. A block of a linked window also names its `contig`.
+`summary.target` gives five counts per group. `matching` adds exact deletions, near matches within `--tolerance` and joined segments that match the target. `other_deletion` has other boundaries, `no_deletion` is aligned across the interval (for another event, `other_inversion`, `no_inversion` and so on) and `undetermined` covers partial, complex, skipped and unanchored alignments. Together they equal `overlapping`. `summary.target.kind` names the event. An insertion has a `position` and a translocation has `breakpoints` in place of `interval`. The [counting rules](methods.md#structural-events) define each class. With several phase sets, or when tagged assignments mix known and missing PS values, the counts are given for `all` groups together, then for HP1 and HP2 of each block in `summary.target.phase_sets`. A block of a linked window also names its `contig`.
 
 For an AI assistant, see [AI assistants](ai-assistants.md).
 

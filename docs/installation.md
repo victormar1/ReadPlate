@@ -1,6 +1,6 @@
 # Installation and recovery
 
-For a single, self-contained browser application, see [ReadPlate Web](browser.md). It requires no engine installation on the analysis machine.
+To try the five synthetic examples, [open the demo](web-studio.md). For an indexed BAM or CRAM on a machine without the installed engine, use [ReadPlate Web](browser.md). Install the engine below for WhatsHap, automated analysis and verified exports.
 
 The desktop application and CLI are installed from **source code**. The first setup downloads the locked packages once. After that, everything runs offline. For a computer without internet access, [build an offline kit](#offline-kit) on a connected one.
 
@@ -29,18 +29,20 @@ The Windows desktop and the local browser companion use the same engine, which r
    wsl --install -d Ubuntu-24.04
    ~~~
 
-   Give the version explicitly. The plain name `Ubuntu` installs the newest release, whose Python is not in the lock. Skip this step if `wsl --list --verbose` already shows a distribution with Ubuntu 24.04 or 22.04.
+   Specify the distribution version so the system Python matches a supported lock. Skip this step if `wsl --list --verbose` already shows a distribution with Ubuntu 24.04 or 22.04.
 
 ### Get the source
 
-Choose a short path on a local NTFS drive, where WSL can read, write and create Linux symlinks. Use a normal PowerShell window.
+Choose a short path on a local NTFS drive, where WSL can read, write and create Linux symlinks. Use a normal PowerShell window. The commands below assume access to the repository. If you already have the source, start with [Check Windows and WSL](#check-windows-and-wsl). For a kit containing `wheels/`, follow [Offline kit](#offline-kit).
 
 ~~~powershell
 git clone https://github.com/victormar1/ReadPlate.git
 cd ReadPlate
 ~~~
 
-Without Git, choose **Code → Download ZIP** on [the project page](https://github.com/victormar1/ReadPlate) and extract it.
+The default branch includes the latest documentation. To reproduce the **v0.5.0** source exactly, use `git clone --branch v0.5.0 https://github.com/victormar1/ReadPlate.git` in place of the clone command. The same choice applies on Linux. Record `git rev-parse HEAD` with the figure.
+
+Without Git, choose **Code → Download ZIP** on [the selected release](https://github.com/victormar1/ReadPlate/tree/v0.5.0) and extract it. A source ZIP still needs the locked wheels.
 
 ### Check Windows and WSL
 
@@ -175,12 +177,14 @@ bash setup-linux.sh --offline
 
 ## Check the result
 
-- **`--diagnose`** renders fresh synthetic panels and exercises WhatsHap. Look for `ok`, `report.render` and `report.whatshap` all set to `true`. The initial desktop preview can load from disk.
-- **`--verify`** checks the bundled export against its report. Expect `ok` to be `true` and `report.status` to be `matched`.
+- **`--diagnose`** runs fresh synthetic render, CRAM decoding and WhatsHap checks. Look for `ok`, `report.render`, `report.cram` and `report.whatshap` all set to `true`. Check `report.versions` for the installed versions. The initial desktop preview can load from disk.
+- **`--verify`** checks the bundled export against its report. Expect `ok` to be `true`, `report.status` to be `matched` and `report.unverified_formats` to be empty.
 
-Next, [render and verify your first figure](first-figure.md).
+Next, [render and verify your first figure](first-figure.md) or follow the [French walkthrough](prise-en-main.md).
 
 ## Repair or upgrade
+
+Before an upgrade, save each customized panel's complete bundle and save the plate revision separately. Keep the original inputs at the paths used by the revision. Install the new version in a fresh directory, run both checks above, then [replay a saved example](cli.md#render-replay-and-verify). Keep the previous installation and its version record for older projects.
 
 | Symptom | Action |
 | --- | --- |

@@ -31,6 +31,16 @@ ruff check desktop.py readplate studio tests tools
 ruff format --check desktop.py readplate studio tests tools
 ~~~
 
+### Documentation checks
+
+Keep the [documentation index](docs/README.md), [first figure](docs/first-figure.md) and [French walkthrough](docs/prise-en-main.md) aligned with the actual controls. Use the bundled synthetic files for every runnable example. Test commands in fresh output directories. Check the counts against the generated reports, including the distinction between survey, target and displayed counts.
+
+~~~bash
+.venv/bin/python -B -m unittest -q tests.test_doc_links tests.test_badges tests.test_assistants tests.test_reference_panels tests.test_kit
+~~~
+
+Run the [link test](tests/test_doc_links.py) in an unpacked kit as well. The kit omits the public validation archives. Keep the README's atlas links compatible with [the kit builder](tools/kit.py).
+
 ### Browser checks
 
 Install Node.js 22, npm and Chrome for this test. The first command installs the build dependencies and test driver pinned by [browser.lock](browser.lock) under `.runtime/` and runs the test. The second runs it again without installing anything. The application itself does not require Node.js.
@@ -40,7 +50,7 @@ Install Node.js 22, npm and Chrome for this test. The first command installs the
 .venv/bin/python -B tools/browser_test.py
 ~~~
 
-On Windows replace `.venv/bin/python` with `.\.desktop\Scripts\python.exe`. The [Chrome test](tests/web_flow.cjs) drives Local Studio with the actual companion and worker. A test picker supplies only synthetic paths. It covers language switching, omitted reads, panel comparison, plate composition, saved revisions and exports. It also opens the [standalone demo](docs/web-studio.md) offline and checks the five examples and downloads.
+On Windows replace `.venv/bin/python` with `.\.desktop\Scripts\python.exe`. The [Chrome test](tests/web_flow.cjs) drives Local Studio with the actual companion and worker. A test picker supplies only synthetic paths. It covers language switching, omitted reads, panel comparison, plate composition, saved revisions, customized A and B previews and verified exports. It also opens the [standalone demo](docs/web-studio.md) offline and checks the five examples and downloads.
 
 Append `--web-only` for the standalone [ReadPlate Web](docs/browser.md) tests. Keep the source in `web/`, generate the single-file build with `python -B tools/build_web.py` and leave generated artifacts under `dist/`. The suite generates temporary synthetic CRAMs with the installed engine environment (WSL on Windows). It checks indexed BAM and CRAM parity, bad references and indexes, the scientific calculations, renderer, exports, offline use and project replay. When upgrading the decoder, check the tag type guard and the local-only module substitutions in `web/bundle.cjs`. It exercises a local document, simulated HTTPS and a [private loopback instance](tests/web_private.cjs). The temporary server serves only the generated HTML on a random path and port at `127.0.0.1`. The test checks for additional requests, browser storage, stale filters, cancellation and damaged inputs. Keep the older synthetic-only demo independent of real file selection.
 

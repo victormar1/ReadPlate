@@ -4,6 +4,13 @@ Double-cliquez sur ReadPlate.cmd, puis sur Français pour ouvrir une
 nouvelle fenêtre en français. L’autre fenêtre conserve le travail en
 cours. Les exemples livrés sont synthétiques.
 
+Pour travailler dans le navigateur avec le moteur installé, lancez
+ReadPlate Studio.cmd. Dans Export, choisissez Panneau A, puis
+Personnaliser la figure. Réglez la largeur et actualisez l’aperçu.
+Enregistrez l’archive vérifiée du panneau avant de changer de source.
+Le guide docs/prise-en-main.md détaille cet exemple à 135 mm.
+Les commandes et boutons ci-dessous concernent la version de bureau.
+
 Essai en une minute
 
   1. Ouvrez Composer, puis Exemple A–F. Six panneaux apparaissent.
@@ -47,10 +54,15 @@ Relire les alignements
     aucune séquence ni fiche de lecture ne sont enregistrés.
   • Dans Exporter, le rapport de fidélité décrit les tracés SVG vérifiés
     à la génération. Pour contrôler les fichiers et les compteurs d’une
-    archive de confiance, lancez ReadPlate.cmd --verify examples\del64
-    en remplaçant le chemin par celui de l’archive complète. Le contrôle
-    ne valide ni le phasage ni le génotype. Les empreintes couvrent
-    tous les formats produits et leurs fichiers annexes.
+    archive de confiance, ouvrez PowerShell dans le dossier ReadPlate.
+    Voici la commande pour l’exemple fourni.
+
+    .\ReadPlate.cmd --verify examples/del64 --json
+
+    Remplacez examples/del64 par le dossier complet de votre archive.
+    Vérifiez que report.status vaut matched et que la liste
+    report.unverified_formats est vide. Le contrôle ne valide ni le
+    phasage ni le génotype.
 
 Préparer un panneau
 
@@ -74,7 +86,8 @@ Préparer un panneau
   • Ajustez Filtres et Figure puis Générer l’aperçu ou Ctrl + Entrée.
     Charger reprend un fichier settings.json. Style seul garde le locus
     et les filtres actuels. Archiver le panneau garde les trois images,
-    les tableaux, les réglages, les méthodes et le rapport.
+    trois tableaux, les réglages, les méthodes et le rapport. Conservez
+    les neuf fichiers ensemble, puis travaillez sur une copie du SVG.
 
 Interroger le dessin
 

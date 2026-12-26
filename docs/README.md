@@ -1,19 +1,28 @@
 # ReadPlate documentation
 
-Start with [your first figure](first-figure.md). It takes one synthetic deletion from the BAM to a verified export and shows how to find two alignments the drawing omitted.
+[**Prise en main en français**](prise-en-main.md) · [Install or upgrade](installation.md) · [What changed in 0.5.0](../CHANGELOG.md)
+
+Follow [your first figure](first-figure.md) from a synthetic BAM to a verified export. Find four alignments missing from the drawing, then [adjust the print layout](local-studio.md#customize-a-figure-before-export) or [repeat the 135 mm example from the CLI](cli.md#fit-a-journal-column).
+
+## Choose a workflow
+
+| Starting point | What you can save | What to keep for another session |
+| --- | --- | --- |
+| [Public demo](web-studio.md) with five synthetic examples | Demo downloads | Use the built-in examples again. The demo JSON describes a snapshot. |
+| [ReadPlate Web](browser.md) with local indexed files | Browser figures, project and settings | Web project JSON and the original local files for [browser replay](browser.md#reproduce-the-result) |
+| [Local Studio](local-studio.md) on Windows | Verified panel or plate, selected article files and private plate revisions | [Customized panel bundle and project revision](local-studio.md#what-to-save) separately |
+| [Desktop](../Guide.txt) on Windows | Panel archives, plates, revisions and batches | Full export, original inputs and [revision](cli.md#replay-a-studio-revision) |
+| [CLI](cli.md) on Windows, Linux or WSL | Panel, plate or batch | Input files, versions and command, [panel settings](cli.md#reuse-a-configuration), [plate recipe](cli.md#compose-a-vector-plate) or [batch TSV](cli.md#validate-and-resume-a-batch) |
 
 ## Use the application
 
 | Question | Guide |
 | --- | --- |
 | How do I install, repair or upgrade? | [Windows, Linux and offline setup](installation.md) |
-| How do I open an indexed BAM or CRAM without installing the engine? | [ReadPlate Web, offline file and project replay](browser.md) |
 | How do I use a CRAM in the CLI or Desktop? | [Reference checks, temporary indexes and commands](cli.md#read-a-cram-directly) |
-| How do I work with the installed engine in a browser? | Run **ReadPlate Studio.cmd** after installation. [Local Studio guide](local-studio.md) |
 | Which desktop button do I need? | Run **ReadPlate.cmd**. [English walkthrough](../Guide.txt) · [French help](../studio/guide.fr.txt) · [Language selection](installation.md#choose-an-interface) |
 | How do I rerun a figure or a whole series? | [CLI and recipes](cli.md) · [Six-panel example](../examples/plate.json) · [Batch TSV](../examples/batch.tsv) |
 | Can my AI assistant do it? | [Message to send, privacy and checks](ai-assistants.md) · [Instructions for the assistant](../AGENTS.md) |
-| Can I try ReadPlate without installing it? | [Launch the demo](https://readplate.pubmatcher.fr/) with five synthetic examples. The [walkthrough](web-studio.md) also explains how to run it offline. |
 | Which inputs and operations are supported? | [Scope and limitations](scope.md) · [Additional tracks](special.md) |
 
 ## Check a result

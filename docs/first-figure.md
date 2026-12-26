@@ -2,7 +2,7 @@
 
 Four alignments in the synthetic `del64` example carry a 57 bp deletion. None appears in the default figure. Render the panel, find those rows and verify your saved files.
 
-[Installation](installation.md) · [Reference figure](../examples/del64/figure.pdf) · [Reference report](../examples/del64/report.json)
+[Guide en français](prise-en-main.md) · [Installation](installation.md) · [Reference figure](../examples/del64/figure.pdf) · [Reference report](../examples/del64/report.json)
 
 ## Render the synthetic panel
 
@@ -10,7 +10,10 @@ We recommend the [command line](#command-line) for repeatable runs. To work with
 
 ### Local Studio
 
-Launch **ReadPlate Studio.cmd** on Windows. Use the built-in 64 bp deletion and inspect the figure in **Explore**. Confirm that 90 of 240 eligible alignments are displayed. In **Evidence**, find the four omitted `57D` alignments. Return to the unchanged panel and save its full bundle from **Export**. [Local Studio guide](local-studio.md)
+1. Open **ReadPlate Studio.cmd** on Windows. Select **Home → Run example**.
+2. In **Explore**, check that 90 of 240 eligible alignments are displayed. In **Sampling alerts**, find `57D` at 1157–1213. Choose **Inspect** to examine the four omitted rows in **Evidence**.
+3. Choose **Back to locus**, then **Export → Panel A → Save verified bundle**. Select a private parent directory. Use the new subfolder for [verification](#verify-the-export).
+4. To prepare a second version, [customize the print settings](local-studio.md#customize-a-figure-before-export) and save a separate bundle.
 
 Keep the session open until the files are saved. The [standalone browser demo](web-studio.md) lets you explore the example without installing the engine. Use the installed application for the verified bundle.
 
@@ -28,13 +31,13 @@ Run from the ReadPlate folder. Choose a fresh output name if `results/first-figu
 **Windows PowerShell**
 
 ~~~powershell
-.\ReadPlate.cmd --demo del64 --out results/first-figure
+.\ReadPlate.cmd --demo del64 --out results/first-figure --brief --json
 ~~~
 
 **Linux or WSL**
 
 ~~~bash
-.venv/bin/python -m readplate --demo del64 --out results/first-figure
+.venv/bin/python -m readplate --demo del64 --out results/first-figure --brief --json
 ~~~
 
 ## Find the omitted 57D
@@ -56,7 +59,9 @@ Find the `D` entry in `analysis.sampling.flags` starting at `1157` with length `
 | `64D` at 1157–1220, exact target | 78 / 120 | 32 / 45 |
 | `57D` at 1157–1213, ends seven bases earlier | 4 / 120 | 0 / 45 |
 
-The CLI summary combines both groups, giving **78 / 240** exact matches. Describe the result using full counts. The [sampling rules](methods.md#from-bam-records-to-depth-and-rows) explain how the seed determines which rows appear.
+The shorter `57D` belongs to the 42 HP1 alignments with other deletion boundaries. The remaining 120 eligible alignments are HP2 and span the target without a deletion. With the default exact-boundary rule, the [brief CLI answer](cli.md#read-the-json-answer) gives `summary.target.HP1.matching = 78` and `summary.target.HP1.overlapping = 120`. Use each group's overlapping count when reporting the result.
+
+The panel omits **150 rows** in total. The audit reports **118 alerts** because it checks patterns within groups. A row can contribute to multiple checks. The four `57D` rows account for one of those alerts. [How selection works](methods.md#from-bam-records-to-depth-and-rows)
 
 ## Verify the export
 
@@ -74,7 +79,7 @@ Check **your new folder** from the ReadPlate directory. If you used a graphical 
 .venv/bin/python -m readplate --verify results/first-figure --json
 ~~~
 
-Expect `ok` to be `true` and `report.status` to be `matched`. Check `report.panels[0]` for 90 displayed rows, 201 aligned blocks, 360 depth positions and 118 sampling flags, including 112 supported by one row. In `sampling.tsv`, find `kind=D`, `start=1157` and `length=57`. Its four supporting rows are all absent. To see them in context, use **Show all reads** or [render a second panel](cli.md#show-every-eligible-row).
+Expect `ok` to be `true`, `report.status` to be `matched` and `report.unverified_formats` to be empty. Check `report.panels[0]` for 90 displayed rows, 201 aligned blocks, 360 depth positions and 118 sampling flags, including 112 supported by one row. In `sampling.tsv`, find `kind=D`, `start=1157` and `length=57`. Its four supporting rows are all absent. To see them in context, use **Show all reads** or [render a second panel](cli.md#show-every-eligible-row).
 
 Rendering checks the selected rows and full depth against the SVG. [Verification](validation.md#verify-a-saved-export) checks file hashes and counts against the trusted report without reopening the BAM.
 
@@ -85,8 +90,8 @@ Keep the [nine original files](cli.md#files-to-keep) together and save artwork e
 Supply the inputs again with your saved `settings.json` and choose a new output folder. On Linux or in WSL, replace `.\ReadPlate.cmd` with `.venv/bin/python -m readplate`.
 
 ~~~powershell
-.\ReadPlate.cmd --config "results/first-figure/settings.json" --bam examples/data/demo.bam --fasta examples/data/reference.fa --bed examples/data/exons.bed --out results/replay
+.\ReadPlate.cmd --config "results/first-figure/settings.json" --bam examples/data/demo.bam --fasta examples/data/reference.fa --bed examples/data/exons.bed --out results/replay --brief --json
 .\ReadPlate.cmd --verify results/replay --json
 ~~~
 
-Compare the new report with the HP1 counts above. Next, try the [six-panel plate](../Guide.txt).
+Compare the new report with the HP1 counts above. Next, [fit a journal column](cli.md#fit-a-journal-column) or [compose the six-panel plate](cli.md#compose-a-vector-plate).

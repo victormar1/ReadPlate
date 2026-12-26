@@ -2,58 +2,51 @@
 
 [![Synthetic checks on main](https://github.com/victormar1/ReadPlate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/victormar1/ReadPlate/actions/workflows/ci.yml) [![Release v0.5.0](docs/badges/version.svg)](https://github.com/victormar1/ReadPlate/tree/v0.5.0) [![CLI for Windows and Linux](docs/badges/cli.svg)](docs/cli.md) [![HG002, 600 SVGs checked](docs/badges/hg002.svg)](docs/validation.md#public-hg002-validation)
 
-**Turn an alignment file and a genomic interval into a compact, haplotype-aware figure.** ReadPlate draws selected alignments to scale, calculates depth across all eligible reads and lets you inspect omitted rows. Export a vector PDF, editable SVG and high-resolution PNG with the methods and counts.
+**Make a publication figure from a BAM or CRAM and a genomic interval.** ReadPlate draws the observed alignments to scale, groups reads by haplotype when tags are available and computes depth before selecting rows. Export a vector PDF, editable SVG and high-resolution PNG with the counts, methods and settings.
 
-[**Try the demo**](https://readplate.pubmatcher.fr/) · [100 public panels](#public-long-reads) · [Install](docs/installation.md) · [Command line](docs/cli.md) · [AI assistants](docs/ai-assistants.md) · [Local Studio](docs/local-studio.md) · [First figure](docs/first-figure.md) · [Documentation](docs/README.md) · [Methods](docs/methods.md) · [Validation](docs/validation.md) · [Changelog](CHANGELOG.md)
+[**Try the synthetic demo**](https://readplate.pubmatcher.fr/) · [Install](docs/installation.md) · [First figure](docs/first-figure.md) · [**Guide en français**](docs/prise-en-main.md) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
 
-[![Synthetic 64 bp deletion. Several blue HP1 segments continue into the gap from the right guide. Orange HP2 reads span the target. Depth is calculated before sampling.](examples/del64/figure.png)](examples/del64/figure.pdf)
+[![Synthetic 64 bp deletion. Blue HP1 segments have different endpoints inside the marked interval. Orange HP2 rows span it. Open the PDF to inspect the gaps.](examples/del64/figure.png)](examples/del64/figure.pdf)
 
-**Why do some blue lines continue into the gap?** Among the 120 eligible HP1 alignments, 78 have a deletion with exactly the marked boundaries. The other 42 have different endpoints. This drawing shows 32 exact matches and 13 other deletions among 45 HP1 rows. The depth trace uses all 240 eligible alignments across both groups. [Open the SVG](examples/del64/figure.svg) · [Inspect the report](examples/del64/report.json)
+**Why do some blue lines continue into the gap?** Of 120 HP1 alignments overlapping the target, 78 have the exact 64 bp deletion and 42 have different boundaries. Only 45 HP1 rows fit the default display limit. The drawing shows 32 exact matches and misses all four alignments with a 57 bp deletion. The depth trace still uses all 240 eligible alignments across both groups.
 
-**Want to see every row?** Select **Show all reads** in Studio or Desktop, then **Restore row limits** to return to the same selection. For a compact answer for scripts and AI assistants, add `--brief` to a single render. The [command guide](docs/cli.md#read-the-json-answer) explains how to check for missing patterns.
-
-## Open a BAM or CRAM without installing the engine
-
-Open **ReadPlate-Web-0.5.0.html** in a recent desktop browser. Choose **Open files** and select a coordinate-sorted BAM with its BAI or CSI, or a **CRAM with its CRAI and original FASTA + FAI**. Enter the region. The browser decodes the indexed slices locally. All five built-in examples run on synthetic BAMs. The same file works offline. [Build the HTML with one command and follow the walkthrough](docs/browser.md).
-
-Web reads local files in a browser worker. It has no upload endpoint, telemetry or persistent project storage. The browser and the CLI implement the same core counting rules with different renderers. Confirm the assembly and matching index, keep downloads private and read the [limits](docs/browser.md#evidence-and-limits).
+[Find the four omitted rows](docs/first-figure.md#find-the-omitted-57d) · [Open the SVG](examples/del64/figure.svg) · [Inspect the counts](examples/del64/report.json) · [Browse 100 public panels](#public-long-reads)
 
 ## Start here
 
-**We recommend the command line for reproducible analyses.** Keep the command, settings and input versions together to rerun a figure. The CLI is optional. Desktop and Local Studio use the same engine and work without a terminal.
-
-| Your goal | Route |
+| I want to… | Start with |
 | --- | --- |
-| Render and verify a figure on Windows, Linux or WSL | [Run two commands](#render-and-verify-one-panel), then [replay a saved configuration](docs/cli.md#reuse-a-configuration) or [a Studio revision](docs/cli.md#replay-a-studio-revision). |
-| Let your AI assistant do it | Send it [this message](docs/ai-assistants.md#what-to-send). It follows [AGENTS.md](AGENTS.md) to find the event, draw the figure, check it and draft the caption. Read the [privacy note](docs/ai-assistants.md#before-you-share-patient-data) first. |
-| Analyze a BAM or CRAM in a browser without a server | [ReadPlate Web](docs/browser.md) opens indexed alignments on this device. Save a plate or replay a project. The installed CLI also accepts both formats. |
-| Work with the installed engine in a browser | After [installation](docs/installation.md), double-click **ReadPlate Studio.cmd**. [Inspect the four omitted reads](docs/local-studio.md#first-run-in-five-steps), compare a second BAM or CRAM, compose a plate and save a verified export. |
-| Fit a panel to a journal column | In Local Studio, [customize the export](docs/local-studio.md#customize-a-figure-before-export). Check the actual SVG, dimensions and PNG resolution before saving. |
-| Try five synthetic examples without installing anything | [Open the online demo](https://readplate.pubmatcher.fr/) or run the [standalone HTML file](docs/demo.html) from disk. The demo has no file upload. [Walkthrough](docs/web-studio.md) |
-| Use your own BAM or CRAM on Windows | [Install from source](docs/installation.md#windows-from-source). For a computer without internet access, [build an offline kit](docs/installation.md#offline-kit) on a connected one. Double-click `ReadPlate.cmd`. [Desktop guide](Guide.txt) |
-| Prepare a manuscript | [Prepare a caption and methods](docs/manuscript.md), [check the export](docs/validation.md#verify-a-saved-export) and preserve the original recipe. |
+| Explore the example right now | [Online demo](https://readplate.pubmatcher.fr/) or [offline demo](docs/demo.html). Five synthetic cases, no file input. [Walkthrough](docs/web-studio.md) |
+| Open an indexed BAM or CRAM without installing the engine | [ReadPlate Web](docs/browser.md). Build or obtain **ReadPlate-Web-0.5.0.html**, then open it locally. Supply the index and, for CRAM, the original FASTA and FAI. |
+| Prepare a figure for a journal on Windows | [Install](docs/installation.md#windows-from-source), then open **ReadPlate Studio.cmd**. [Local Studio](docs/local-studio.md) runs the installed engine in WSL and shows the figure in a browser. |
+| Use the Windows desktop application | Open **ReadPlate.cmd** after installation. [Desktop guide](Guide.txt) · [Aide en français](studio/guide.fr.txt) |
+| Automate, reproduce or verify figures | [Command line](docs/cli.md) on Windows, Linux or WSL. Start with the [two commands below](#render-and-verify-one-panel). [Assistant instructions and privacy](docs/ai-assistants.md) |
 
-**English is the default** in Local Studio and Desktop. Choose **Français** for French controls. Both Windows interfaces run the same WSL engine. Local Studio uses a temporary session on this computer. Save your revision before closing the tab. The CLI and generated manuscript text are in English. Use private, unsynced storage outside the checkout for research files. [Data handling](SECURITY.md)
+**New in v0.5.0** · In Local Studio, select **Export → Panel A → Customize figure**. Choose a journal width, adjust text, colours and row height, then **Update preview**. Inspect the actual SVG before saving. The engine checks that the counts and three data tables agree with the source. [Try a 135 mm panel and replay it](docs/cli.md#fit-a-journal-column) · [See what each save option preserves](docs/local-studio.md#what-to-save)
+
+Local Studio and Desktop offer English and French controls. Methods and reports are in English. Use private, unsynced storage outside the checkout for research data and exports. Review [data handling](SECURITY.md) before sharing any files.
 
 ## Render and verify one panel
 
-After [installation](docs/installation.md), run one of these pairs from the ReadPlate folder. Choose a fresh output directory for each run. For all options, use `--help` with the same launcher.
+After [installation](docs/installation.md), run one pair from the ReadPlate folder. Use a fresh output directory for each render.
 
-**PowerShell**
+**Windows PowerShell**
 
 ~~~powershell
-.\ReadPlate.cmd --demo del64 --out results/first-figure
+.\ReadPlate.cmd --demo del64 --out results/first-figure --brief --json
 .\ReadPlate.cmd --verify results/first-figure --json
 ~~~
 
 **Linux or WSL**
 
 ~~~bash
-.venv/bin/python -m readplate --demo del64 --out results/first-figure
+.venv/bin/python -m readplate --demo del64 --out results/first-figure --brief --json
 .venv/bin/python -m readplate --verify results/first-figure --json
 ~~~
 
-Expect `report.status` to be `matched` with **90 of 240 rows, 201 aligned blocks and 360 depth positions**. The export passes verification even though the display sample omits all four `57D` alignments at 1157–1213. The [sampling table](examples/del64/sampling.tsv) records that omission and others supported by just one alignment. [Find those four reads](docs/first-figure.md#find-the-omitted-57d).
+Open `results/first-figure/figure.pdf`. Expect `ok: true` and `report.status` equal to `matched` on verification, with **90 of 240 rows, 201 aligned blocks and 360 depth positions**. This confirms that the saved files agree with the report. The [sampling table](examples/del64/sampling.tsv) still flags the omitted `57D`. Use **Show all reads** or [render all 240 rows](docs/cli.md#show-every-eligible-row) to examine it.
+
+Keep the [nine original files](docs/cli.md#files-to-keep) together. Use [the manuscript guide](docs/manuscript.md) for a worked caption and methods paragraph.
 
 ## Choose an example
 
@@ -69,19 +62,19 @@ The [six-panel recipe](examples/plate.json) adds a linked detail that retains th
 
 ## Use a BAM or CRAM and a region
 
-~~~bash
-.venv/bin/python -m readplate \
-  --bam examples/data/demo.bam --region syn1:3001-3096 \
-  --fasta examples/data/reference.fa --bed examples/data/exons.bed \
-  --deletion 3052-3055 --depth-scale --title "Synthetic 4 bp deletion"
+Try the same workflow on the included synthetic BAM. On Linux or WSL, replace `.\ReadPlate.cmd` with `.venv/bin/python -m readplate`.
+
+~~~powershell
+.\ReadPlate.cmd --inspect --bam examples/data/demo.bam --json
+.\ReadPlate.cmd --inspect --bam examples/data/demo.bam --region syn1:1001-1360 --json
+.\ReadPlate.cmd --bam examples/data/demo.bam --region syn1:1001-1360 --deletion 1157-1220 --fasta examples/data/reference.fa --bed examples/data/exons.bed --out results/from-bam --brief --json
+.\ReadPlate.cmd --verify results/from-bam --json
 ~~~
 
-For [direct CRAM input](docs/cli.md#read-a-cram-directly), use `--cram reads.cram --fasta reference.fa`. Desktop and Local Studio use the same local decoder. Select the original FASTA and keep the CRAI beside the CRAM. No whole-file conversion is needed.
-
-- **Coordinates.** Use a coordinate-sorted, single-sample file and a window up to 100,000 bp. Regions and targets are 1-based inclusive. BED uses zero-based, half-open intervals.
-- **Selection.** Depth uses all eligible alignments before sampling. The default filters retain primary records with MAPQ ≥20. For a deletion so large that the aligner splits the reads, add [`--split-reads`](docs/methods.md#split-reads). Mark an inversion, a tandem duplication, an insertion or a translocation with [its own option](docs/cli.md#mark-an-inversion-a-duplication-an-insertion-or-a-translocation). Up to 45 rows per tagged haplotype are drawn using a deterministic ranking independent of the allele.
-- **Phase.** Existing HP tags group reads. A VCF alone annotates sites. Request `--phase whatshap` with a suitable phased VCF and matching reference to reassign reads on a working copy. HP labels are local to phase blocks.
-- **Interpretation.** D leaves a gap, N has a thin bridge and dotted extensions project unaligned sequence. Visible row proportions cannot establish allele frequency or genotype. [Counting rules and limits](docs/methods.md)
+1. **Check the reference.** Use a coordinate-sorted, single-sample alignment file. Match contig names and assembly. For [CRAM](docs/cli.md#read-a-cram-directly), use `--cram "data/reads.cram" --fasta "data/reference.fa"` with the original FASTA and matching CRAI.
+2. **Inspect the interval.** Regions and targets are 1-based inclusive, up to 100,000 bp per window. BED is zero-based, half-open. The [survey](docs/cli.md#look-before-drawing) groups nearby boundaries. Use a suggested event's `options` to mark it, or draw just the region.
+3. **Read the counts.** The default selection retains primary alignments with MAPQ ≥20 and draws up to 45 rows per tagged haplotype. Ranking is deterministic and independent of the allele. Use the target overlaps in `summary.target` as denominators. A gap represents D, a thin bridge N and dotted extensions projected clips. [Methods and limitations](docs/methods.md)
+4. **Check phase.** Without usable HP tags, reads are grey. A VCF alone annotates sites. [Explicit WhatsHap assignment](docs/cli.md#distinguish-annotation-from-assignment) requires a suitable phased VCF and matching reference. Compare HP labels within each phase block. ReadPlate does not call genotypes or establish parental origin.
 
 ## Public long reads
 

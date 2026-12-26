@@ -2,7 +2,7 @@
 
 [Launch the demo](https://readplate.pubmatcher.fr/) or open [demo.html](demo.html) from disk to work offline. Both versions start in English. Select **FR** for French controls. The demo contains five synthetic examples and cannot open your files.
 
-Select **Synthetic demo** to see how the examples differ from [Local Studio](local-studio.md). The demo uses precomputed results. Use the separate [ReadPlate Web](browser.md) application to analyze an indexed BAM without installation. For verified bundles and installed project revisions, [install ReadPlate](installation.md).
+Select **Synthetic demo** to see how the examples differ from [Local Studio](local-studio.md). The demo uses precomputed results. Use the separate [ReadPlate Web](browser.md) application to analyze an indexed BAM or CRAM without installing the engine. CRAM needs a CRAI, the original FASTA and its FAI. For verified bundles and installed project revisions, [install ReadPlate](installation.md).
 
 Move the pointer across the alignment display to read the genomic position and the full depth at that base. **Paper** switches to a white background for print preview. Neither setting changes the exported figure.
 
@@ -26,6 +26,8 @@ To try a closer view, click the coordinates in **Explore** or use **+**, **−**
 
 Press **1** through **6** to switch spaces or **?** for shortcuts. On AZERTY keyboards, the number row works without **Shift**. If a preview blocks downloads or printing, open the standalone HTML file in your browser.
 
+For a reproducible version of the first example, run [the installed two-command example](../README.md#render-and-verify-one-panel). To change type, row fill and PNG resolution on a real panel, open [Local Studio's export editor](local-studio.md#customize-a-figure-before-export). Its preview and archive come from the installed engine.
+
 ## What stays in the tab
 
 The page draws its own SVG from embedded synthetic alignment blocks. Once loaded, it works without a network connection. It includes no public HG002 data and runs no variant caller or phasing tool.
@@ -36,11 +38,11 @@ Reloading or closing the tab clears edits. Downloaded files remain on your devic
 
 The hosted demo and the offline file use the same self-contained HTML. A web host or reverse proxy can log the initial request, including the visitor's IP address. Keep identifiers and research data out of the demo and its URL.
 
-To update a deployment, select the release commit and run the [synthetic checks](../tests/test_demo_html.py) and [Chrome workflow](../tests/web_flow.cjs) first. Extract just the HTML into a new, empty directory from the repository root on Linux or WSL.
+To update a deployment, select the intended release (replace `v0.5.0` below for a different version) and run the [synthetic checks](../tests/test_demo_html.py) and [Chrome workflow](../tests/web_flow.cjs) first. Extract just the HTML into a new, empty directory from the repository root on Linux or WSL.
 
 ```bash
 site=$(mktemp -d)
-git show HEAD:docs/demo.html > "$site/index.html"
+git show v0.5.0:docs/demo.html > "$site/index.html"
 sha256sum "$site/index.html"
 ```
 

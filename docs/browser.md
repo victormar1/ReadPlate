@@ -2,7 +2,7 @@
 
 Open one HTML file in a recent desktop browser. It contains the viewer, the alignment engine, fonts and two small synthetic BAMs. It works offline, including on a machine without Python, WSL or a server. The first example runs from BAM bytes every time.
 
-**ReadPlate Web** reads files with browser APIs. The [synthetic demo](web-studio.md) uses precomputed examples only. [Local Studio](local-studio.md) runs the installed Python engine and has additional features.
+**ReadPlate Web** reads files with browser APIs. The [synthetic demo](web-studio.md) uses precomputed examples only. [Local Studio](local-studio.md) runs the installed Python engine. Choose it for WhatsHap, [print customization](local-studio.md#customize-a-figure-before-export) with a verified bundle, or plate revisions that can be replayed by the CLI.
 
 ## Get the file
 
@@ -32,7 +32,7 @@ If the reference check fails, confirm that you selected the original assembly, s
 ## Make a figure
 
 1. Open **Explore**. The first synthetic window contains 240 eligible alignments. The default drawing shows 90. Select **57D** under **Sampling alerts** to inspect four supporting rows missing from the drawing. **All rows** restores them. Full depth stays unchanged.
-2. Select **Open files** and choose a single-sample, coordinate-sorted alignment file and its companion files from the table below. Optional BED3/4 and VCF tracks accept plain UTF-8 or gzip text. Select **Read header**. Check the contigs, assembly and index provenance. A matching contig length cannot establish assembly identity.
+2. Select **Open files** and choose a single-sample, coordinate-sorted alignment file and its companion files from the [input table](#choose-the-files). Optional BED3/4 and VCF tracks accept plain UTF-8 or gzip text. Select **Read header**. Check the contigs, assembly and index provenance. A matching contig length cannot establish assembly identity.
 3. Enter a region such as `syn1:1001-1360` and, optionally, a target deletion such as `1157-1220`. Both ends are included and the first base is 1. BED starts at 0 and excludes its right endpoint. Select **Analyze window**. A new dataset replaces the current workspace.
 4. Use **Observed deletions** for up to ten recurring D operations inside the current window. Selecting one fills the target field. Apply it with **Analyze window**. A CIGAR event can reflect noise or a different placement. It does not establish a variant or a genotype.
 5. Check full counts, exclusions, warnings and **Evidence** before interpreting the figure. The target denominator is the number of eligible alignments overlapping the target in that group. In Evidence or Sampling alerts, enter a complete operation such as `57D` to match that length exactly. **All rows** uses the same filters. Moving or zooming reanalyzes the interval and can change which reads appear. Changes to filters require **Analyze window** or **Discard edits** before you can export. A failed or cancelled analysis leaves the previous figure in place.
@@ -40,14 +40,17 @@ If the reference check fails, confirm that you selected the original assembly, s
 
 ## Reproduce the result
 
+Choose **Project JSON** to reopen a set of up to eight panels in Web. Choose **CLI settings** to take the active panel to the installed engine. The download from the [synthetic demo](web-studio.md#build-a-demo-plate) is a separate format.
+
 - **Export → Project JSON** stores settings, titles, input roles and result fingerprints. Select the JSON with the original inputs to replay it in the same version. Use **Reopen a synthetic project** for built-in examples. All panels must reproduce before they replace the open workspace. A fingerprint covers the window evidence, derived marks, exclusions and reference slice. A separate checksum detects accidental edits to the project, even if they leave the counts unchanged. Older projects without this checksum require confirmation. Check their settings manually. Neither check authenticates a project or proves that the entire alignment file is unchanged.
 - **Explore → CLI settings** exports a single analysis preset. To use the same CRAM in the installed CLI, run `--config settings.json --cram reads.cram --fasta reference.fa` with your own paths and a fresh output directory. Recheck sampling if the original CRAM omitted read names. For the first synthetic example, use the following command and choose a new output directory.
 
 ~~~powershell
 .\ReadPlate.cmd --config "ReadPlate-settings.json" --bam examples/data/demo.bam --fasta examples/data/reference.fa --bed examples/data/exons.bed --out results/web-replay --brief --json
+.\ReadPlate.cmd --verify results/web-replay --json
 ~~~
 
-The CLI and browser have independent renderers. Compare counts and events, not image hashes. Only the installed engine produces bundles for `--verify`. Save the original inputs, Web version and methods with each analysis. Treat all outputs as sensitive, including project files, which contain genomic coordinates.
+The CLI and browser have independent renderers. Compare counts and events across the two renderers. Image hashes can differ. Only the installed engine produces bundles for `--verify`. Save the original inputs, Web version and methods with each analysis. Treat all outputs as sensitive, including project files, which contain genomic coordinates.
 
 ## Evidence and limits
 

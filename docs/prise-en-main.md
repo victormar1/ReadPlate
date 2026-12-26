@@ -1,0 +1,56 @@
+# Première figure avec ReadPlate 0.5.0
+
+Pour essayer sans installation, ouvre la [démo publique](https://readplate.pubmatcher.fr/). Elle contient cinq exemples synthétiques. Pour travailler sur tes fichiers et conserver un dossier vérifiable, utilise **ReadPlate Studio.cmd** après [installation sous Windows](installation.md#windows-from-source).
+
+[Accueil du projet](../README.md) · [Aide du logiciel de bureau](../studio/guide.fr.txt) · [Documentation complète en anglais](README.md)
+
+## Choisir le bon outil
+
+| Besoin | Outil |
+| --- | --- |
+| Découvrir les exemples | [Démo](web-studio.md), accessible aussi avec [demo.html](demo.html) hors ligne. Elle ne permet pas de charger un fichier. |
+| Lire un fichier indexé sans installer le moteur | [ReadPlate Web](browser.md), fichier autonome **ReadPlate-Web-0.5.0.html**. Fournis le BAM et son BAI ou CSI, ou le CRAM avec CRAI, FASTA d’origine non compressé et FAI. |
+| Régler une figure à la taille de la revue | [Local Studio](local-studio.md), lancé par **ReadPlate Studio.cmd**. Le navigateur pilote le moteur local. |
+| Traiter une série sous Windows | [Application de bureau](../studio/guide.fr.txt), lancée par **ReadPlate.cmd** sans argument, ou [ligne de commande](cli.md). |
+
+Les commandes suivantes utilisent uniquement les données synthétiques fournies. Pour un travail réel, garde les fichiers, les projets et les exports dans un répertoire privé non synchronisé, hors du dépôt. Les coordonnées, les légendes et les tableaux peuvent suffire à identifier un cas.
+
+## Retrouver quatre lectures absentes de la figure
+
+1. Lance **ReadPlate Studio.cmd**. Garde la fenêtre de lancement et l’onglet ouverts. Choisis **Français** puis **Accueil → Lancer l’exemple**.
+2. Dans **Explorer**, regarde la fenêtre `syn1:1001-1360`. La profondeur tient compte des 240 alignements retenus. Le dessin en montre 90, soit 45 par haplotype.
+3. Dans les alertes d’échantillonnage, repère `57D` en 1157–1213 et choisis **Examiner**. Dans **Lectures**, parcours les quatre alignements. Aucun n’a été tiré pour le dessin. Une recherche de `57N` à la même position ne donne aucun résultat.
+4. Reviens à la région. Choisis **Afficher toutes les lectures** pour voir les 240 lignes, puis **Rétablir les limites** pour retrouver la sélection initiale. Garde la graine par défaut.
+
+**Comment lire le résultat ?** La cible est la délétion de 64 bases en 1157–1220. Sur 120 alignements HP1 qui chevauchent la cible, 78 ont exactement ces deux bornes et 42 ont d’autres bornes. Aucun des 120 alignements HP2 n’a cette délétion exacte. Parmi les 45 lignes HP1 affichées, 32 ont les bornes exactes. Utilise les effectifs complets pour la légende. [Exemple de légende en anglais](manuscript.md#a-caption-you-can-check)
+
+## Préparer un panneau de 135 mm
+
+1. Dans **Export**, choisis **Panneau A → Personnaliser la figure**. Le préréglage **135 mm** change la largeur. Règle la hauteur à **52 mm**, la résolution à **600 ppp** et **Hauteur des traits** à **85 %**. Laisse la taille du texte en mode automatique.
+2. Clique sur **Actualiser l’aperçu** ou appuie sur **Ctrl+Entrée**. Le dernier aperçu validé reste visible tant que les modifications sont en attente. Le bouton **2×** agrandit seulement l’affichage.
+3. Vérifie les bornes, les petites interruptions et les textes à la taille finale. Choisis **Retour à l’export** puis **Enregistrer l’archive vérifiée**. Sélectionne un dossier parent privé. Le logiciel crée un sous-dossier contenant neuf fichiers.
+
+Garde le dossier entier. Le PDF sert à la soumission, le SVG à une éventuelle retouche des libellés sur une copie et le PNG à la prévisualisation. Les six autres fichiers sont `report.json`, `settings.json`, `methods.txt`, `depth.tsv`, `mismatches.tsv` et `sampling.tsv`.
+
+**Enregistrer la sélection** conserve les fichiers choisis pour l’article. Une révision de planche conserve le projet et les liens privés vers les sources. Enregistre aussi l’archive de chaque panneau personnalisé avant de remplacer sa source ou de fermer la session. Le réglage fait dans Export s’applique uniquement à cette copie du panneau.
+
+## Contrôler et refaire la figure
+
+Ouvre PowerShell dans le dossier ReadPlate. Remplace `results/journal` par le chemin du sous-dossier contenant `report.json`. La deuxième commande réutilise les entrées de l’exemple synthétique. Choisis un nouveau dossier de sortie à chaque calcul.
+
+~~~powershell
+.\ReadPlate.cmd --verify "results/journal" --json
+.\ReadPlate.cmd --config "results/journal/settings.json" --bam examples/data/demo.bam --fasta examples/data/reference.fa --bed examples/data/exons.bed --out results/reprise --brief --json
+.\ReadPlate.cmd --verify results/reprise --json
+~~~
+
+Attends `ok: true`, `report.status` égal à `matched` et une liste `report.unverified_formats` vide. Cette vérification compare les fichiers au rapport sans relire le BAM. Contrôle aussi le PDF à taille réelle et les alertes de `sampling.tsv`. Pour repartir de zéro, suis la [recette complète à 135 mm](cli.md#fit-a-journal-column).
+
+## Passer à un fichier local
+
+- Utilise un fichier trié par coordonnées et vérifie l’assemblage du génome, le nom exact du chromosome et l’index. Pour un CRAM, indique le FASTA d’origine à chaque analyse de région et garde le CRAI correspondant à côté du CRAM.
+- Saisis une région de 100 000 bases au plus, avec la première et la dernière base incluses. Pour un intervalle BED, ajoute 1 au début et garde la fin.
+- Sans tags HP utilisables, les lignes restent grises. Un VCF seul annote les sites. Pour attribuer les lectures avec WhatsHap, sélectionne explicitement ce mode avec le FASTA et un VCF phasé compatibles. Compare HP1 et HP2 à l’intérieur d’un même bloc de phase.
+- Un espace dans l’alignement représente une délétion CIGAR `D`. Un trait fin représente un saut de référence `N`. Les pointillés aux extrémités projettent des bases non alignées. Ces observations ne déterminent ni un génotype ni une origine parentale.
+
+[Diagnostic et réparation](installation.md#repair-or-upgrade) · [Règles de comptage](methods.md) · [Vérifier une archive](validation.md#verify-a-saved-export) · [Confidentialité](../SECURITY.md)

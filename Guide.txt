@@ -4,6 +4,10 @@ On Windows, start ReadPlate.cmd without arguments. This guide follows
 the English desktop. Press Ctrl+1 through Ctrl+4 to switch workspaces.
 For setup, see docs/installation.md. For the local browser interface,
 launch ReadPlate Studio.cmd and follow docs/local-studio.md.
+In that interface, use Export > Panel A > Customize figure to set a
+journal width. Update preview, then save the verified bundle. Save
+each customized panel separately from your plate revision.
+For a first run in French, see docs/prise-en-main.md.
 
 1. Try six synthetic panels
 
@@ -36,7 +40,9 @@ launch ReadPlate Studio.cmd and follow docs/local-studio.md.
 
    Adjust Filters and Figure. Choose Render preview (Ctrl+Enter).
    Use Load to open settings.json. Style only keeps the locus and filters.
-   Archive panel saves the three figures and five companion files.
+   Archive panel saves three figures and six companion files. Keep
+   report.json, methods.txt, settings.json, depth.tsv, mismatches.tsv
+   and sampling.tsv beside the PDF, SVG and PNG.
 
 3. Check what the drawing represents
 
@@ -70,7 +76,7 @@ launch ReadPlate Studio.cmd and follow docs/local-studio.md.
    Choose Show all reads or use --all-reads to see every eligible
    row, up to 500 per HP and 1,000 unassigned. Restore row limits
    brings the same sample back. Check the figure at its final size.
-   For a compact JSON answer from the CLI, add --brief to a render.
+   For a compact JSON answer from the CLI, add --brief --json.
 
    Internal gaps can mark CIGAR D. Thin bridges denote N. Dots project
    terminal soft clips. Vertical marks denote insertions. See
@@ -112,9 +118,10 @@ launch ReadPlate Studio.cmd and follow docs/local-studio.md.
    .\ReadPlate.cmd --verify examples\del64 --json
 
    For your figure, replace examples\del64 with the complete original
-   export folder. This compares all recorded file hashes and reported row
-   counts without reopening the source. Preserve trusted reports and save artwork
-   edits separately. See docs/validation.md for limits.
+   export folder. Expect report.status to be matched and the list in
+   report.unverified_formats to be empty. This checks file hashes and
+   reported counts without reopening the source. Keep edited artwork
+   separate. See docs/validation.md for limits.
 
 To let an AI assistant make the figure, see docs/ai-assistants.md. Its
 instructions are in AGENTS.md. Check your data rules first.

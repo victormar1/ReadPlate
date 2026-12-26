@@ -1,6 +1,6 @@
 # Local Studio
 
-[Install on Windows](installation.md) · [First figure](first-figure.md) · [Desktop](../Guide.txt) · [Counting rules](methods.md) · [Prepare a manuscript](manuscript.md)
+[Guide en français](prise-en-main.md) · [Install on Windows](installation.md) · [First figure](first-figure.md) · [Desktop](../Guide.txt) · [Counting rules](methods.md) · [Prepare a manuscript](manuscript.md)
 
 Double-click **ReadPlate Studio.cmd** in the installed application. Keep the companion window and the original browser tab open. English is the default. Choose **Français** to switch the interface in place. Error messages follow the chosen language. The engine reports and methods stay in English.
 
@@ -53,18 +53,33 @@ Press **Ctrl+Enter** to apply settings. The editor holds a draft until you apply
 4. Choose **Save revision**. The resulting directory contains local source bindings and checksums. Treat the whole directory as confidential. Preserve the source data and indexes in place.
 5. Choose **Open revision** and select its `project.json`. Studio checks integrity and recomposes. Use [Desktop](../Guide.txt) for an explicit working copy if a source changed. For [CLI replay](cli.md), use the project file from the revision.
 
-**Export** distinguishes a complete bundle from article files. Select A, B or the plate. Complete bundles retain the original artwork, report and methods. Article files contain only the selected graphic formats and applicable legend. Neither choice replaces a private project revision. Inspect the final files for identifying content.
+## What to save
+
+| Goal | Command | What it preserves |
+| --- | --- | --- |
+| Verify or reproduce the current panel | In **Export**, choose **Panel A** or **Track B**, then **Save verified bundle** | The three figures and six companion files from the last accepted preview. Save a bundle for each customized track. |
+| Send only the requested artwork | **Export → Save selection** | Selected article formats and the applicable legend. Retain the complete bundle separately for verification. |
+| Check the entire composed plate | **Export → Plate → Save verified bundle** | Plate artwork, layout report, panel reports, methods and legend. Keep single-panel bundles for the three per-panel tables. |
+| Reopen and edit a multi-panel project | **Studio → Save revision** | The plate jobs, layout, private source bindings and checksums. Individual changes made in Export stay with their panel bundles. |
+
+A private revision may reveal the original file paths. Inspect even selected article files for identifiers. To [verify a bundle](validation.md#verify-a-saved-export), substitute the actual new folder that contains `report.json` or `plate.json`.
+
+~~~powershell
+.\ReadPlate.cmd --verify "results/journal" --json
+~~~
 
 ## Customize a figure before export
 
 1. In **Export**, select **Panel A** or **Track B** and choose **Customize figure**. Each track keeps its own export copy. To change a multi-panel layout, use **Studio** and compose the plate again.
-2. Choose 90, 135 or 180 mm, or enter a width and height in millimetres. Set the PNG resolution, adjust type size or leave it on **Auto**, and change row fill, colours, labels or depth by haplotype. Use a short title without identifying details.
+2. Choose **90**, **135** or **180 mm** to set the width only. For a worked example, use **135 mm** wide, **52 mm** high and **600 dpi**, with **Row fill** at **85%** and text on **Auto**. You can also adjust the palette, labels and depth by haplotype. Use a short title without identifying details.
 3. Choose **Update preview** or press **Ctrl+Enter**. While changes are pending, the left side shows the last verified figure. If the new settings fail or you cancel, the previous preview stays available. **Discard pending edits** returns to that version.
 4. Inspect the new SVG and warnings. **2×** enlarges the view only. The footer gives the physical dimensions and actual PNG pixel count. Choose **Back to export** and save the complete bundle or the selected article files.
 
-The engine reuses the analysis when it is still in memory. It checks counts and the depth, mismatch and sampling tables against the source before accepting a new preview. The SVG you save is the engine file shown on screen. The PDF, PNG, methods and settings come from that same render.
+**Check the proof.** The limits are 55–250 mm wide, 30–160 mm high, 150–1,200 dpi and 45 million pixels per panel. If the combination exceeds the pixel limit, reduce the PNG resolution or dimensions. Type can be set to 4–12 pt. Row fill ranges from 20% to 100%, with 80% as the default. Where independent phase sets prevent a group comparison, check the warning and use total depth.
 
-**Restore original figure** returns to the source panel. Explore, Evidence, Compare and the plate keep their original settings. Replacing the source panel clears its export copy. Save a bundle before replacing the panel or ending the session if you want to keep those settings.
+The engine reuses the analysis when it is still in memory. It checks the counts and the depth, mismatch and sampling tables against the source before accepting a new preview. The SVG you save is the engine file shown on screen. The PDF, PNG, methods and settings come from that same render. [Replay the saved settings from the CLI](cli.md#fit-a-journal-column).
+
+**Restore original figure** returns to the source panel. Explore, Evidence, Compare and the composed plate retain their own settings. Replacing B clears B's export copy. Replacing A also retires the comparison, so save both customized bundles first. To change the plate itself, edit its jobs in Studio and compose again.
 
 ## Stop, recover or switch interfaces
 
