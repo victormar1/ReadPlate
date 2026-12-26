@@ -1,8 +1,14 @@
 # ReadPlate documentation
 
-[**Prise en main en français**](prise-en-main.md) · [Install or upgrade](installation.md) · [What changed in 0.5.0](../CHANGELOG.md)
+[**Prise en main en français**](prise-en-main.md) · [Install or upgrade](installation.md) · [What changed in 0.6.0](../CHANGELOG.md)
 
 Follow [your first figure](first-figure.md) from a synthetic BAM to a verified export. Find four alignments missing from the drawing, then [adjust the print layout](local-studio.md#customize-a-figure-before-export) or [repeat the 135 mm example from the CLI](cli.md#fit-a-journal-column).
+
+## Prepare a manuscript plate
+
+- [Apply one style to all panels](local-studio.md#design-a-plate), arrange unequal frames and add a linked detail.
+- [Reuse a print style from the CLI](cli.md#reuse-a-print-style) and [specify positions in millimetres](cli.md#place-panels-in-millimetres).
+- [Review print warnings](validation.md#check-the-printed-page), [check a caption](manuscript.md#check-a-plate-caption) and [reopen a private revision](local-studio.md#save-and-reopen-a-plate).
 
 ## Choose a workflow
 
@@ -10,7 +16,7 @@ Follow [your first figure](first-figure.md) from a synthetic BAM to a verified e
 | --- | --- | --- |
 | [Public demo](web-studio.md) with five synthetic examples | Demo downloads | Use the built-in examples again. The demo JSON describes a snapshot. |
 | [ReadPlate Web](browser.md) with local indexed files | Browser figures, project and settings | Web project JSON and the original local files for [browser replay](browser.md#reproduce-the-result) |
-| [Local Studio](local-studio.md) on Windows | Verified panel or plate, selected article files and private plate revisions | [Customized panel bundle and project revision](local-studio.md#what-to-save) separately |
+| [Local Studio](local-studio.md) on Windows | Verified panel or plate, selected article files and private plate revisions | [Private revision](local-studio.md#what-to-save) for the layout and open tracks. Keep bundles for the original export files. |
 | [Desktop](../Guide.txt) on Windows | Panel archives, plates, revisions and batches | Full export, original inputs and [revision](cli.md#replay-a-studio-revision) |
 | [CLI](cli.md) on Windows, Linux or WSL | Panel, plate or batch | Input files, versions and command, [panel settings](cli.md#reuse-a-configuration), [plate recipe](cli.md#compose-a-vector-plate) or [batch TSV](cli.md#validate-and-resume-a-batch) |
 

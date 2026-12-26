@@ -591,3 +591,47 @@ dialog::backdrop { background: #060809b8 }
     .list-item .actions { margin-left: 0 }
     td, th { padding-inline: 8px }
 }
+
+/* The board uses paper dimensions. Its preview always comes from the local engine. */
+.designer .grid > * { min-width: 0 }
+#designStatus { white-space: normal; max-width: 100%; overflow-wrap: anywhere }
+#designFields .presets { gap: 6px }
+#designFields .inks { grid-template-columns: repeat(3,minmax(0,1fr)) }
+#designFields .inks label { min-width: 0 }
+#designFields .hex { font-size: 11px }
+#designFields .fill-setting { display: grid; grid-template-columns: 1fr auto }
+#globalFill { grid-column: 1 / -1; width: 100%; accent-color: var(--acid) }
+#globalPercent { font-family: var(--mono); color: var(--acid) }
+#designFields select { width: 100%; text-overflow: ellipsis }
+#liveProof img { min-width: 0 }
+#liveProof .viewport { max-height: 76vh }
+#liveProof details, #printReview { min-width: 0; overflow-wrap: anywhere }
+#liveProof pre { max-height: 48vh }
+#sheet { width: 100%; min-width: 150px; margin: auto; position: relative; background: #f9fbfb;
+    background-image: radial-gradient(circle, #cdd7db 1px, transparent 1px); background-size: 12px 12px;
+    box-shadow: 0 2px 9px #0005 }
+.paper-bed { background: var(--base); padding: 18px; border: 1px solid var(--line); max-height: 68vh; overflow: auto }
+#sheet button.frame { position: absolute; padding: 5px; gap: 7px; color: #2f4757; min-height: 0; min-width: 0;
+    background: #e6eff6ed; border: 1px solid #6c8499; box-shadow: inset 0 0 0 2px white;
+    cursor: grab; touch-action: none; user-select: none; overflow: hidden; border-radius: 0;
+    font: 12px var(--mono); display: flex; justify-content: center; align-items: center; flex-wrap: wrap }
+#sheet .paper-art { position: absolute; width: 100%; pointer-events: none; left: 0 }
+#sheet .paper-art ~ button.frame { align-content: flex-start; justify-content: flex-end;
+    background: #e6eff610; gap: 2px; padding: 2px; color: var(--ink) }
+#sheet .paper-art ~ .frame[aria-pressed=true] { border-color: #487200; background: #a3e3000a }
+#sheet .paper-art ~ .frame :is(b,span) { line-height: 16px; font-size: 10px; background: var(--panel); padding: 1px 5px }
+#sheet .paper-art ~ .frame[aria-pressed=true] :is(b,span) { background: var(--acid); color: var(--base) }
+#sheet .paper-art ~ .frame [data-grip] { color: #24282b }
+#sheet button.frame b { font: 600 22px var(--display) }
+#sheet .frame[aria-pressed=true] { border: 2px solid #364e0b; background: #dcf9a5ef; z-index: 1; color: #283815 }
+#sheet button.frame:active { cursor: grabbing }
+#sheet button.frame:focus-visible { outline-color: #16558a; outline-offset: -6px }
+#sheet .frame [data-grip] { position: absolute; bottom: 1px; right: 1px; width: 24px; height: 24px; cursor: nwse-resize;
+    background: linear-gradient(135deg, transparent 55%, currentColor 56% 63%, transparent 64% 72%, currentColor 73% 80%, transparent 81%) }
+@media (min-width: 881px) and (min-height: 740px) {
+    #designFields { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow: auto }
+}
+@media (max-width: 880px) {
+    #designFields { grid-row: 1 }
+    .paper-bed { padding: 7px }
+}

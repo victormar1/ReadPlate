@@ -40,9 +40,9 @@ git clone https://github.com/victormar1/ReadPlate.git
 cd ReadPlate
 ~~~
 
-The default branch includes the latest documentation. To reproduce the **v0.5.0** source exactly, use `git clone --branch v0.5.0 https://github.com/victormar1/ReadPlate.git` in place of the clone command. The same choice applies on Linux. Record `git rev-parse HEAD` with the figure.
+The default branch includes the latest documentation. To reproduce the **v0.6.0** source exactly, use `git clone --branch v0.6.0 https://github.com/victormar1/ReadPlate.git` in place of the clone command. The same choice applies on Linux. Record `git rev-parse HEAD` with the figure.
 
-Without Git, choose **Code → Download ZIP** on [the selected release](https://github.com/victormar1/ReadPlate/tree/v0.5.0) and extract it. A source ZIP still needs the locked wheels.
+Without Git, choose **Code → Download ZIP** on [the selected release](https://github.com/victormar1/ReadPlate/tree/v0.6.0) and extract it. A source ZIP still needs the locked wheels.
 
 ### Check Windows and WSL
 
@@ -121,7 +121,7 @@ The [standalone demo](web-studio.md) runs separately and only uses its built-in 
 2. There, compare the hash of the ZIP with its line in `SHA256SUMS`. Adjust the filename for your version.
 
    ~~~powershell
-   Get-FileHash .\ReadPlate-0.5.0-offline.zip -Algorithm SHA256
+   Get-FileHash .\ReadPlate-0.6.0-offline.zip -Algorithm SHA256
    Get-Content .\SHA256SUMS
    ~~~
 
@@ -184,7 +184,7 @@ Next, [render and verify your first figure](first-figure.md) or follow the [Fren
 
 ## Repair or upgrade
 
-Before an upgrade, save each customized panel's complete bundle and save the plate revision separately. Keep the original inputs at the paths used by the revision. Install the new version in a fresh directory, run both checks above, then [replay a saved example](cli.md#render-replay-and-verify). Keep the previous installation and its version record for older projects.
+Before an upgrade, save the complete bundles and a [plate revision](local-studio.md#save-and-reopen-a-plate). Include the open A/B views if you want to restore their accepted export settings. Older revisions contain only the plate. Keep the original inputs at the paths used by the revision. Install the new version in a fresh directory, run both checks above, then [replay a saved example](cli.md#render-replay-and-verify). Keep the previous installation and its version record for older projects.
 
 | Symptom | Action |
 | --- | --- |

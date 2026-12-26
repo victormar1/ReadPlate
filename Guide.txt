@@ -1,12 +1,15 @@
-ReadPlate 0.5.0  |  Your first manuscript plate
+ReadPlate 0.6.0  |  Your first manuscript plate
 
 On Windows, start ReadPlate.cmd without arguments. This guide follows
 the English desktop. Press Ctrl+1 through Ctrl+4 to switch workspaces.
 For setup, see docs/installation.md. For the local browser interface,
 launch ReadPlate Studio.cmd and follow docs/local-studio.md.
 In that interface, use Export > Panel A > Customize figure to set a
-journal width. Update preview, then save the verified bundle. Save
-each customized panel separately from your plate revision.
+journal width. Update preview, then save the verified bundle. To keep
+the edited view with a plate, use Add this version to plate. In Studio,
+choose Style all panels to reuse a style or position frames in mm.
+Review Print check and Manuscript caption. Save revision can include
+the open tracks and verified export settings. Keep the bundles too.
 For a first run in French, see docs/prise-en-main.md.
 
 1. Try six synthetic panels

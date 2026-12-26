@@ -18,6 +18,12 @@ def tr(message: str, *args: object) -> str:
 
 
 FRENCH = {
+    "Check the final print size. See print_check in plate.json.": "Contrôlez la taille d’impression finale. Consultez print_check dans plate.json.",
+    "Choose a ReadPlate print style. Only print settings are allowed.": "Choisissez un style ReadPlate. Seuls les réglages d’impression sont autorisés.",
+    "Provide one frame per panel or return to the grid.": "Définissez un cadre par panneau ou revenez à la grille.",
+    "Panel {} needs numeric x, y, width and height in mm.": "Indiquez la position et les dimensions du panneau {} en mm.",
+    "Panel {} must fit the page, be at least 55 mm wide and 30–160 mm high.": "Le panneau {} doit tenir dans la page, mesurer au moins 55 mm de large et 30 à 160 mm de haut.",
+    "Panels {} and {} overlap. Move or resize one of them.": "Les panneaux {} et {} se chevauchent. Déplacez ou redimensionnez l’un d’eux.",
     "All reads would exceed 500 rows per HP or 1,000 unassigned rows. Narrow the window or turn off --all-reads and inspect the omitted rows.": "Afficher toutes les lectures dépasserait 500 lignes par HP ou 1 000 lignes sans phase. Réduisez la fenêtre ou désactivez --all-reads et examinez les lignes omises.",
     "At least one group lost every row showing a pattern. Depth and counts include all eligible rows.": "Dans au moins un groupe, le tirage a écarté toutes les lignes portant un motif. La profondeur et les effectifs incluent toutes les lignes éligibles.",
     "Invalid CIGAR length or clipping order.": "Longueur ou ordre des opérations de clipping invalide dans le CIGAR.",

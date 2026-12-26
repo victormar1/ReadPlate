@@ -222,6 +222,9 @@ def _parser():
     inputs.add_argument("--genes", help="GTF or GFF3 annotation, plain or compressed, for the gene track")
     inputs.add_argument("--vcf", help="Annotate sites. Haplotagging requires --phase whatshap")
     inputs.add_argument("--sample", help="VCF sample name for WhatsHap")
+    inputs.add_argument(
+        "--style", metavar="JSON", help="Apply a portable print style to a panel or composed plate"
+    )
     inputs.add_argument("--config", metavar="JSON", help="Load a saved settings.json file")
     inputs.add_argument("--zoom", help="Crop to a subregion while keeping the parent panel's rows")
     inputs.add_argument("--out", help="New output directory, or the existing batch folder with --resume")
@@ -270,6 +273,13 @@ def cli():
             settings={key: args[key] for key in filters if args[key] is not None},
         )
 
+    style = {}
+    if args["style"] is not None:
+        if any(args[k] for k in ("batch", "diagnose", "special", "demo_tracks")):
+            raise ValueError("--style requires one panel or a plate.")
+        from .publication import load_style
+
+        style = load_style(args["style"])
     inputs = ("bam", "fasta", "vcf", "bed", "genes", "sample")
     extra = {f.name: args[f.name] for f in fields(Settings) if args[f.name] is not None}
     if (args["resume"] or args["validate_only"] or args["digest_inputs"]) and not args["batch"]:
@@ -326,8 +336,11 @@ def cli():
                 digest_inputs=args["digest_inputs"],
             )
         from .batch import load_plan
+        from .publication import style_plan
 
-        return dict(op="compose", out=out, **load_plan(args["compose"]))
+        plan = load_plan(args["compose"])
+        style_plan(plan, style)
+        return dict(op="compose", out=out, **plan)
     if args["demo"] and supplied:
         raise ValueError("Run --demo without extra input files, --sample or --config.")
     job = demo_job(args["demo"]) if args["demo"] else {k: args[k] for k in inputs}
@@ -340,7 +353,7 @@ def cli():
         if extra.get("all_reads"):
             raise ValueError("Use --all-reads without --per-hp or --unphased.")
         extra["all_reads"] = False
-    job.setdefault("settings", asdict(config)).update(extra)
+    job.setdefault("settings", asdict(config)).update({**style, **extra})
     job["out"] = out
     if args["zoom"]:
         job["zoom"] = args["zoom"]

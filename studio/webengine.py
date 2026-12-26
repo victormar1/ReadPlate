@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from readplate.audit import file_digest, verify_bundle
+from readplate.publication import check_style
 from readplate.settings import EXPORT_STYLE, region_parts
 from studio import projects, webpipe
 from studio.webfiles import Bindings, SessionFolder, invalid, layout, snapshot, stale
@@ -144,6 +145,7 @@ class WebEngine:
                 self._busy = True
             actions = {
                 "demo": self._files.demo,
+                "style": self._style,
                 "demo_plate": self._files.demo_plate,
                 "open": self._files.open,
                 "contigs": self._contigs,
@@ -218,7 +220,7 @@ class WebEngine:
         for previous in old:
             shutil.rmtree(previous.folder, ignore_errors=True)
 
-    def _build(self, slot, jobs, options=None, check=None):
+    def _build(self, slot, jobs, options=None, check=None, reference=None):
         identity = snapshot(jobs)
         dest = self._root / secrets.token_urlsafe(24)
         try:
@@ -270,12 +272,40 @@ class WebEngine:
                     data["rows"] = reply["rows"]
             if check is not None:
                 check(data["report"])
+            if reference is not None:
+                original = self._current(reference, "plate")
+                if original.identity != identity:
+                    raise stale()
+
+                def evidence(folder):
+                    records = json.loads((folder / "panels.json").read_text(encoding="utf-8"))
+                    keys = (
+                        "analysis",
+                        "available",
+                        "shown",
+                        "excluded",
+                        "sampled_events",
+                        "max_depth",
+                        "min_depth",
+                    )
+                    return [[record[key] for key in keys] for record in records]
+
+                if evidence(original.folder) != evidence(dest):
+                    raise WebError(
+                        "integrity", "The export counts changed. Render the original panel again."
+                    )
             proof.verify()
             self._accept(slot, proof)
             return data
         except BaseException:
             shutil.rmtree(dest, ignore_errors=True)
             raise
+
+    def _style(self, document):
+        try:
+            return dict(settings=check_style(document))
+        except ValueError as exc:
+            raise WebError("invalid", str(exc)) from None
 
     def _render(self, job):
         return self._build("panel", [self._files.decode(job)])
@@ -304,7 +334,7 @@ class WebEngine:
 
         return self._build("print_" + source.slot, [job], check=unchanged)
 
-    def _compose(self, jobs, options=None):
+    def _compose(self, jobs, options=None, reference=None):
         if not isinstance(jobs, list) or not 1 <= len(jobs) <= 26:
             raise WebError("invalid", "Choose between 1 and 26 panels.")
         options = layout({} if options is None else options)
@@ -315,7 +345,18 @@ class WebEngine:
                 decoded.append(self._files.decode(job))
                 snapshot(decoded[-1:])
             self._panel = None
-            return self._build("plate", decoded, options)
+            if reference is not None:
+                source = self._current(reference, "plate")
+
+                def inputs(job):
+                    return {
+                        **job,
+                        "settings": {k: v for k, v in job["settings"].items() if k not in EXPORT_STYLE},
+                    }
+
+                if list(map(inputs, decoded)) != list(map(inputs, source.jobs)):
+                    raise invalid()
+            return self._build("plate", decoded, options, reference=reference)
         except WebError as exc:
             if self._panel is None or exc.code in ("cancelled", "engine"):
                 raise
@@ -428,17 +469,38 @@ class WebEngine:
             ),
         )
 
-    def _save(self, id, output):
+    def _save(self, id, output, views=None):
         proof = self._current(id, "plate")
-        return self._publish(
-            proof,
-            output,
-            lambda dst: projects.project(
+        if views is None:
+            views = []
+        if not isinstance(views, list) or len(views) > 2:
+            raise invalid()
+        workspace = []
+        dependencies = []
+        for slot, ids in zip(("panel", "comparison"), views):
+            if not isinstance(ids, dict) or ids.keys() - {"id", "style"}:
+                raise invalid()
+            source = self._current(ids["id"], slot)
+            dependencies.append(source)
+            style = None
+            if ids.get("style"):
+                copy = self._current(ids["style"], "print_" + slot)
+                dependencies.append(copy)
+                style = {key: copy.jobs[0]["settings"][key] for key in sorted(EXPORT_STYLE)}
+            workspace.append(dict(job=source.jobs[0], style=style))
+
+        def write(dst):
+            stage = projects.project(
                 dst,
                 proof.jobs,
                 proof.options,
                 proof.folder,
                 snapshot=proof.identity,
                 expected=proof.digest,
-            ),
-        )
+                workspace=workspace,
+            )
+            for view in dependencies:
+                self._current(view.folder.name, view.slot)
+            return stage
+
+        return self._publish(proof, output, write)

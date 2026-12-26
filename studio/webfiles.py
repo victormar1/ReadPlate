@@ -163,7 +163,7 @@ def stale():
 
 
 def layout(value):
-    if not isinstance(value, dict) or set(value) - projects.LAYOUT.keys():
+    if not isinstance(value, dict) or set(value) - (projects.LAYOUT.keys() | {"frames"}):
         raise WebError("invalid", "Unsupported plate options. Use the original desktop or CLI recipe.")
     return {**projects.LAYOUT, **value}
 
@@ -258,17 +258,22 @@ class Bindings:
                 raise invalid()
             before = [file_digest(p) for p in docs]
             data = json.loads(projects.load_json(local))
-            if not 1 <= len(data["sources"]) <= 26:
+            if not 1 <= len(data["sources"]) <= 28:
                 raise invalid()
             sources = [entry["paths"] for entry in data["sources"].values()]
             identities = snapshot(sources)
-            jobs, options, warnings = projects.read_project(selected)
+            views = []
+            jobs, options, warnings = projects.read_project(selected, workspace=views)
             if warnings or before != [file_digest(p) for p in docs] or identities != snapshot(sources):
                 raise invalid()
             encoded = [self.encode(j) for j in jobs]
-            if identities != snapshot(jobs):
+            if identities != snapshot(jobs + [v["job"] for v in views]):
                 raise invalid()
-            return dict(jobs=encoded, options=layout(options))
+            return dict(
+                jobs=encoded,
+                options=layout(options),
+                views=[dict(job=self.encode(v["job"]), style=v["style"]) for v in views],
+            )
         except (OSError, AttributeError, KeyError, TypeError, ValueError, RuntimeError):
             raise WebError(
                 "invalid_project",

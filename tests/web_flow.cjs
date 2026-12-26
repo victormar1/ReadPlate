@@ -160,10 +160,10 @@ async function checkStandaloneDemo(browser) {
 }
 
 /* Start a companion and open its page. `launch` reads the single-use ticket. */
-async function openStudio(browser, env = {}) {
+async function openStudio(browser, env = {}, acceptDownloads = false) {
     const ctx = await browser.newContext({
         viewport: { width: 1440, height: 940 },
-        acceptDownloads: false,
+        acceptDownloads,
     });
     // Prepare the page first. A fast host may print its single-use ticket
     // while Chromium is still creating a tab.
@@ -976,12 +976,98 @@ async function checkPrint(browser) {
     }
 }
 
+async function checkDesigner(browser) {
+    const studio=await openStudio(browser, {}, true);
+    const {page,act,click,expect,errors,snap}=studio;
+    const verified=()=>page.locator("#designStatus").filter({hasText:"Verified preview"}).waitFor({timeout:85000});
+    const frame=key=>page.locator('[data-box="'+key+'"]');
+    try {
+        await studio.launch();
+        await click("demo:0");
+        await click("export:panel");
+        await click("customize");
+        await click("printWidth:135");
+        await page.fill("[data-print=title]","Private synthetic panel");
+        await page.fill("[data-print=dpi]","220");
+        await click("proof");
+        await click("finishPrint");
+        await click("addExport");
+        await click("compose");
+        await click("design:style");
+        await page.fill("[data-global=hp1]","#16558a");
+        await page.fill("[data-global=font_pt]","6");
+        await page.fill("[data-page=width_mm]","180");
+        await verified();
+        const [download]=await Promise.all([page.waitForEvent("download"),click("storeStyle")]);
+        const bytes=await readFile(await download.path());
+        const profile=JSON.parse(bytes.toString());
+        assert.equal(profile.settings.hp1,"#16558A");
+        assert.ok(!/syn1|Private|demo.bam|mapq|seed/.test(bytes.toString()));
+        await page.fill("[data-global=font_pt]","7");
+        await page.locator("#styleFile").setInputFiles({name:"style.json",mimeType:"application/json",buffer:bytes});
+        await page.waitForFunction(()=>document.querySelector("[data-global=font_pt]")?.value==="6");
+        await verified();
+        await snap("style");
+        await click("design:layout");
+        await click("freeSheet");
+        page.once("dialog", d=>d.accept("syn1:1121-1280"));
+        await click("boxZoom");
+        await frame("y").fill("0");
+        await expect("Panels A and B overlap");
+        assert.ok(await act("export:plate").isDisabled());
+        await click("align:below");
+        await frame("width").fill("115");
+        await frame("height").fill("56");
+        await click("align:right");
+        await verified();
+        assert.equal(await frame("x").inputValue(),"65");
+        const handle=page.locator('[data-frame="1"] [data-grip]');
+        await handle.scrollIntoViewIfNeeded();
+        const pt=await handle.boundingBox();
+        await page.mouse.move(pt.x+12,pt.y+12);
+        await page.mouse.down();
+        await page.mouse.move(pt.x-14,pt.y+12,{steps:4});
+        await page.mouse.up();
+        const width=Number(await frame("width").inputValue());
+        assert.ok(width<115 && width>=55);
+        await verified();
+        await snap("frames");
+        assert.match(await page.locator("#liveProof pre").first().textContent(),/78 matches among 120/);
+        await click("finishDesign");
+        await click("save");
+        await expect("Private revision saved");
+        page.once("dialog", d=>d.accept());
+        await click("open");
+        await act("save").waitFor({timeout:85000});
+        await click("design:layout");
+        await page.selectOption("#boxSelection","1");
+        assert.equal(Number(await frame("width").inputValue()),width);
+        await click("lang");
+        await expect("Placement libre");
+        await page.setViewportSize({width:390,height:844});
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+        await click("finishDesign");
+        await click("export:plate");
+        await click("export:panel");
+        await click("customize");
+        assert.equal(await page.inputValue("[data-print=width_mm]"),"135");
+        assert.equal(await page.inputValue("[data-print=title]"),"Private synthetic panel");
+        assert.deepEqual(errors,[]);
+        console.log("PASS portable style, live plate, frame validation, linked detail, drag, saved workspace");
+    } catch (e) {
+        await studio.report();
+        throw e;
+    } finally {
+        await studio.stop();
+    }
+}
+
 async function main() {
     const browser = await chromium.launch({
         channel: process.env.BROWSER_CHANNEL || (win ? "chrome" : undefined),
         headless: true,
     });
-    const checks = { workflow: checkWorkflow, recovery: checkRecovery, expiry: checkExpiry, controls: checkControls, print: checkPrint, split: checkSplitReads, structural: checkStructural, cram: checkCram, demo: checkStandaloneDemo };
+    const checks = { designer: checkDesigner, workflow: checkWorkflow, recovery: checkRecovery, expiry: checkExpiry, controls: checkControls, print: checkPrint, split: checkSplitReads, structural: checkStructural, cram: checkCram, demo: checkStandaloneDemo };
     // Name one or more checks to run only those, for example: node tests/web_flow.cjs demo
     const chosen = process.argv.slice(2).filter((name) => name in checks);
     try {

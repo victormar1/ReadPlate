@@ -45,6 +45,8 @@ class Board:
         rail, p = side_layout()
         panel.addWidget(rail)
         self.jobs = []
+        self.plate_frames = None
+        self.extra_views = []
         self.plate_current = self.plate_temp = self.snapshot = None
         self.history = []
         self.future = []
@@ -150,6 +152,8 @@ class Board:
                 opts[k] = int(obj.text())
             else:
                 opts[k] = float(obj.text().replace(",", "."))
+        if self.plate_frames:
+            opts["frames"] = deepcopy(self.plate_frames)
         return opts
 
     def board_dirty(self):
@@ -171,6 +175,8 @@ class Board:
         if remember:
             self.history = (self.history + [deepcopy(self.jobs)])[-20:]
             self.future.clear()
+        if len(checked) != len(self.jobs):
+            self.plate_frames = None
         self.jobs = checked
         self.plist.clear()
         for i, j in enumerate(checked):
@@ -201,6 +207,8 @@ class Board:
             j["settings"]["title"] = title
             jobs.append(j)
         jobs[-1]["zoom"] = "syn1:1121-1280"
+        self.plate_frames = None
+        self.extra_views = []
         self.update_jobs(jobs)
         self.board_label()
         self.compose()
@@ -269,6 +277,8 @@ class Board:
         if filename:
             try:
                 self.update_jobs(projects.import_table(filename))
+                self.plate_frames = None
+                self.extra_views = []
                 self.board_label()
             except (ValueError, OSError) as exc:
                 self.message(str(exc))
@@ -344,6 +354,7 @@ class Board:
                     self.jobs,
                     self.options(),
                     self.plate_current,
+                    workspace=self.extra_views,
                     snapshot=self.snapshot,
                     expected=self.plate_digest if self.plate_current else None,
                 )
@@ -388,10 +399,13 @@ class Board:
         )
         if path:
             try:
-                jobs, opts, warnings = projects.read_project(path)
+                views = []
+                jobs, opts, warnings = projects.read_project(path, workspace=views)
                 if warnings and not self.confirm_working_copy(warnings):
                     return
                 self.update_jobs(jobs, remember=False)
+                self.plate_frames = opts.get("frames")
+                self.extra_views = views
                 self.board_label(warnings)
                 self.history.clear()
                 self.future.clear()

@@ -8,16 +8,19 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from string import ascii_uppercase
 
 from matplotlib.lines import Line2D
 
 from .audit import file_digest
+from .brief import plate_evidence
 from .fidelity import audit_svg
 from .inspection import layers
 from .messages import tr
+from .printcheck import print_check
+from .publication import arrange
 from .render import (
     AXIS,
     BASE,
@@ -168,6 +171,10 @@ def _caption(panels, reports, common):
             for k, name in hp_names
             if p.pile["available"][k]
         )
+        if p.pile.get("multiple_ps"):
+            values = (
+                f"{sum(p.pile['shown'].values())}/{sum(p.pile['available'].values())} across phase sets"
+            )
         where = f"{p.region} linked to {p.partner.region}" if p.partner else p.region
         line = f"{letter}. {where}. MAPQ ≥ {p.settings.mapq}. Peak depth {p.peak:,}×."
         if p.zoom:
@@ -175,7 +182,8 @@ def _caption(panels, reports, common):
                 f" Detail of {p.settings.region}. Row selection and order are inherited from the parent."
                 f" {r['rows_with_bases']}/{r['nrows']} rows contain aligned bases in this detail."
             )
-        line += f" Shown/eligible alignments in the source window, {values}."
+        unit = "reads" if p.settings.split_reads else "alignments"
+        line += f" Shown/eligible {unit} in the source window, {values}."
         if p.settings.phase == "whatshap":
             line += " Reads were assigned with WhatsHap."
         elif p.pile["available"]["1"] or p.pile["available"]["2"]:
@@ -186,6 +194,8 @@ def _caption(panels, reports, common):
             line += f" {p.phase_note}."
         if p.settings.depth_by_hp:
             line += " Depth is stacked by HP group."
+        if evidence := plate_evidence(p.pile.get("analysis", {}), p.settings.region):
+            line += (" Parent window. " if p.zoom else " ") + evidence
         text.append(line)
     if any(p.event or p.settings.clip_after is not None for p in panels):
         text.append("Dashed vertical guides indicate user-defined boundaries, not automated calls.")
@@ -245,6 +255,7 @@ def compose(
     legend=True,
     title="",
     formats=FORMATS,
+    frames=None,
 ):
     """Create one editable vector page and a human-readable, path-free caption.
 
@@ -260,12 +271,9 @@ def compose(
         for p in panels
     ]
     columns = min(columns, len(prepared))
-    row_count = math.ceil(len(prepared) / columns)
-    cell_mm = width_mm / columns
-    if cell_mm < 55:
-        raise ValueError(
-            tr("At least {} mm required for {} columns. Reduce the column count.", columns * 55, columns)
-        )
+    boxes = arrange(len(prepared), columns, width_mm, panel_height_mm, frames)
+    row_count = math.ceil(len(prepared) / columns) if frames is None else len({box.y for box in boxes})
+    cell_mm = min(box.width for box in boxes)
     if legend and len({(tuple(palette(p.settings).values()), p.settings.grayscale) for p in prepared}) > 1:
         raise ValueError(tr("Palettes differ. Match all palettes or disable the shared legend."))
     common = None
@@ -282,7 +290,7 @@ def compose(
     # Reserve identical tracks for every panel. Mixed PS notes share the title.
     # Equal depths must have equal physical height on a common scale.
     tracks = Tracks.shared(prepared)
-    W, w, h = width_mm * PT_PER_MM, cell_mm * PT_PER_MM, panel_height_mm * PT_PER_MM
+    W, w, h = width_mm * PT_PER_MM, cell_mm * PT_PER_MM, min(box.height for box in boxes) * PT_PER_MM
     automatic = min(9, max(5.5, min(w * 0.034, h * 0.071)))
     font = min(p.settings.font_pt or automatic for p in prepared)
     uniform = any((p.settings.font_pt or automatic) != font for p in prepared)
@@ -304,7 +312,7 @@ def compose(
         stacked = title and _text_width(title, header_size) + scale_w + 14 > W - 0.066 * w
         header = header_size * 1.72 + (scale_size * 1.4 if stacked else 0)
         footer = (len(key_lines) * 1.72 + 0.35) * key_size if key_lines else 0
-        H = row_count * h + header + footer
+        H = max(box.bottom for box in boxes) * PT_PER_MM + header + footer
         if "png" in formats and W * H * (dpi / 72) ** 2 > 75_000_000:
             raise ValueError(tr("Plate PNG too large. Reduce the resolution or panel count."))
         fig = Figure(figsize=(W / 72, H / 72))
@@ -336,18 +344,37 @@ def compose(
         reports, warnings = [], []
         if uniform:
             warnings.append(tr("All panels use the smallest requested font size to align axes."))
-        for i, p in enumerate(prepared):
-            row, col = divmod(i, columns)
+        rectangles = []
+        for i, (p, box) in enumerate(zip(prepared, boxes, strict=True)):
             letter = ascii_uppercase[i]
-            rectangle = (col * w, H - header - (row + 1) * h, w, h)
-            info = paint(fig, p, rectangle, dpi=dpi, label=letter, depth=common, tracks=tracks)
+            rectangle = (
+                box.x * PT_PER_MM,
+                H - header - box.bottom * PT_PER_MM,
+                box.width * PT_PER_MM,
+                box.height * PT_PER_MM,
+            )
+            rectangles.append(rectangle)
+            info = paint(
+                fig,
+                p,
+                rectangle,
+                dpi=dpi,
+                label=letter,
+                depth=common,
+                tracks=tracks,
+                reference_height=h if shared_depth else None,
+            )
             info["letter"] = letter
+            info["shared_depth"] = shared_depth
             if kind := panels[i].get("stats", {}).get("alignment_format"):
                 info["alignment_format"] = kind
             reports.append(info)
             for message in dict.fromkeys(p.pile.get("warnings", []) + info["warnings"]):
                 warnings.append(f"{letter} · {message}")
         _legend(fig, key_lines, W, H, key_size, grey)
+        checks = print_check(fig, reports, rectangles, "png" in formats)
+        if checks["issues"]:
+            warnings.append(tr("Check the final print size. See print_check in plate.json."))
         proofs = save_figure(fig, folder, "plate", formats, dpi)
         fig.clear()
     audit_svg(folder / "plate.svg", proofs, [panel["pile"] for panel in panels], reports)
@@ -355,6 +382,10 @@ def compose(
     (folder / "legend.txt").write_text(caption, encoding="utf-8")
     report = dict(
         panels=reports,
+        layout="free" if frames is not None else "grid",
+        frames=[asdict(box) for box in boxes],
+        body_top_mm=round(header / PT_PER_MM, 6),
+        print_check=checks,
         warnings=warnings,
         exports=proofs,
         legend_sha256=file_digest(folder / "legend.txt"),

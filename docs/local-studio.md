@@ -45,13 +45,23 @@ Press **Ctrl+Enter** to apply settings. The editor holds a draft until you apply
 
 **Compare** keeps the active panel as A. Configure B with another BAM or CRAM, or a different phasing mode for the same file. Both tracks need the same parent interval, linked detail, panel width and matching reference FASTA. When reference files differ, ReadPlate checks their bytes. Check assembly provenance yourself. Depth scales are independent. Compare the reported counts for each track. Vertical neighbours and HP labels across inputs do not establish correspondence. Evidence always refers to A.
 
+## Design a plate
+
+1. Choose **Studio → A–F example** or add a panel from Explore. If you have already customized A or B in Export, select that version and choose **Add this version to plate**. This adds a copy. Existing panels keep their settings.
+2. Choose **Style all panels**. The values shown initially come from the first panel. Each change applies that field to every panel. When styles differ, **Use A throughout** copies the visual settings of the first plate panel across the plate. It preserves titles, coordinates, alignment filters, phasing, row limits and seed.
+3. Set the total print width, resolution, type size and **Row fill**. The engine updates the SVG after a short pause. Wait for **Verified preview**. A failed change keeps the previous proof visible. The current draft cannot be exported until rendering succeeds. **Reset changes** restores the settings from when you entered the designer.
+4. Choose **Save style** to download `ReadPlate-style.json`. **Load style** accepts this file in another plate or in **Export → Customize figure**. A standalone panel needs **Update preview** after loading. The [portable style](cli.md#reuse-a-print-style) excludes titles, genomic intervals and source paths. Keep patient details out of its filename.
+5. Switch to **Layout → Free layout**. Select a frame, drag it or resize its lower right corner. For an exact position, type X, Y, width and height in millimetres. X and Y start at the upper left of the page body, below the automatic header. Use **Left**, **Centre**, **Right**, **Full width** or **Below previous** to align the selected frame. Frames may touch. Overlaps stop composition.
+6. For example, start with one 180 mm panel, add a linked detail and set its width to 110 mm. Choose **Below previous** and then **Right**. The detail uses the original parent interval and filters. Editing either job independently later can change its selection. Keep the two scientific settings identical. Returning to **Grid** replaces free positions with equal cells.
+7. Check the unobstructed SVG below the layout diagram. Open [Print check](validation.md#check-the-printed-page) and **Manuscript caption**. **Back to plate** returns to the job list. If the preview was pending, choose **Compose plate** to finish it.
+
 ## Save and reopen a plate
 
 1. Choose **Add to plate** or **Linked detail** in Explore. Alternatively, start with **A–F example** in Studio. The latter runs WhatsHap and creates the linked F panel.
 2. Drag rows or use **Move up** and **Move down**. Edit settings with the pencil. **Open in Explore** renders an individual job. Choose the number of columns, width, panel height, depth policy and legend.
 3. **Compose plate** checks the layout. After changing a job or layout, compose again. Until then the previous version stays in view, but you cannot save or export it. Check text size, axis limits, omission warnings and the final PDF at print size.
-4. Choose **Save revision**. The resulting directory contains local source bindings and checksums. Treat the whole directory as confidential. Preserve the source data and indexes in place.
-5. Choose **Open revision** and select its `project.json`. Studio checks integrity and recomposes. Use [Desktop](../Guide.txt) for an explicit working copy if a source changed. For [CLI replay](cli.md), use the project file from the revision.
+4. Choose **Save revision**. When A or B is open, **Include open tracks and verified export settings** saves their source bindings and accepted customizations with the plate. Clear it to save only the plate. Finish pending edits first. The resulting directory contains private paths and checksums. Treat the whole directory as confidential. Preserve the source data and indexes in place.
+5. Choose **Open revision** and select its `project.json`. Studio checks integrity, restores any saved A/B views and approved export settings, and recomposes. The CLI replays the plate. Desktop can reopen the plate and retain free positions for an unchanged panel count. Edit free positions in Local Studio. Use [Desktop](../Guide.txt) for an explicit working copy if a source changed. For [CLI replay](cli.md), use the project file from the revision.
 
 ## What to save
 
@@ -60,7 +70,7 @@ Press **Ctrl+Enter** to apply settings. The editor holds a draft until you apply
 | Verify or reproduce the current panel | In **Export**, choose **Panel A** or **Track B**, then **Save verified bundle** | The three figures and six companion files from the last accepted preview. Save a bundle for each customized track. |
 | Send only the requested artwork | **Export → Save selection** | Selected article formats and the applicable legend. Retain the complete bundle separately for verification. |
 | Check the entire composed plate | **Export → Plate → Save verified bundle** | Plate artwork, layout report, panel reports, methods and legend. Keep single-panel bundles for the three per-panel tables. |
-| Reopen and edit a multi-panel project | **Studio → Save revision** | The plate jobs, layout, private source bindings and checksums. Individual changes made in Export stay with their panel bundles. |
+| Reopen and edit a multi-panel project | **Studio → Save revision** | Plate jobs, layout, optional A/B views with verified print settings, private bindings and checksums. Keep the original panel bundles for byte-level verification. |
 
 A private revision may reveal the original file paths. Inspect even selected article files for identifiers. To [verify a bundle](validation.md#verify-a-saved-export), substitute the actual new folder that contains `report.json` or `plate.json`.
 
@@ -79,7 +89,7 @@ A private revision may reveal the original file paths. Inspect even selected art
 
 The engine reuses the analysis when it is still in memory. It checks the counts and the depth, mismatch and sampling tables against the source before accepting a new preview. The SVG you save is the engine file shown on screen. The PDF, PNG, methods and settings come from that same render. [Replay the saved settings from the CLI](cli.md#fit-a-journal-column).
 
-**Restore original figure** returns to the source panel. Explore, Evidence, Compare and the composed plate retain their own settings. Replacing B clears B's export copy. Replacing A also retires the comparison, so save both customized bundles first. To change the plate itself, edit its jobs in Studio and compose again.
+**Restore original figure** returns to the source panel. Explore, Evidence, Compare and the composed plate retain their own settings. Replacing B clears B's export copy. Replacing A also retires the comparison, so save both customized bundles first. Use **Add this version to plate** or [edit the plate style](#design-a-plate) to transfer settings explicitly.
 
 ## Stop, recover or switch interfaces
 

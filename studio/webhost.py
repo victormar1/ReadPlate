@@ -30,7 +30,7 @@ from studio.webpipe import WebError, cancelled, french
 HERE = Path(__file__).resolve().parent
 VERSION = 1
 ACTIONS = frozenset(
-    "demo demo_plate open render restyle inspect check compose compare export save clear contigs".split()
+    "demo demo_plate open style render restyle inspect check compose compare export save clear contigs".split()
 )
 # These pass one atomic point in the engine. A later cancellation cannot undo them.
 COMMITTED = frozenset("render restyle compose compare export save clear".split())
@@ -92,7 +92,7 @@ def page(token, nonce):
         .replace("@CONFIG@", config)
         .replace("@ICON@", icon)
         .replace("@CSS@", font_faces() + asset("web.css"))
-        .replace("@JS@", asset("web.js"))
+        .replace("@JS@", asset("web.js").replace("/* PLATE EDITOR */", asset("plates.js")))
     )
 
 

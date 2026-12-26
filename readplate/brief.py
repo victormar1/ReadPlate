@@ -141,6 +141,60 @@ def place(target):
     return f"{_grouped(target.get('interval') or target['position'])} ({target['length_bp']:,} bp)"
 
 
+def plate_evidence(analysis, region):
+    """Describe full target overlaps, even for an inset that hides a breakpoint."""
+    target = analysis.get("target")
+    parts = []
+    if target:
+        event = _marked(target, region_parts(region)[0])
+        kind = event["kind"]
+        where = place(event)
+        tolerance = event["tolerance_bp"]
+        parts.append(f"Marked {kind} at {where}.")
+        if tolerance:
+            parts.append(f"Matches allow a tolerance of {tolerance} bp.")
+        mixed = mixed_phase_sets(analysis["phase_sets"])
+        groups = (
+            [("all groups", target["total"], sum(target["split_matches"].values()))]
+            if mixed
+            else [(name, target["by_hp"][key], target["split_matches"][key]) for key, name in GROUPS]
+        )
+        for label, counts, joined in groups:
+            figures = _counts(kind, counts, joined)
+            n = figures["overlapping"]
+            if not n:
+                continue
+            match = figures["matching"]
+            details = [f"{counts['exact']} exact"]
+            if counts["near"]:
+                details.append(f"{counts['near']} within tolerance")
+            if joined:
+                details.append(f"{joined} from joined segments")
+            text = f"{label} had {match} matches among {n} eligible overlaps"
+            if kind != "deletion" or target.get("partner"):
+                text = f"{label} had {match} matches among {n} eligible reads reaching a breakpoint"
+            if kind == "insertion":
+                text = f"{label} had {match} matches among {n} eligible reads reaching the site"
+            if match:
+                text += " (" + ", ".join(details) + ")"
+            other = figures["other_" + kind]
+            if other:
+                text += f", {other} with a different {kind}"
+            if figures["undetermined"]:
+                text += f", {figures['undetermined']} undetermined"
+            parts.append(text + ".")
+        if not any(counts["eligible"] for _, counts, _ in groups):
+            parts.append("No eligible row reached the target.")
+        if mixed:
+            parts.append("Counts combine independent phase sets. Compare HP labels only within a block.")
+    sample = analysis.get("sampling", {})
+    if n := sample.get("omitted_count"):
+        parts.append(f"Sampling left no supporting row in {n} event {'check' if n == 1 else 'checks'}.")
+    if sample.get("incomplete"):
+        parts.append("The sampling audit covered only part of the event inventory.")
+    return " ".join(parts)
+
+
 def _listed(items):
     return " and ".join(filter(None, [", ".join(items[:-1]), items[-1]]))
 

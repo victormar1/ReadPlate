@@ -175,7 +175,7 @@ class _PanelAudit:
         _require(next(paths, None) is None, gid)
         return count
 
-    def check_depth(self, pile, info):
+    def check_depth(self, pile, info, shared_stack):
         _, parent, _ = region_parts(info["parent"])
         cut = slice(self.left + 1 - parent, self.end + 1 - parent)
         total = pile["coverage"][cut]
@@ -186,7 +186,9 @@ class _PanelAudit:
         top, baseline = min(heights), max(heights)
         # The coverage track gets 23.5% of the space shared with the read
         # stack. Its axes may extend higher to accommodate an exon track.
-        track_height = self.rows_height * 0.235 / 0.765
+        # On an unequal shared plate the shortest stack fixes this physical
+        # height for every track. Longer stacks only make more room for rows.
+        track_height = (self.rows_height if shared_stack is None else shared_stack) * 0.235 / 0.765
         _require(baseline < self.y0 and baseline - top >= track_height - TOLERANCE_PT, "depth frame")
         unit = track_height / (1.035 * info["depth_limit"])
 
@@ -257,7 +259,7 @@ class _PanelAudit:
             check_fill("depth-fill", total, lower)
         return len(total)
 
-    def verify(self, pile, info, digest):
+    def verify(self, pile, info, digest, shared_stack=None):
         rows = pile["rows"]
         _require(len(rows) == info["nrows"] and all(r["hp"] in GROUPS for r in rows), "rows")
         for gid in ("alignments", "coverage"):
@@ -282,7 +284,7 @@ class _PanelAudit:
             split_links=self.check_rows(rows, "splits", "split-links"),
             segment_ends=self.check_rows(rows, "joins", "segment-ends"),
             soft_clips=self.check_rows(rows, "clips", "soft-clips"),
-            depth_positions=self.check_depth(pile, info),
+            depth_positions=self.check_depth(pile, info, shared_stack),
             stacked_depth=info["depth_by_hp"],
         )
 
@@ -321,14 +323,19 @@ def audit_svg(path, exports, piles, reports):
                 ids[name] = node
         _group(root, ids["figure_1"], "figure transform")
         checks, linked = [], []
+        shared_stack = None
+        if any(info.get("shared_depth") for info in reports):
+            _require(all(info.get("shared_depth") for info in reports), "shared depth policy")
+            _require(len({info["depth_limit"] for info in reports}) == 1, "shared depth limit")
+            shared_stack = height * min(info["y1"] - info["y0"] for info in reports)
         for pile, info in zip(piles, reports, strict=True):
             panel = info.get("letter", "1")
-            checks.append(_PanelAudit(ids, width, height, info).verify(pile, info, digest))
+            checks.append(_PanelAudit(ids, width, height, info).verify(pile, info, digest, shared_stack))
             if "partner" in info:
                 second = info["partner"]
                 second["letter"] = panel
                 audit = _PanelAudit(ids, width, height, second)
-                linked.append((second, audit.verify(_linked_pile(pile), second, digest)))
+                linked.append((second, audit.verify(_linked_pile(pile), second, digest, shared_stack)))
         _require(exports["svg"].get("sha256", digest) == digest, "SVG changed after format checks")
     except (ET.ParseError, ValueError, KeyError, IndexError, ZeroDivisionError) as error:
         raise ValueError(tr("SVG fidelity check failed for panel {}. {}", panel, error)) from error

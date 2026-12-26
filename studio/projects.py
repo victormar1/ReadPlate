@@ -16,7 +16,7 @@ from readplate import __version__
 from readplate.audit import file_digest, verify_bundle
 from readplate.examples import ROOT, demo_job
 from readplate.messages import tr
-from readplate.settings import Settings, region_parts
+from readplate.settings import EXPORT_STYLE, Settings, region_parts
 from readplate.sidecars import sidecars
 from studio.language import ui
 
@@ -229,12 +229,15 @@ def export_files(
     )
 
 
-def project(parent, jobs, options, rendered=None, *, full=False, snapshot=None, expected=None):
+def project(
+    parent, jobs, options, rendered=None, *, full=False, snapshot=None, expected=None, workspace=()
+):
     """Public recipe uses source aliases. The private sibling contains their bindings."""
     if not jobs:
         raise ValueError(ui("Add at least one panel."))
-    refs, manifest = {}, []
-    for job in jobs:
+    refs = {}
+
+    def entry(job):
         row = checked_job(job)
         binding = {key: row.pop(key) for key in (*SOURCES, "sample")}
         alias = next((key for key, item in refs.items() if binding == item["paths"]), None)
@@ -242,7 +245,13 @@ def project(parent, jobs, options, rendered=None, *, full=False, snapshot=None, 
             alias = f"source-{len(refs) + 1}"
             identities = {k: stamp(binding[k], full, k) for k in SOURCES if binding[k]}
             refs[alias] = dict(paths=binding, identity=identities)
-        manifest.append(dict(source=alias, **row))
+        return dict(source=alias, **row)
+
+    manifest = [entry(job) for job in jobs]
+    views = [dict(job=entry(view["job"]), style=view.get("style")) for view in workspace]
+    private = dict(sources=refs)
+    if views:
+        private["workspace"] = views
     if rendered and snapshot is not None and snapshot != source_snapshot(jobs):
         raise ValueError(ui("A source changed after rendering. Compose the plate again."))
 
@@ -250,7 +259,7 @@ def project(parent, jobs, options, rendered=None, *, full=False, snapshot=None, 
         write_json(
             dst / "project.json", dict(schema=1, version=__version__, panels=manifest, options=options)
         )
-        write_json(dst / "sources.local.json", dict(sources=refs))
+        write_json(dst / "sources.local.json", private)
         if rendered:
             verified_copy(
                 rendered, dst, PLATE_ART + ("plate.json", "methods.txt", "panels.json"), True, expected
@@ -271,7 +280,7 @@ def source_snapshot(jobs):
     }
 
 
-def read_project(path):
+def read_project(path, *, workspace=None):
     path = local(path)
     if any(
         p.is_symlink()
@@ -349,7 +358,8 @@ def read_project(path):
                     warnings.append(tr("{} · {} changed.", alias, key))
             except OSError:
                 warnings.append(tr("{} · {} missing. Edit and replace the panel.", alias, key))
-    for row in body["panels"]:
+
+    def resolve(row):
         if (
             not isinstance(row, dict)
             or not isinstance(row.get("source"), str)
@@ -358,7 +368,23 @@ def read_project(path):
         ):
             raise ValueError(tr("Unreadable source manifest."))
         bindings = sources["sources"][row["source"]]["paths"]
-        jobs.append(checked_job({**row, **bindings}))
+        return checked_job({**row, **bindings})
+
+    jobs.extend(resolve(row) for row in body["panels"])
+    views = sources.get("workspace", [])
+    if not isinstance(views, list) or len(views) > 2:
+        raise ValueError(tr("Unreadable source manifest."))
+    for view in views:
+        if not isinstance(view, dict) or set(view) != {"job", "style"}:
+            raise ValueError(tr("Unreadable source manifest."))
+        job = resolve(view["job"])
+        style = view["style"]
+        if style is not None:
+            if not isinstance(style, dict) or style.keys() - EXPORT_STYLE:
+                raise ValueError(tr("Unreadable source manifest."))
+            checked_job({**job, "settings": {**job["settings"], **style}})
+        if workspace is not None:
+            workspace.append(dict(job=job, style=style))
     return jobs, {**LAYOUT, **body["options"]}, warnings
 
 

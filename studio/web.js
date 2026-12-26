@@ -235,6 +235,7 @@ const clearPanel = () => {
     lastSaved = null;
 };
 function reset() {
+    resetDesigner();
     clearPanel();
     plate = draft = lastJob = trackB = null;
     jobs = [];
@@ -439,6 +440,7 @@ function redraw() {
     }
 }
 function go(next, focus = true) {
+    if (next !== "studio") { designTab=""; clearTimeout(proofTimer); }
     message("");
     page = next;
     draw();
@@ -827,7 +829,9 @@ function control(key, label, type = "text", data = draft.settings, attr = "setti
         ? `<label class="check"><input data-${attr}="${key}" type="checkbox" ${val ? "checked" : ""}>${esc(label)}</label>`
         : `<label>${esc(label)}<input type="${type}" data-${attr}="${key}" value="${esc(val)}" ${type === "number" ? 'step="any"' : ""} autocomplete="off"></label>`;
 }
+/* PLATE EDITOR */
 function studio() {
+    if (designTab && jobs.length) return designer();
     if (!jobs.length)
         return `<div class="card stack"><h2>${t("Start a plate", "Créer une planche")}</h2><p>${t("Add a rendered panel or build the six-panel synthetic example.", "Ajoutez un panneau ou composez l’exemple synthétique de six panneaux.")}</p><div class="line">${panel ? btn("add", t("Add active panel", "Ajouter le panneau actif"), "primary", "plus") : start()}</div></div>`;
     const opt = (key, label, type = "number") => control(key, label, type, options, "layout");
@@ -843,10 +847,12 @@ function studio() {
  <div class="actions">${square("activate:" + i, t("Open in Explore", "Ouvrir dans Explorer"), "explore")}${square("job:" + i, t("Edit", "Modifier"), "edit")}${i ? square("up:" + i, t("Move up", "Monter"), "up") : ""}${i + 1 < jobs.length ? square("down:" + i, t("Move down", "Descendre"), "down") : ""}${square("remove:" + i, t("Remove", "Retirer"), "close")}</div></div>`,
      )
      .join("")}</div>
- </section><div class="stack"><section class="card stack"><h2>${t("Plate layout", "Mise en page")}</h2>${opt("title", t("Title", "Titre"), "text")}<div class="editor-grid">${opt("columns", t("Columns", "Colonnes"))}${opt("width_mm", t("Width (mm)", "Largeur (mm)"))}${opt("panel_height_mm", t("Panel height (mm)", "Hauteur par panneau (mm)"))}${opt("dpi", "PNG · dpi")}${opt("shared_depth", t("Shared depth", "Profondeur commune"), "check")}${opt("legend", t("Legend", "Légende"), "check")}</div>${btn("compose", t("Compose plate", "Composer la planche"), "primary", "studio")}</section>
+ </section><div class="stack"><section class="card stack"><div class="between"><h2>${t("Plate layout", "Mise en page")}</h2>${options.frames ? chip(t("Free layout","Placement libre")) : ""}</div>
+ <div class="line">${btn("design:style",t("Style all panels","Style de tous les panneaux"),"", "edit")}${btn("design:layout",t("Arrange panels","Disposition des panneaux"),"","studio")}</div>${opt("title", t("Title", "Titre"), "text")}<div class="editor-grid">${options.frames ? "" : opt("columns", t("Columns", "Colonnes"))}${opt("width_mm", t("Width (mm)", "Largeur (mm)"))}${options.frames ? "" : opt("panel_height_mm", t("Panel height (mm)", "Hauteur par panneau (mm)"))}${opt("dpi", "PNG · dpi")}${opt("shared_depth", t("Shared depth", "Profondeur commune"), "check")}${opt("legend", t("Legend", "Légende"), "check")}</div>${btn("compose", t("Compose plate", "Composer la planche"), "primary", "studio")}</section>
  <div class="card compact">
+ ${panel ? `<label class="check"><input type="checkbox" id="includeViews" ${includeViews?"checked":""}>${t("Include open tracks and verified export settings","Inclure les pistes ouvertes et les réglages d’export vérifiés")}</label>` : ""}
  ${btn("save", t("Save revision", "Enregistrer la révision"), "", "studio", when(true))}<small ${when(false)}>${t("Compose before saving a revision.", "Composez la planche avant d’enregistrer.")}</small></div></div></div>
- <div id="plateArea">${plate ? `<section class="stack"><div class="between"><h2>${t("Plate preview", "Aperçu de la planche")}</h2>${btn("export:plate", t("Export plate", "Exporter la planche"), "primary", "export", when(true))}</div><div class="notice warn" ${when(false)}>${t("This is the previous version. Compose again to save or export your changes.", "Ceci est la version précédente. Recomposez la planche pour enregistrer ou exporter vos modifications.")}</div><div class="figure card">${display(plate)}</div>${notices(plate.report)}<p>${esc(plate.legend)}</p></section>` : ""}</div></div>`;
+ <div id="plateArea">${plate ? `<section class="stack"><div class="between"><h2>${t("Plate preview", "Aperçu de la planche")}</h2>${btn("export:plate", t("Export plate", "Exporter la planche"), "primary", "export", when(true))}</div><div class="notice warn" ${when(false)}>${t("This is the previous version. Compose again to save or export your changes.", "Ceci est la version précédente. Recomposez la planche pour enregistrer ou exporter vos modifications.")}</div><div class="figure card">${display(plate)}</div>${printReport(plate)}${notices(plate.report,plate.warnings_fr)}${plateLegend(plate)}</section>` : ""}</div></div>`;
 }
 const outputs = () => ({ panel, comparison, plate: plateCurrent() ? plate : null });
 // Each track keeps its own draft and last verified export. Explore, Evidence
@@ -887,7 +893,7 @@ function printControls(base) {
  <div class="rule compact">
  ${btn("proof", t("Update preview", "Actualiser l’aperçu"), "primary", "check", 'aria-keyshortcuts="Control+Enter"')}
  ${btn("finishPrint", t("Back to export", "Retour à l’export"), "", "export")}
- </div></aside>`;
+ </div>${styleButtons()}</aside>`;
 }
 function refreshPrintControls() {
     const base = outputs()[output], s = base.printDraft, changed = styleChanged(base);
@@ -953,8 +959,8 @@ function exportsPage() {
                   )
                 : "",
         )
-        .join("")}</div>${base.job && !base.printDraft ? btn("customize", t("Customize figure", "Personnaliser la figure"), "", "edit") : ""}</div>${receipt()}
- <div class="grid print-grid"><div class="stack">${base.job ? printPreview(base) : `<div class="figure card">${display(r)}</div>`}${notices(r.report, r.warnings_fr)}
+        .join("")}</div>${base.job && !base.printDraft ? `<div class="line">${btn("addExport",t("Add this version to plate","Ajouter cette version à la planche"),"", "plus")}${btn("customize", t("Customize figure", "Personnaliser la figure"), "", "edit")}</div>` : base===plate ? btn("design:style",t("Customize plate","Personnaliser la planche"),"","edit") : ""}</div>${receipt()}
+ <div class="grid print-grid"><div class="stack">${base.job ? printPreview(base) : `<div class="figure card">${display(r)}</div>`}${notices(r.report, r.warnings_fr)}${base.job ? "" : printReport(r)+plateLegend(r)}
  <details class="card"><summary>${t("Methods", "Méthodes")} · EN</summary><pre>${esc(r.methods)}</pre></details></div>
  ${base.printDraft ? printControls(base) : saveControls(base)}</div></div>`;
 }
@@ -1185,10 +1191,24 @@ async function restore(demo) {
         demo ? {} : { project: binding.handle },
         t("Opening the plate", "Ouverture de la planche"),
     );
+    resetDesigner();
     jobs = plan.jobs;
     options = plan.options;
-    savedPlan = plain([jobs, options]);
+    if (panel && !plan.views?.length) includeViews = false;
+    if (!demo && plan.views?.length) {
+        for (const [i,view] of plan.views.entries()) {
+            if (i===0) await render(view.job,true);
+            else await second(view.job,true);
+            const base = i===0 ? panel : comparison;
+            if (view.style) {
+                base.styled = await run("restyle",{id:base.id,settings:view.style},
+                    t("Restoring export settings","Restauration des réglages d’export"));
+                base.styled.kept = true;
+            }
+        }
+    }
     await compose();
+    savedPlan = planKey();
 }
 async function save(kind) {
     const revision = kind === "save",
@@ -1199,13 +1219,22 @@ async function save(kind) {
     const dest = await choose("output");
     if (dest.cancelled) return;
     const data = { id: target.id, output: dest.handle };
+    if (revision && includeViews) {
+        data.views = [panel,comparison].filter(Boolean).map(r=>({ id:r.id, style:r.styled?.id }));
+    }
     if (article) Object.assign(data, { article, formats });
     const saved = await run(
         revision ? "save" : "export",
         data,
         t("Checking and saving files", "Vérification et enregistrement"),
     );
-    if (revision) savedPlan = plain([target.jobs, target.options]);
+    if (revision) {
+        savedPlan = plain([target.jobs, target.options]);
+        if (includeViews) for (const r of [panel,comparison].filter(Boolean)) {
+            r.kept = true;
+            if (r.styled) r.styled.kept = true;
+        }
+    }
     else lastSaved = saved;
     if (kind === "archive") target.kept = true;
     go(page);
@@ -1390,12 +1419,14 @@ async function action(key) {
             return editor(comparison?.job || trackB || panel.job, "compare");
         case "demoB":
             return second((await run("demo", { key: "whatshap" })).job, true);
+        case "addExport":
         case "add":
         case "detail": {
             if (jobs.length >= 26)
                 throw Error(t("A plate can hold 26 panels.", "Une planche est limitée à 26 panneaux."));
-            await rpc("check", { id: panel.id });
-            const job = copy(panel.job);
+            const use = a==="addExport" ? exportCopy(outputs()[output]) : panel;
+            await rpc("check", { id: use.id });
+            const job = copy(use.job);
             if (a === "detail") {
                 const [chr, range] = job.settings.region.split(":");
                 const [lo, hi] = range.split("-").map(Number),
@@ -1411,11 +1442,13 @@ async function action(key) {
                 job.zoom = region.trim();
             }
             jobs.push(job);
+            belowFrames();
             if (jobs.length === 1) {
                 options = defaults();
                 options.columns = 1;
                 options.width_mm = job.settings.width_mm;
                 options.panel_height_mm = job.settings.height_mm;
+                options.dpi = job.settings.dpi;
             }
             lastSaved = null;
             go("studio");
@@ -1430,10 +1463,59 @@ async function action(key) {
             return move(n, n + (a === "up" ? -1 : 1));
         case "remove":
             jobs.splice(n, 1);
+            options.frames?.splice(n,1);
             return editPlate();
         case "open":
         case "demoPlate":
             return restore(a === "demoPlate");
+        case "storeStyle":
+            return storeStyle();
+        case "loadStyle":
+            return $("#styleFile").click();
+        case "design":
+            if (!designTab) return enterDesigner(k);
+            designTab=k;
+            return draw();
+        case "sheetWidth":
+            applySheetWidth(n);
+            draw();
+            return scheduleProof();
+        case "unify":
+            return applyPlateStyle(jobs[0].settings,false);
+        case "revertDesign":
+            ({jobs,options}=copy(beforeDesign));
+            frameIndex=0;
+            draw();
+            return scheduleProof();
+        case "boxZoom":
+            return addDetail();
+        case "gridSheet":
+            delete options.frames;
+            draw();
+            return scheduleProof();
+        case "freeSheet":
+            options.frames ??= gridBoxes();
+            draw();
+            return scheduleProof();
+        case "align": {
+            const box=options.frames[frameIndex];
+            if (k==="below") {
+                const prev=options.frames[frameIndex-1];
+                box.x=prev.x;
+                box.y=prev.y+prev.height;
+            } else {
+                if (k==="wide") box.width=options.width_mm;
+                box.x=(options.width_mm-box.width)*(k==="center" ? 0.5 : k==="right" ? 1 : 0);
+            }
+            draw();
+            return scheduleProof();
+        }
+        case "finishDesign":
+            clearTimeout(proofTimer);
+            designTab="";
+            designError="";
+            beforeDesign=null;
+            return go("studio");
         case "compose":
             return compose();
         case "export":
@@ -1491,6 +1573,8 @@ async function dispatch(key) {
     if (pending || ended || (exclusive && acting)) return;
     if (exclusive) acting = true;
     try {
+        if (inFlight && !/^(?:lang|align:.*|design:.*|sheetWidth:.*|unify|freeSheet|gridSheet|revertDesign|boxZoom)$/.test(key))
+            await inFlight.catch(() => {});
         await action(key);
     } catch (e) {
         showError(e);
@@ -1520,6 +1604,7 @@ document.addEventListener("input", (e) => {
         for (const part of $$("[data-plate]"))
             part.hidden = (part.dataset.plate === "true") !== plateCurrent();
     }
+    if (el.id === "includeViews") includeViews=el.checked;
     if (el.name === "formats") formats = $$("input[name=formats]:checked").map((i) => i.value);
     if (["query", "base", "hp", "subset"].includes(el.id)) {
         const next = Object.fromEntries(

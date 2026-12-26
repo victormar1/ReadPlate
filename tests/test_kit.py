@@ -41,6 +41,7 @@ class KitTest(unittest.TestCase):
             "studio/web.html": b"",
             "studio/web.css": b"",
             "studio/web.js": b"",
+            "studio/plates.js": b"",
             "docs/local-studio.md": b"",
             "tools/install.py": b"",
             "readplate/__main__.py": b"",

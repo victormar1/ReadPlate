@@ -244,6 +244,31 @@ class StudioServiceTest(unittest.TestCase):
         for old in (key, second["id"]):
             self.rejected("stale", "export", id=old, output=self.output)
 
+    def test_saved_workspace_and_style_only_plate_update(self):
+        job = self.call("demo", key="del64")["job"]
+        first = self.call("render", job=job)
+        other = self.call("compare", id=first["id"], job=self.call("demo", key="whatshap")["job"])
+        a = self.call("restyle", id=first["id"], settings={"width_mm": 135, "hp1": "#16558A"})
+        b = self.call("restyle", id=other["id"], settings={"width_mm": 180, "title": "Track B"})
+        options = dict(frames=[dict(x=0, y=0, width=135, height=52)], dpi=175)
+        plate = self.call("compose", jobs=[job], options=options)
+        changed = {**job, "settings": {**job["settings"], "mapq": 19}}
+        self.rejected("invalid", "compose", jobs=[changed], options=options, reference=plate["id"])
+        plate = self.call("compose", jobs=[a["job"]], options=options, reference=plate["id"])
+        views = [{"id": first["id"], "style": a["id"]}, {"id": other["id"], "style": b["id"]}]
+        revision = self.call("save", id=plate["id"], output=self.output, views=views)
+        recipe = self.work / revision["name"] / "project.json"
+        opened = self.call("open", project=self.bind("project", recipe))
+        self.assertEqual(opened["options"]["frames"], options["frames"])
+        self.assertEqual(opened["views"][1]["style"]["title"], "Track B")
+        self.assertEqual(opened["views"][0]["style"]["width_mm"], 135)
+        self.assertNotIn("Track B", recipe.read_text(encoding="utf-8"))
+        self.assertNotIn(str(ROOT), json.dumps(opened))
+        self.assertNotIn("mapq", opened["views"][1]["style"])
+        self.rejected(
+            "invalid", "style", document={"schema": "readplate.style.v1", "settings": {"seed": 123}}
+        )
+
     def test_linked_plate_revision_and_cli_replay(self):
         plan = self.call("demo_plate")
         self.assertEqual(len(plan["jobs"]), 6)

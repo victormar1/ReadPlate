@@ -274,9 +274,63 @@ The default formats are `plate.pdf`, `plate.svg` and `plate.png`. The example ab
 
 Each entry of `panels.json` includes the parent-window sampling audit at `analysis.sampling` and the plotted-window SVG result at `preflight.fidelity`. The same SVG result appears under `panels[i].fidelity` in `plate.json`. All panels share the whole plate's SVG digest. Omitting SVG sets `status` to `not_checked`.
 
+### Reuse a print style
+
+Save a UTF-8 file named `journal-style.json`, or choose **Save style** in [Local Studio](local-studio.md#design-a-plate). Here is a 180 mm example.
+
+~~~json
+{
+  "schema": "readplate.style.v1",
+  "settings": {
+    "width_mm": 180, "height_mm": 52, "dpi": 600,
+    "font_pt": 6, "row_fill": 0.85, "hp1": "#16558A"
+  }
+}
+~~~
+
+~~~powershell
+.\ReadPlate.cmd --demo del64 --style journal-style.json --out results/styled --brief --json
+.\ReadPlate.cmd --verify results/styled --json
+~~~
+
+Supply at least one setting. The other allowed keys are `hp2`, `grey`, `grayscale`, `labels` and `depth_by_hp`. A style has an 8 KiB limit and excludes titles, paths, coordinates, sampling and analysis filters. For a single panel, the style overrides the preset or `--config`. Explicit panel options take precedence. Check the final width against the single-panel limit of 250 mm.
+
+With `--compose`, colours, type and row settings apply to all jobs. Width and DPI apply to the entire plate. Height sets the default grid cell height. Explicit frames retain their own dimensions and must fit the selected width. Keep both files to reproduce the combination.
+
+### Place panels in millimetres
+
+Save the following as `layout.json`. A spans the page, B enlarges the centre of A using the same parent window and selection, and C shows an independent example.
+
+~~~json
+{
+  "jobs": [
+    {"demo": "del64"},
+    {"demo": "del64", "zoom": "syn1:1121-1280"},
+    {"demo": "del4"}
+  ],
+  "options": {
+    "width_mm": 180,
+    "frames": [
+      {"x": 0, "y": 0, "width": 180, "height": 52},
+      {"x": 0, "y": 52, "width": 110, "height": 58},
+      {"x": 110, "y": 52, "width": 70, "height": 50}
+    ]
+  }
+}
+~~~
+
+~~~powershell
+.\ReadPlate.cmd --compose layout.json --style journal-style.json --out results/plate-free --json
+.\ReadPlate.cmd --verify results/plate-free --json
+~~~
+
+Give one frame per job in letter order. The upper left of the page body is (0, 0), below any header. X increases to the right and Y downwards. Use nonnegative numbers in millimetres. Each frame must be at least 55 mm wide, 30–160 mm high and fit inside the plate width of 55–400 mm. Edges may touch. Overlapping frames stop composition. Remove `frames` to return to the grid. Page height follows the lowest frame and any header and legend. The raster pixel limit still applies.
+
+Check `plate.json` for [print warnings](validation.md#check-the-printed-page) and read the [draft caption](manuscript.md#check-a-plate-caption) in `legend.txt`. A verified file can still contain text too small for the final column.
+
 ### Replay a Studio revision
 
-Use **Compose → Save** in Desktop or **Save revision** in Local Studio. Keep the entire revision together, including `project.json`, `sources.local.json` and `checksums.json`. Preserve the original source files and any referenced local annotations. The CLI checks revision integrity and input metadata before rendering. A warning blocks automatic replay. Open the revision in the desktop app to inspect differences.
+Use **Compose → Save** in Desktop or **Save revision** in Local Studio. Keep the entire revision together, including `project.json`, `sources.local.json` and `checksums.json`. Preserve the original source files and any referenced local annotations. The CLI checks revision integrity and input metadata before rendering. A warning blocks automatic replay. Open the revision in the desktop app to inspect differences. CLI replay draws only the plate. Local Studio also restores any A/B views and approved export settings saved with it.
 
 ~~~powershell
 $revision = Read-Host "Full path to project.json"

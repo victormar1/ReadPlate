@@ -213,6 +213,7 @@ def make():
             "studio/web.html",
             "studio/web.css",
             "studio/web.js",
+            "studio/plates.js",
             "desktop.py",
             "studio/language.py",
             "docs/local-studio.md",

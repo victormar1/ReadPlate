@@ -358,7 +358,7 @@ dialog::backdrop{background:#030406bd}
 <dialog id="modal" aria-labelledby="modalTitle"></dialog>
 <div id="notice" role="status"></div>
 <script>
-const version="0.5.0";
+const version="0.6.0";
 // Synthetic fixtures only. Coordinates in blocks and clips are zero-based, half-open.
 // Each row holds HP, display rank (0 = omitted), start, end, CIGAR, MAPQ, PS,
 // reverse flag, aligned blocks, projected clips, insertions, target class, and base at the SNP.
@@ -424,7 +424,7 @@ function aboutDemo(){
  <p>${t('Les données synthétiques sont précalculées et intégrées à cette page. Une fois chargée, la démo fonctionne hors ligne. Elle ne lit pas vos fichiers et ne transmet aucune donnée.','The page includes five precomputed synthetic examples. Once loaded, the demo runs offline. It cannot open your files or upload data.')}</p>
  <p>${t('Recharger ou fermer cet onglet réinitialise la planche. Les fichiers téléchargés restent sur votre appareil.','Reloading or closing this tab resets the plate. Files you download stay on your device.')}</p></section>
  <section class="stack"><h3>${t('Studio local','Local Studio')}</h3>
- <p>${t('Après installation sous Windows, ouvrez ReadPlate Studio.cmd pour examiner vos propres fichiers et vérifier vos exports sur cet ordinateur.','After installing ReadPlate on Windows, open ReadPlate Studio.cmd to inspect your own files and verify exports on this computer.')}</p></section>
+ <p>${t('Après installation sous Windows, ouvrez ReadPlate Studio.cmd pour examiner vos propres fichiers et vérifier vos exports sur cet ordinateur. Studio permet de réutiliser un style, de placer librement les panneaux, de contrôler l’impression et de sauvegarder une révision privée.','After installing ReadPlate on Windows, open ReadPlate Studio.cmd to inspect your own files and verify exports on this computer. Use Studio for reusable styles, free panel placement, print checks and private revisions.')}</p></section>
  <p class="notice">${t('Utilisez uniquement des annotations fictives. Les figures et la recette JSON incluent vos annotations.','Use synthetic labels only. Figures and the JSON recipe include your annotations.')}</p>`)
 }
 function shortcuts(){dialog(t('Raccourcis','Shortcuts'),[...areas().map((n,i)=>[i+1,n]),['+ / −',t('Zoom sur le locus','Zoom locus')],['← / →',t('Déplacer la fenêtre','Pan interval')],['?',t('Raccourcis','Shortcuts')]].map(([key,v])=>`<div class="between"><kbd>${key}</kbd>${v}</div>`).join(''))}

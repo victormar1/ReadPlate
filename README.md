@@ -1,6 +1,6 @@
 # <img src="studio/brand.svg" width="42" alt=""> ReadPlate
 
-[![Synthetic checks on main](https://github.com/victormar1/ReadPlate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/victormar1/ReadPlate/actions/workflows/ci.yml) [![Release v0.5.0](docs/badges/version.svg)](https://github.com/victormar1/ReadPlate/tree/v0.5.0) [![CLI for Windows and Linux](docs/badges/cli.svg)](docs/cli.md) [![HG002, 600 SVGs checked](docs/badges/hg002.svg)](docs/validation.md#public-hg002-validation)
+[![Synthetic checks on main](https://github.com/victormar1/ReadPlate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/victormar1/ReadPlate/actions/workflows/ci.yml) [![Release v0.6.0](docs/badges/version.svg)](https://github.com/victormar1/ReadPlate/tree/v0.6.0) [![CLI for Windows and Linux](docs/badges/cli.svg)](docs/cli.md) [![HG002, 600 SVGs checked](docs/badges/hg002.svg)](docs/validation.md#public-hg002-validation)
 
 **Make a publication figure from a BAM or CRAM and a genomic interval.** ReadPlate draws the observed alignments to scale, groups reads by haplotype when tags are available and computes depth before selecting rows. Export a vector PDF, editable SVG and high-resolution PNG with the counts, methods and settings.
 
@@ -17,12 +17,20 @@
 | I want to… | Start with |
 | --- | --- |
 | Explore the example right now | [Online demo](https://readplate.pubmatcher.fr/) or [offline demo](docs/demo.html). Five synthetic cases, no file input. [Walkthrough](docs/web-studio.md) |
-| Open an indexed BAM or CRAM without installing the engine | [ReadPlate Web](docs/browser.md). Build or obtain **ReadPlate-Web-0.5.0.html**, then open it locally. Supply the index and, for CRAM, the original FASTA and FAI. |
+| Open an indexed BAM or CRAM without installing the engine | [ReadPlate Web](docs/browser.md). Build or obtain **ReadPlate-Web-0.6.0.html**, then open it locally. Supply the index and, for CRAM, the original FASTA and FAI. |
 | Prepare a figure for a journal on Windows | [Install](docs/installation.md#windows-from-source), then open **ReadPlate Studio.cmd**. [Local Studio](docs/local-studio.md) runs the installed engine in WSL and shows the figure in a browser. |
 | Use the Windows desktop application | Open **ReadPlate.cmd** after installation. [Desktop guide](Guide.txt) · [Aide en français](studio/guide.fr.txt) |
 | Automate, reproduce or verify figures | [Command line](docs/cli.md) on Windows, Linux or WSL. Start with the [two commands below](#render-and-verify-one-panel). [Assistant instructions and privacy](docs/ai-assistants.md) |
 
-**New in v0.5.0** · In Local Studio, select **Export → Panel A → Customize figure**. Choose a journal width, adjust text, colours and row height, then **Update preview**. Inspect the actual SVG before saving. The engine checks that the counts and three data tables agree with the source. [Try a 135 mm panel and replay it](docs/cli.md#fit-a-journal-column) · [See what each save option preserves](docs/local-studio.md#what-to-save)
+## Prepare a plate for a paper
+
+**New in v0.6.0** · Open **ReadPlate Studio.cmd** on Windows and choose **Studio → A–F example**. The six panels use synthetic alignments.
+
+1. Choose **Style all panels**. Set type size, colours and row fill once. The engine refreshes the preview and checks that the counts still agree. **Save style** keeps only print settings, ready for another paper.
+2. In **Arrange panels → Free layout**, drag frames, resize them or enter exact dimensions in millimetres. Add a linked detail to enlarge an interval with the same reads in the same order.
+3. Review **Print check** and the English **Manuscript caption**. Return to the plate and **Save revision** to keep the layout and accepted export settings for open tracks A and B. Use **Export plate** for artwork.
+
+[Walk through the editor](docs/local-studio.md#design-a-plate) · [Compose a free layout from JSON](docs/cli.md#place-panels-in-millimetres) · [Reuse a print style](docs/cli.md#reuse-a-print-style) · [Read the print checks](docs/validation.md#check-the-printed-page)
 
 Local Studio and Desktop offer English and French controls. Methods and reports are in English. Use private, unsynced storage outside the checkout for research data and exports. Review [data handling](SECURITY.md) before sharing any files.
 

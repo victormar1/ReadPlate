@@ -1,4 +1,4 @@
-ReadPlate 0.5.0  |  syn1:1001-1360 (1-based, both endpoints included)
+ReadPlate 0.6.0  |  syn1:1001-1360 (1-based, both endpoints included)
 
 Primary mapped alignments with a CIGAR and MAPQ ≥ 20 were included. Marked duplicates were retained when otherwise eligible. QC-fail records were retained when otherwise eligible. Records with MAPQ 255 were retained when otherwise eligible. Depth counts all included M, = and X bases before sampling, without a base quality cutoff or mate-overlap correction. The maximum in the full analysis window was 240×.
 

@@ -12,7 +12,7 @@ Use `analysis.target.by_hp` for the counts in the caption. The [compact CLI answ
 
 ## Methods for this example
 
-> ReadPlate 0.5.0 rendered syn1:1001–1360 (1-based, inclusive) from a synthetic coordinate-sorted BAM. We retained primary mapped alignments with a CIGAR and MAPQ ≥20, including otherwise eligible duplicates, QC-fail records and records with MAPQ 255. We grouped alignments by existing HP tags. We counted aligned M, = and X bases before sampling, without overlap correction. Rows were selected by deterministic ranking within each HP group (seed 0, cap 45). Exact support required one deletion matching both target boundaries, without an additional flank requirement. We inspected sampling alerts and checked exported SVG geometry against the selected rows and full depth.
+> ReadPlate 0.6.0 rendered syn1:1001–1360 (1-based, inclusive) from a synthetic coordinate-sorted BAM. We retained primary mapped alignments with a CIGAR and MAPQ ≥20, including otherwise eligible duplicates, QC-fail records and records with MAPQ 255. We grouped alignments by existing HP tags. We counted aligned M, = and X bases before sampling, without overlap correction. Rows were selected by deterministic ranking within each HP group (seed 0, cap 45). Exact support required one deletion matching both target boundaries, without an additional flank requirement. We inspected sampling alerts and checked exported SVG geometry against the selected rows and full depth.
 
 Start from the run's actual [methods file](../examples/del64/methods.txt). Add the assembly, aligner and version, data provenance and any filtering performed upstream. Record whether WhatsHap was run, which markers were eligible and how phase blocks were handled. A VCF used only for annotations does not phase reads. Follow the [classification rules](methods.md#deletion-support) for compound events and partial spans.
 
@@ -21,6 +21,12 @@ Start from the run's actual [methods file](../examples/del64/methods.txt). Add t
 In [Local Studio](local-studio.md#customize-a-figure-before-export), choose the panel in **Export** and set its physical size before saving. For example, [render a 135 × 52 mm panel at 600 dpi](cli.md#fit-a-journal-column) and compare its three TSVs to the original. The default synthetic panel and this wider version both show 90 rows from 240 eligible alignments. Keep the new `settings.json` with its own artwork.
 
 For a multi-panel figure, set the **total** width in the [plate recipe](cli.md#compose-a-vector-plate). Compose again and check the smallest text and gaps at the final page size. Styling one panel in Export leaves the composed plate unchanged.
+
+## Check a plate caption
+
+Open `legend.txt` or expand **Manuscript caption** in Local Studio. For each marked panel, compare the pre-sampling totals with `analysis.target` in `panels.json`. The draft identifies matching and alternative events and unclassified overlaps. It distinguishes exact, tolerated and joined matches. With independent phase sets, use the pooled denominator and review the block counts before writing about a specific haplotype.
+
+A linked detail repeats its parent counts. Do not count the parent and detail as independent observations. Add assembly, data provenance and a nonidentifying sample description as appropriate. Recheck the [printed page](validation.md#check-the-printed-page) after external artwork edits.
 
 ## Before submission
 

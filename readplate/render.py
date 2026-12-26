@@ -882,7 +882,7 @@ def _gene_track(ax, p, left, end, size, width, lanes, tag):
     return omitted
 
 
-def paint(fig, p, box, *, dpi, label="", depth=None, tracks=None):
+def paint(fig, p, box, *, dpi, label="", depth=None, tracks=None, reference_height=None):
     """Draw into an absolute rectangle measured in points on one shared Figure."""
     s = p.settings
     ox, oy, w, h = box
@@ -1020,7 +1020,8 @@ def paint(fig, p, box, *, dpi, label="", depth=None, tracks=None):
         top -= gene_h + size * 0.3
     exon_h = size * 1.07 if tracks.features else 0
     total = top - footer - gap - exon_h
-    cov_h = total * 0.235
+    # Shared depth must have identical physical height even in unequal frames.
+    cov_h = (total if reference_height is None else total - (h - reference_height)) * 0.235
     rows_h = total - cov_h
     if rows_h < size * 3:
         raise ValueError(tr("Panel too short. Increase the height or reduce the font size."))

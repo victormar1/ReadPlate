@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 - 2026-12-26
+
+- Save portable print styles from Local Studio and apply them to a panel or an entire plate. The CLI accepts the same file with `--style`. The style format excludes data paths, titles, coordinates, sampling and evidence filters.
+- Adjust a plate in Local Studio with live engine previews. Add a verified export copy of A or B to the plate, synchronize styles and reset changes. Save complete private revisions that can restore both open tracks and their accepted export settings.
+- Place and resize panels freely in millimetres. Use the mouse or numeric inputs, align frames and add linked details. Reject overlaps and preserve the physical depth scale across panels of different sizes. Existing grid recipes still work.
+- Check final text size, potential label collisions, clipping, PNG line spacing and narrow targets. Review the results in Studio or `plate.json`. SVG fidelity and file integrity remain separate checks.
+- Expand the English `legend.txt` with pre-sampling target counts, alternative boundaries, undetermined overlaps, phase-block cautions and omissions. Linked details label their source counts.
+
 ## 0.5.0 - 2026-12-26
 
 - Customize panel A and track B independently in Local Studio before export. Preview print dimensions, typography, colours, row fill and depth with the rendering engine. Restore the original figure at any time.

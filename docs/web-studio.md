@@ -38,11 +38,11 @@ Reloading or closing the tab clears edits. Downloaded files remain on your devic
 
 The hosted demo and the offline file use the same self-contained HTML. A web host or reverse proxy can log the initial request, including the visitor's IP address. Keep identifiers and research data out of the demo and its URL.
 
-To update a deployment, select the intended release (replace `v0.5.0` below for a different version) and run the [synthetic checks](../tests/test_demo_html.py) and [Chrome workflow](../tests/web_flow.cjs) first. Extract just the HTML into a new, empty directory from the repository root on Linux or WSL.
+To update a deployment, select the intended release (replace `v0.6.0` below for a different version) and run the [synthetic checks](../tests/test_demo_html.py) and [Chrome workflow](../tests/web_flow.cjs) first. Extract just the HTML into a new, empty directory from the repository root on Linux or WSL.
 
 ```bash
 site=$(mktemp -d)
-git show v0.5.0:docs/demo.html > "$site/index.html"
+git show v0.6.0:docs/demo.html > "$site/index.html"
 sha256sum "$site/index.html"
 ```
 

@@ -55,7 +55,20 @@ In Local Studio, save the original **Panel A** bundle and then [customize it](lo
 1. Compare eligible, displayed and excluded counts and the target breakdown. In `del64` the wider print layout still shows 90 of 240 alignments, including 32 of 78 exact HP1 matches.
 2. Compare `depth.tsv`, `mismatches.tsv` and `sampling.tsv` byte for byte. The engine checks these tables and the underlying counts before accepting an export preview. The illustrated 135 mm example preserves the original 118 alerts.
 3. [Verify each complete folder](#verify-a-saved-export) against its own trusted report. Changing print size can change all three graphics and their hashes. Check the physical dimensions and legibility at final size.
-4. Save the panel's own settings for replay. A plate revision preserves the plate jobs independently of the two panel export copies.
+4. Save the panel's own settings for replay. A plate revision can also preserve accepted A/B export settings. Keep the original files for hash verification.
+
+## Check the printed page
+
+Every plate includes `print_check` in `plate.json`. In Local Studio, expand **Print check** under the preview. Each issue identifies a panel or the whole page. `clear` means that these checks raised no issue. `review` asks for a visual check. Neither is a journal acceptance decision.
+
+| Check | What to inspect |
+| --- | --- |
+| `small_text` | Text smaller than 5 pt at the requested size. `minimum_pt` lists the minimum measured size by panel and page. |
+| `overlap`, `outside` | Estimated text boxes overlap by more than 0.5 pt in each direction or extend more than 0.25 pt outside a frame. Check labels, ticks and the legend. Font metrics on the submission system may differ. |
+| `thin_rows`, `thin_gaps` | For PNG, nominal strokes below one pixel or a positive gap below half a pixel. Increase panel height or resolution. Check split segments separately. |
+| `narrow_target`, `hidden_labels` | Check very narrow intervals and omitted labels in the panel warnings. A linked detail can show a small gap more clearly. |
+
+Frame collisions block composition. Print warnings allow export after review. The [independent SVG audit](#what-export-checks-cover) checks the shared depth scale against the shortest read stack when panel heights differ.
 
 The [engine tests](../tests/test_webengine.py) cover selection, filters, source changes and independent A/B settings. The [browser workflow](../tests/web_flow.cjs) exercises the preview and save controls.
 

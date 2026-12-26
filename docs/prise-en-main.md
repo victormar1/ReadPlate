@@ -1,4 +1,4 @@
-# Première figure avec ReadPlate 0.5.0
+# Première figure avec ReadPlate 0.6.0
 
 Pour essayer sans installation, ouvre la [démo publique](https://readplate.pubmatcher.fr/). Elle contient cinq exemples synthétiques. Pour travailler sur tes fichiers et conserver un dossier vérifiable, utilise **ReadPlate Studio.cmd** après [installation sous Windows](installation.md#windows-from-source).
 
@@ -9,7 +9,7 @@ Pour essayer sans installation, ouvre la [démo publique](https://readplate.pubm
 | Besoin | Outil |
 | --- | --- |
 | Découvrir les exemples | [Démo](web-studio.md), accessible aussi avec [demo.html](demo.html) hors ligne. Elle ne permet pas de charger un fichier. |
-| Lire un fichier indexé sans installer le moteur | [ReadPlate Web](browser.md), fichier autonome **ReadPlate-Web-0.5.0.html**. Fournis le BAM et son BAI ou CSI, ou le CRAM avec CRAI, FASTA d’origine non compressé et FAI. |
+| Lire un fichier indexé sans installer le moteur | [ReadPlate Web](browser.md), fichier autonome **ReadPlate-Web-0.6.0.html**. Fournis le BAM et son BAI ou CSI, ou le CRAM avec CRAI, FASTA d’origine non compressé et FAI. |
 | Régler une figure à la taille de la revue | [Local Studio](local-studio.md), lancé par **ReadPlate Studio.cmd**. Le navigateur pilote le moteur local. |
 | Traiter une série sous Windows | [Application de bureau](../studio/guide.fr.txt), lancée par **ReadPlate.cmd** sans argument, ou [ligne de commande](cli.md). |
 
@@ -32,7 +32,16 @@ Les commandes suivantes utilisent uniquement les données synthétiques fournies
 
 Garde le dossier entier. Le PDF sert à la soumission, le SVG à une éventuelle retouche des libellés sur une copie et le PNG à la prévisualisation. Les six autres fichiers sont `report.json`, `settings.json`, `methods.txt`, `depth.tsv`, `mismatches.tsv` et `sampling.tsv`.
 
-**Enregistrer la sélection** conserve les fichiers choisis pour l’article. Une révision de planche conserve le projet et les liens privés vers les sources. Enregistre aussi l’archive de chaque panneau personnalisé avant de remplacer sa source ou de fermer la session. Le réglage fait dans Export s’applique uniquement à cette copie du panneau.
+**Enregistrer la sélection** conserve les fichiers choisis pour l’article. Pour reprendre cette version dans une planche, choisis **Ajouter cette version à la planche**. Garde son archive complète pour pouvoir vérifier les fichiers d’origine.
+
+## Composer et retrouver une planche
+
+1. Dans **Studio**, ouvre **Exemple A–F** ou ajoute tes propres panneaux. Clique sur **Style de tous les panneaux**. Un changement de couleur, de texte ou de hauteur des traits s’applique à tous les panneaux. Attends **Aperçu vérifié**.
+2. Clique sur **Enregistrer le style** pour récupérer un petit fichier JSON que tu peux réutiliser avec **Charger un style**. Ce fichier garde les réglages graphiques et les dimensions, sans titre, coordonnées, chemins ni filtres.
+3. Ouvre **Disposition → Placement libre**. Déplace un cadre, utilise sa poignée ou saisis ses dimensions en mm. Les coordonnées commencent sous l’en-tête. Les cadres peuvent se toucher. S’ils se chevauchent, déplace-les avant d’exporter.
+4. Pour détailler un événement, choisis le panneau puis **Ajouter un zoom lié**. Le détail garde les lignes de la fenêtre d’origine. Les effectifs de sa légende concernent la fenêtre mère.
+5. Relis **Contrôle d’impression** et **Légende pour l’article**. Contrôle les libellés, les espaces et les lignes à la taille finale du PDF. La légende anglaise est une proposition à relire.
+6. Clique sur **Retour à la planche** puis **Enregistrer la révision**. Laisse cochée l’option qui inclut les pistes ouvertes pour retrouver aussi A et B et leurs réglages d’export validés. Pour reprendre le projet, sélectionne `project.json` dans la révision privée. Garde les fichiers sources et leurs index à la même place. Le dossier contient des chemins privés.
 
 ## Contrôler et refaire la figure
 

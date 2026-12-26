@@ -1,4 +1,4 @@
-ReadPlate 0.5.0   •   Votre première planche
+ReadPlate 0.6.0   •   Votre première planche
 
 Double-cliquez sur ReadPlate.cmd, puis sur Français pour ouvrir une
 nouvelle fenêtre en français. L’autre fenêtre conserve le travail en
@@ -8,7 +8,10 @@ Pour travailler dans le navigateur avec le moteur installé, lancez
 ReadPlate Studio.cmd. Dans Export, choisissez Panneau A, puis
 Personnaliser la figure. Réglez la largeur et actualisez l’aperçu.
 Enregistrez l’archive vérifiée du panneau avant de changer de source.
-Le guide docs/prise-en-main.md détaille cet exemple à 135 mm.
+Dans Studio, réglez le style de toute la planche ou placez les cadres
+au millimètre. Vérifiez le contrôle d’impression et la légende anglaise.
+La révision peut inclure les pistes ouvertes et leurs réglages d’export
+validés. Conservez aussi les archives. Voir docs/prise-en-main.md.
 Les commandes et boutons ci-dessous concernent la version de bureau.
 
 Essai en une minute
