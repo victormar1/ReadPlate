@@ -238,8 +238,10 @@ def highlights(work, targets):
             job["settings"]["split_reads"] = split
             jobs.append(job)
     reports, ids = draw(work, "split", "Split reads    /    GRCh38", jobs, 47, 160)
-    for letter, job, report, peak, joins in zip(
-        "ABCD", jobs, reports, (65, 66, 42, 45), (0, 9, 0, 10), strict=True
+    # Since 0.4.0 a read with rearranged segments shares a row. In D one
+    # more gap is linked on that row. The six segment ends are separate marks.
+    for letter, job, report, peak, links_expected, ends_expected in zip(
+        "ABCD", jobs, reports, (65, 66, 42, 45), (0, 9, 0, 11), (0, 0, 0, 6), strict=True
     ):
         # Confirm both depth policies against the original records. No sequence
         # is imputed across a join. This does not independently validate chaining.
@@ -271,7 +273,10 @@ def highlights(work, targets):
         require(len(counts) == last - first and max(counts) == peak, "Split-read depth changed")
         check_depth(ids, f"panel-{letter}-", counts)
         links = len(ids.get(f"panel-{letter}-split-links", []))
-        require(links == report["sampled_events"]["splits"] == joins, "Split link mismatch")
+        ends = len(ids.get(f"panel-{letter}-segment-ends", []))
+        marks = report["sampled_events"]
+        require(links == marks["splits"] == links_expected, f"Split link mismatch in {letter}")
+        require(ends == marks.get("joins", 0) == ends_expected, f"Segment end mismatch in {letter}")
 
 
 def render(work, targets):

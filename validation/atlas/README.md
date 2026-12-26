@@ -69,7 +69,9 @@ All twelve panels display 90 rows. In J only 90 of 6,201 eligible alignments are
 
 [![Two paired views with primary alignments on the left and supplementary alignments enabled on the right.](split.png)](split.pdf)
 
-[Open the comparison PDF](split.pdf). In A–B, HG002 HiFi at the 6,320 bp target gains nine visible joins and peak depth changes from 65× to 66×. In C–D, HG02953 ONT at the 6,065 bp target gains ten visible joins and the peak changes from 42× to 45×.
+In the [archived comparison PDF](split.pdf), HG002 HiFi at the 6,320 bp target gains nine visible links in A–B and peak depth changes from 65× to 66×. HG02953 ONT at the 6,065 bp target gains ten visible links in C–D and the peak changes from 42× to 45×.
+
+Since 0.4.0, replaying D puts rearranged segments of the same read on one row. The replay retains all ten earlier links and draws one more between parts of a read. It checks the eleven dashed links and six segment ends separately against the SVG and report. Peak depth stays at 45×.
 
 The right column enables [`--split-reads`](../../docs/methods.md#split-reads). A dashed link connects records from one read. Only aligned bases add to depth. The link contributes no bases and does not establish a deletion. A dotted red extension projects soft-clipped sequence. The overview and this comparison reuse existing windows and are excluded from the 100-panel totals.
 
