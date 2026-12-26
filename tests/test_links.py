@@ -1,9 +1,14 @@
 """The preview of a window lists structural events with a command that draws each of them."""
 
 import json
+import random
 import shlex
 import unittest
+from unittest.mock import patch
 
+from readplate.brief import _stops, survey
+from readplate.engine import Session
+from readplate.links import observed
 from tests.structural_data import (
     HP1,
     HP2,
@@ -15,6 +20,47 @@ from tests.structural_data import (
     translocation,
 )
 from tests.test_assistants import printed, reply
+
+
+class DeepWindowTest(RearrangementTest):
+    def test_only_repeat_for_eligible_supplementary_records(self):
+        pieces = [("synA", 9500, 11000, "+"), ("synB", 30000, 31000, "+")]
+        far = [records(f"far{i}", pieces, tags=HP1) for i in range(3)]
+        local = [("synA", 9300, 10000, "+"), ("synA", 10500, 10900, "+")]
+        for quality, expected in ((10, 1), (60, 2)):
+            other = [records(f"local{i}", local, mapq=[60, quality]) for i in range(2)]
+            path = self.bam(*far, *other, name=f"mapq{quality}")
+            with (
+                Session() as session,
+                patch.object(session, "prepare", wraps=session.prepare) as prepare,
+                patch("readplate.brief.observed", wraps=observed) as links,
+            ):
+                report = survey(session, path, {"region": "synA:9001-12000"})
+            self.assertEqual((prepare.call_count, links.call_count), (expected, expected))
+            # SA still points outside the surveyed window, even on the single pass.
+            event = report["events"][0]
+            self.assertEqual((event["kind"], event["by_group"]["HP1"]), ("translocation", 3))
+            self.assertIn("--split-reads", event["options"])
+            self.assertEqual(len(report["deletions"]), expected - 1)
+
+    def test_clip_warning_matches_independent_neighbour_counts(self):
+        rng = random.Random(503)
+        for positions in (
+            [100, 110, 120],
+            [140, 140, 140, 100, 100, 100],
+            *([rng.randrange(100, 160) for _ in range(40)] for _ in range(40)),
+        ):
+            rows = [dict(after=p, count=1, side="right") for p in positions]
+            shared = max(sum(p <= q <= p + 10 for q in positions) for p in positions)
+            center = max(
+                positions, key=lambda p: (sum(abs(p - q) <= 10 for q in positions), positions.count(p))
+            )
+            warnings = _stops(rows, len(positions))
+            if shared < 3:
+                self.assertEqual(warnings, [])
+            else:
+                self.assertIn(f"{shared} alignments stop near position {center} ", warnings[0])
+                self.assertEqual(_stops(rows, len(positions), [center + 10]), [])
 
 
 class PreviewTest(RearrangementTest):

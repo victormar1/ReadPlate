@@ -79,24 +79,35 @@ def observed(bam, fasta, region, *, mapq, exclude_duplicates, exclude_qcfail, ex
             number = keys.setdefault(identity(read, rg) or ordinal, len(keys))
             if number == len(groups):
                 groups.append("0")
-                segments.append({})
+                segments.append(None)
             hp = read.get_tag("HP") if read.has_tag("HP") else 0
             if hp in (1, 2) and (groups[number] == "0" or not read.is_supplementary):
                 groups[number] = str(hp)
-            cigar = tuple(read.cigartuples)
+            cigar = read.cigartuples
+            if len(cigar) == 1 and cigar[0][0] in (0, 7, 8):
+                continue  # Retain this record's HP for other segments of the read.
             for pos, size, _ in insertions_of(read):
                 if size >= MIN_GAP and start - 1 <= pos <= end:
                     seen.append(Seen("insertion", chrom, pos, chrom, size, None, number))
             if cigar[0][0] in (4, 5) or cigar[-1][0] in (4, 5):
                 own = Segment(
-                    chrom, ids[chrom], read.reference_start, read.reference_end, read.is_reverse, cigar
+                    chrom,
+                    ids[chrom],
+                    read.reference_start,
+                    read.reference_end,
+                    read.is_reverse,
+                    tuple(cigar),
                 )
+                if segments[number] is None:
+                    segments[number] = {}
                 segments[number][own.key] = own
                 if read.has_tag("SA"):
                     for other in _described(read, ids, mapq):
                         segments[number].setdefault(other.key, other)
     for number, found in enumerate(segments):
-        for junction in junctions(list(found.values())) if len(found) > 1 else ():
+        if not found or len(found) < 2:
+            continue
+        for junction in junctions(list(found.values())):
             a, b = junction.placement()
             ends = (junction.first.contig, a), (junction.second.contig, b)
             held = [contig == chrom and start - 1 <= pos <= end for contig, pos in ends]

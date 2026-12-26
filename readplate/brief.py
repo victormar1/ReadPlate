@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shlex
+from collections import Counter
 
 from .cram import is_cram, open_alignment
 from .events import NEED_SEGMENTS
@@ -12,7 +13,6 @@ from .observations import mixed_phase_sets, split_offset
 from .settings import Settings, region_parts
 from .sidecars import sidecars
 from .sources import alignment_header, input_file
-from .splits import recurrence
 
 WIDEST = 100_000  # Bases in one window.
 GROUPS = (("1", "HP1"), ("2", "HP2"), ("0", "unassigned"))
@@ -316,16 +316,27 @@ def _stops(clips, total, known=()):
     """Clipped ends shared by many alignments, once joined segments and known events are set aside."""
     warnings = []
     for side in ("right", "left"):
-        ends = [row["after"] for row in clips if row["side"] == side for _ in range(row["count"])]
-        shared = recurrence(ends)
-        if shared >= max(3, total / 20):
-            middle = max(ends, key=lambda p: (sum(abs(p - q) <= 10 for q in ends), ends.count(p)))
-            if any(abs(middle - pos) <= 10 for pos in known):
-                continue
-            warnings.append(
-                f"{shared} alignments stop near position {middle} and the rest of each read is clipped. "
-                "Inspect a wider region to see whether the reads continue further."
-            )
+        # Length and strand can differ at one position. Keep the original order
+        # for ties and never expand the histogram into one entry per alignment.
+        ends = Counter()
+        for row in clips:
+            if row["side"] == side:
+                ends[row["after"]] += row["count"]
+        threshold = max(3, total / 20)
+        if sum(ends.values()) < threshold:
+            continue
+        # The warning threshold uses a 10 bp span. Choose the most surrounded
+        # observed position separately, looking 10 bp in both directions.
+        shared = max(sum(ends[q] for q in range(p, p + 11)) for p in ends)
+        if shared < threshold:
+            continue
+        middle = max(ends, key=lambda p: (sum(ends[q] for q in range(p - 10, p + 11)), ends[p]))
+        if any(abs(middle - pos) <= 10 for pos in known):
+            continue
+        warnings.append(
+            f"{shared} alignments stop near position {middle} and the rest of each read is clipped. "
+            "Inspect a wider region to see whether the reads continue further."
+        )
     return warnings
 
 
@@ -455,6 +466,12 @@ def survey(session, bam, settings, fasta=None):
         found = candidates(pile["deletions"], pile["analysis"]["split_junctions"])
         source = session.aligned(path, fasta, region)
         passes[split] = panel, found, grouped(*observed(*source, region, split=split, **rules))
+        # Supplementary is the last exclusion, after all quality filters.
+        # With none to add, both passes see the very same records, including
+        # SA tags that can point to another window. Keep their suggestions.
+        if not split and not pile["excluded"]["supplementary"]:
+            passes[True] = passes[False]
+            break
     # Supplementary records are needed to see a large event. Without one,
     # count as a figure drawn with the default settings would.
     folded = [group for group in passes[True][2] if group["kind"] == "fold"]
