@@ -6,6 +6,7 @@ Follow [your first figure](first-figure.md) from a synthetic BAM to a verified e
 
 ## Prepare a manuscript plate
 
+- [Make your first six-panel plate](first-plate.md). Check a linked detail and resolve a hidden label without changing the read selection.
 - [Apply one style to all panels](local-studio.md#design-a-plate), arrange unequal frames and add a linked detail.
 - [Reuse a print style from the CLI](cli.md#reuse-a-print-style) and [specify positions in millimetres](cli.md#place-panels-in-millimetres).
 - [Review print warnings](validation.md#check-the-printed-page), [check a caption](manuscript.md#check-a-plate-caption) and [reopen a private revision](local-studio.md#save-and-reopen-a-plate).
@@ -42,4 +43,4 @@ Follow [your first figure](first-figure.md) from a synthetic BAM to a verified e
 
 ## Project resources
 
-[Repository home](../README.md) · [Data handling](../SECURITY.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md) · [Citation](../CITATION.cff)
+[Repository home](../README.md) · [Get help](../SUPPORT.md) · [Data handling](../SECURITY.md) · [Contributing](../CONTRIBUTING.md) · [Changelog](../CHANGELOG.md) · [Citation](../CITATION.cff)

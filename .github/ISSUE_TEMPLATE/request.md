@@ -4,7 +4,7 @@ about: Describe a research task and a measurable outcome.
 title: ""
 ---
 
-Use only synthetic examples. Leave private data, file paths and screenshots out of the request.
+Use only synthetic examples. For security or privacy problems, [report privately](https://github.com/victormar1/ReadPlate/blob/main/SECURITY.md#reporting-a-problem). Leave private data, file paths and screenshots out of the request.
 
 ## Research task
 

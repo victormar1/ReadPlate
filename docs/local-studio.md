@@ -47,6 +47,8 @@ Press **Ctrl+Enter** to apply settings. The editor holds a draft until you apply
 
 ## Design a plate
 
+[Try the A–F walkthrough](first-plate.md) to compare a 46 mm panel with a 55 mm panel and check which counts should stay the same.
+
 1. Choose **Studio → A–F example** or add a panel from Explore. If you have already customized A or B in Export, select that version and choose **Add this version to plate**. This adds a copy. Existing panels keep their settings.
 2. Choose **Style all panels**. The values shown initially come from the first panel. Each change applies that field to every panel. When styles differ, **Use A throughout** copies the visual settings of the first plate panel across the plate. It preserves titles, coordinates, alignment filters, phasing, row limits and seed.
 3. Set the total print width, resolution, type size and **Row fill**. The engine updates the SVG after a short pause. Wait for **Verified preview**. A failed change keeps the previous proof visible. The current draft cannot be exported until rendering succeeds. **Reset changes** restores the settings from when you entered the designer.

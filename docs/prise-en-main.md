@@ -4,6 +4,16 @@ Pour essayer sans installation, ouvre la [démo publique](https://readplate.pubm
 
 [Accueil du projet](../README.md) · [Aide du logiciel de bureau](../studio/guide.fr.txt) · [Documentation complète en anglais](README.md)
 
+## Installer la version 0.6.0
+
+[Télécharge le code source de la v0.6.0](https://github.com/victormar1/ReadPlate/archive/refs/tags/v0.6.0.zip) et extrais le ZIP dans un dossier local. Ouvre le dossier qui contient `wheels.lock`. Tu peux déjà ouvrir `docs/demo.html` hors ligne pour explorer les cinq exemples.
+
+- **Windows x64** · Prévois Python 3.13 x64 et Ubuntu 24.04 ou 22.04 sous WSL. [Vérifie le nom de la distribution](installation.md#check-windows-and-wsl), puis [télécharge les dépendances](installation.md#download-the-wheels) et lance l’installation.
+- **Linux x86-64 ou WSL** · Avec Python 3.12 ou 3.10, [installe le moteur en ligne de commande](installation.md#linux-engine).
+- **Poste sans accès à Internet** · [Prépare un kit hors ligne](installation.md#offline-kit) sur une autre machine. Le ZIP de code source seul nécessite encore le téléchargement initial des dépendances.
+
+Après installation, vérifie le moteur avec `.\ReadPlate.cmd --diagnose --json` sous Windows ou `.venv/bin/python -m readplate --diagnose --json` sous Linux. Vérifie que `ok`, `report.render`, `report.cram` et `report.whatshap` valent `true`.
+
 ## Choisir le bon outil
 
 | Besoin | Outil |
@@ -43,6 +53,12 @@ Garde le dossier entier. Le PDF sert à la soumission, le SVG à une éventuelle
 5. Relis **Contrôle d’impression** et **Légende pour l’article**. Contrôle les libellés, les espaces et les lignes à la taille finale du PDF. La légende anglaise est une proposition à relire.
 6. Clique sur **Retour à la planche** puis **Enregistrer la révision**. Laisse cochée l’option qui inclut les pistes ouvertes pour retrouver aussi A et B et leurs réglages d’export validés. Pour reprendre le projet, sélectionne `project.json` dans la révision privée. Garde les fichiers sources et leurs index à la même place. Le dossier contient des chemins privés.
 
+## Contrôler la planche exemple
+
+Dans **Studio → Exemple A–F**, utilise deux colonnes, une largeur de 180 mm, une hauteur de 46 mm par panneau et 600 ppp. Active la profondeur commune et la légende. Sur C, le moteur masque le libellé `Unph.` pour éviter une superposition. Les 100 lignes affichées sont toujours là. Le contrôle des fichiers peut donc réussir avec une alerte d’impression.
+
+Passe la hauteur des panneaux à **55 mm** et recompose la planche. Vérifie que le libellé est revenu, que les effectifs sont identiques et que la hauteur totale d’environ 183 mm convient à la revue. F agrandit la fenêtre de A et garde sa sélection. Compte ces lectures une seule fois. [Recette complète et contrôles](first-plate.md)
+
 ## Contrôler et refaire la figure
 
 Ouvre PowerShell dans le dossier ReadPlate. Remplace `results/journal` par le chemin du sous-dossier contenant `report.json`. La deuxième commande réutilise les entrées de l’exemple synthétique. Choisis un nouveau dossier de sortie à chaque calcul.
@@ -62,4 +78,4 @@ Attends `ok: true`, `report.status` égal à `matched` et une liste `report.unve
 - Sans tags HP utilisables, les lignes restent grises. Un VCF seul annote les sites. Pour attribuer les lectures avec WhatsHap, sélectionne explicitement ce mode avec le FASTA et un VCF phasé compatibles. Compare HP1 et HP2 à l’intérieur d’un même bloc de phase.
 - Un espace dans l’alignement représente une délétion CIGAR `D`. Un trait fin représente un saut de référence `N`. Les pointillés aux extrémités projettent des bases non alignées. Ces observations ne déterminent ni un génotype ni une origine parentale.
 
-[Diagnostic et réparation](installation.md#repair-or-upgrade) · [Règles de comptage](methods.md) · [Vérifier une archive](validation.md#verify-a-saved-export) · [Confidentialité](../SECURITY.md)
+[Obtenir de l’aide sans partager tes données](../SUPPORT.md) · [Diagnostic et réparation](installation.md#repair-or-upgrade) · [Règles de comptage](methods.md) · [Vérifier une archive](validation.md#verify-a-saved-export) · [Confidentialité](../SECURITY.md)

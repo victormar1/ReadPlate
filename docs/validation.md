@@ -68,6 +68,8 @@ Every plate includes `print_check` in `plate.json`. In Local Studio, expand **Pr
 | `thin_rows`, `thin_gaps` | For PNG, nominal strokes below one pixel or a positive gap below half a pixel. Increase panel height or resolution. Check split segments separately. |
 | `narrow_target`, `hidden_labels` | Check very narrow intervals and omitted labels in the panel warnings. A linked detail can show a small gap more clearly. |
 
+[Work through a real print warning on synthetic data](first-plate.md#restore-the-missing-label). The default A–F plate passes file verification even though a badge is hidden on C.
+
 Frame collisions block composition. Print warnings allow export after review. The [independent SVG audit](#what-export-checks-cover) checks the shared depth scale against the shortest read stack when panel heights differ.
 
 The [engine tests](../tests/test_webengine.py) cover selection, filters, source changes and independent A/B settings. The [browser workflow](../tests/web_flow.cjs) exercises the preview and save controls.

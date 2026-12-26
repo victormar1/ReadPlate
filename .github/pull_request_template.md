@@ -5,6 +5,7 @@ Describe the problem, the smallest synthetic reproduction and the expected resul
 ## Evidence
 
 - [ ] I checked all outgoing commits, including generated files, messages and merged history.
+- [ ] I used synthetic examples and checked that public CI logs can contain the test output.
 - [ ] I listed the checks I ran, their outcomes and any checks I skipped.
 - [ ] I updated the relevant guides, release notes and translations.
 

@@ -4,9 +4,9 @@ ReadPlate processes BAM and CRAM files locally. Regional CRAM reads require an e
 
 ## Reporting a problem
 
-Report a security or privacy concern through **GitHub private vulnerability reporting**. On the repository's main page, open the [Security and quality tab](https://github.com/victormar1/ReadPlate/security) and choose **Report a vulnerability**. Only you and the maintainers can read the report. You need a GitHub account.
+**Do not describe a vulnerability or data exposure in an issue, pull request or discussion.** Sign in to GitHub and open [Report a vulnerability](https://github.com/victormar1/ReadPlate/security/advisories/new) if [private reporting is enabled](https://docs.github.com/en/code-security/security-advisories/guidance-on-reporting-and-writing-information-about-vulnerabilities/privately-reporting-a-security-vulnerability). Check that you are using the private form.
 
-If the button is missing, [open an issue](https://github.com/victormar1/ReadPlate/issues) that only asks for a private channel. Leave every detail of the problem out of it.
+If the form is unavailable, [request a private channel](https://github.com/victormar1/ReadPlate/issues) with just the words “Please provide a private contact for a security report.” Leave the public issue body empty. Wait for a private channel before sharing details. For a research data incident, also follow your institution's reporting process promptly.
 
 Include the affected version, platform, interface and impact. Reproduce the problem with a bundled example if possible. Keep identifiers, sequences, private paths, credentials, screenshots and unredacted logs out of the report.
 
@@ -64,6 +64,15 @@ Ending the session, by any of these routes, deletes the figures and reports that
 ### Standalone demo
 
 The [online demo](https://readplate.pubmatcher.fr/) uses five embedded synthetic examples and offers no file upload. The web host or proxy can record the initial page request, including the visitor's IP address. Use synthetic annotations only. Downloads can include labels you enter. To avoid a web request, open [demo.html](docs/demo.html) from disk. [Deployment instructions](docs/web-studio.md#hosting-the-synthetic-demo) cover the standalone file only.
+
+## Dependency scope in 0.6.0
+
+A pinned version and a matching hash identify a dependency. They do not establish that it is free of vulnerabilities. Review the [engine](requirements.lock), [desktop](desktop.lock) and [browser](browser.lock) locks before approving a deployment.
+
+- The engine pins Pillow 12.3.0. Upstream has published advisories including [PNG metadata processing](https://github.com/python-pillow/Pillow/security/advisories/GHSA-g4qv-2jxx-769h). The [export path](readplate/render.py) writes the graphics before the [proof step](readplate/proof.py) opens the newly rendered PNG. Use a private, trusted output directory. Keep this environment dedicated to ReadPlate and do not use it to inspect images from other people.
+- The standalone Web build pins esbuild 0.27.4. The [Windows development server advisory](https://github.com/advisories/GHSA-g7r4-m6w7-qqqr) concerns the server. The [builder](web/bundle.cjs) uses the build API and starts no esbuild server. Keep that server disabled.
+
+For a managed workstation, have the dependency set reviewed against local requirements. If a policy requires patched packages, wait for a tested lock update. Changing an installed package independently can invalidate the rendering baselines.
 
 ## Development and network access
 

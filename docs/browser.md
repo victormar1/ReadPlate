@@ -6,7 +6,7 @@ Open one HTML file in a recent desktop browser. It contains the viewer, the alig
 
 ## Get the file
 
-If you have the built `ReadPlate-Web-0.6.0.html`, double-click it. **Save offline app** recreates the original HTML without including the current session. Compare its SHA-256 with a trusted copy supplied separately. For sensitive work use an approved, offline workstation and a fixed, reviewed build.
+The [v0.6.0 source ZIP](installation.md#get-the-source) includes the build script. The file `docs/demo.html` inside that ZIP only explores synthetic examples. Build `ReadPlate-Web-0.6.0.html` below to open local alignments. If you already have a trusted build, double-click it. **Save offline app** recreates the original HTML without including the current session. Compare its SHA-256 with a trusted copy supplied separately. For sensitive work use an approved, offline workstation and a fixed, reviewed build.
 
 To generate the file from a trusted source checkout, use Python 3.10 or later, Node.js 22 and npm on the build machine. The first build with `--install` fetches the packages pinned by [browser.lock](../browser.lock) into `.runtime/` with installation scripts disabled. Later builds can omit `--install` and run offline. The HTML embeds the local decoder, codecs and [notices](cram-notices.md). No npm installation is needed to open it. On Windows run these commands from the repository root.
 

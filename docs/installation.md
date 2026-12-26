@@ -33,16 +33,21 @@ The Windows desktop and the local browser companion use the same engine, which r
 
 ### Get the source
 
-Choose a short path on a local NTFS drive, where WSL can read, write and create Linux symlinks. Use a normal PowerShell window. The commands below assume access to the repository. If you already have the source, start with [Check Windows and WSL](#check-windows-and-wsl). For a kit containing `wheels/`, follow [Offline kit](#offline-kit).
+For **v0.6.0**, [download the source ZIP](https://github.com/victormar1/ReadPlate/archive/refs/tags/v0.6.0.zip) and extract it, or clone the tagged revision below. On Windows choose a short path on a local NTFS drive where WSL can read, write and create Linux symlinks. Use a normal PowerShell window.
 
 ~~~powershell
-git clone https://github.com/victormar1/ReadPlate.git
+git clone --branch v0.6.0 https://github.com/victormar1/ReadPlate.git
 cd ReadPlate
+git rev-parse HEAD
 ~~~
 
-The default branch includes the latest documentation. To reproduce the **v0.6.0** source exactly, use `git clone --branch v0.6.0 https://github.com/victormar1/ReadPlate.git` in place of the clone command. The same choice applies on Linux. Record `git rev-parse HEAD` with the figure.
+A detached HEAD is expected when cloning a tag. Keep the tag and commit ID with your figure. For development, omit `--branch v0.6.0` to follow `main`. The [online guides](https://github.com/victormar1/ReadPlate/tree/main/docs) follow `main`.
 
-Without Git, choose **Code → Download ZIP** on [the selected release](https://github.com/victormar1/ReadPlate/tree/v0.6.0) and extract it. A source ZIP still needs the locked wheels.
+| What you have | What to do next |
+| --- | --- |
+| GitHub ZIP or clone | Open the folder containing `wheels.lock`. Continue with [Windows prerequisites](#check-windows-and-wsl) or [Linux setup](#linux-engine). Both need a first download of dependencies. |
+| Self-built ZIP with `wheels/` and `REVISION.txt` | Check its hash and follow [offline setup](#offline-kit). |
+| Just want to explore an example | Open `docs/demo.html` from the extracted folder. To use your own files in a browser without the Python engine, [build ReadPlate Web](browser.md#get-the-file). |
 
 ### Check Windows and WSL
 
@@ -136,11 +141,12 @@ On Ubuntu 24.04 or 22.04, including inside WSL, install Git and Python, then clo
 
 ~~~bash
 sudo apt update && sudo apt install -y git python3
-git clone https://github.com/victormar1/ReadPlate.git
+git clone --branch v0.6.0 https://github.com/victormar1/ReadPlate.git
 cd ReadPlate
+git rev-parse HEAD
 ~~~
 
-The setup script fetches and verifies 24 wheels including pip, then installs into `.venv/` with your existing filesystem permissions. It needs no other system package.
+If you already [downloaded the source](#get-the-source), skip the clone and run the next block in the extracted folder. The setup script fetches and verifies 24 wheels including pip, then installs into `.venv/` with your existing filesystem permissions. It needs no other system package.
 
 ~~~bash
 bash setup-linux.sh
@@ -180,7 +186,7 @@ bash setup-linux.sh --offline
 - **`--diagnose`** runs fresh synthetic render, CRAM decoding and WhatsHap checks. Look for `ok`, `report.render`, `report.cram` and `report.whatshap` all set to `true`. Check `report.versions` for the installed versions. The initial desktop preview can load from disk.
 - **`--verify`** checks the bundled export against its report. Expect `ok` to be `true`, `report.status` to be `matched` and `report.unverified_formats` to be empty.
 
-Next, [render and verify your first figure](first-figure.md) or follow the [French walkthrough](prise-en-main.md).
+Next, [render your first figure](first-figure.md), [check a six-panel plate](first-plate.md) or follow the [French walkthrough](prise-en-main.md). If a check fails, see [recovery](#repair-or-upgrade) and [how to get help safely](../SUPPORT.md).
 
 ## Repair or upgrade
 

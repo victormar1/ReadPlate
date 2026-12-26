@@ -252,7 +252,9 @@ A resumed batch reuses a panel only if the job, ReadPlate version, source and in
 .\ReadPlate.cmd --compose examples/plate.json --out results/plate-A-F --json
 ~~~
 
-The [A–F recipe](../examples/plate.json) combines five examples and a linked detail. To create a two-panel plate with a shared legend, save the following as `plan.json` and run `.\ReadPlate.cmd --compose plan.json --out results/detail --json`.
+The [A–F recipe](../examples/plate.json) combines five examples and a linked detail. [Check all six panels and restore a missing label](first-plate.md) with a single style setting.
+
+To create a two-panel plate with a shared legend, save the following as `plan.json` and run `.\ReadPlate.cmd --compose plan.json --out results/detail --json`.
 
 ~~~json
 {

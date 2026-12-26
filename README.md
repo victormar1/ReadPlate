@@ -2,22 +2,28 @@
 
 [![Synthetic checks on main](https://github.com/victormar1/ReadPlate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/victormar1/ReadPlate/actions/workflows/ci.yml) [![Release v0.6.0](docs/badges/version.svg)](https://github.com/victormar1/ReadPlate/tree/v0.6.0) [![CLI for Windows and Linux](docs/badges/cli.svg)](docs/cli.md) [![HG002, 600 SVGs checked](docs/badges/hg002.svg)](docs/validation.md#public-hg002-validation)
 
-**Make a publication figure from a BAM or CRAM and a genomic interval.** ReadPlate draws the observed alignments to scale, groups reads by haplotype when tags are available and computes depth before selecting rows. Export a vector PDF, editable SVG and high-resolution PNG with the counts, methods and settings.
+**Turn a genomic interval into a figure you can check.** ReadPlate draws BAM and CRAM alignments to scale, groups them by haplotype when tags are available and measures depth before selecting rows. Export a vector PDF, editable SVG and high-resolution PNG with the counts, settings and methods.
 
-[**Try the synthetic demo**](https://readplate.pubmatcher.fr/) · [Install](docs/installation.md) · [First figure](docs/first-figure.md) · [**Guide en français**](docs/prise-en-main.md) · [Documentation](docs/README.md) · [Changelog](CHANGELOG.md)
+[**Try the demo**](https://readplate.pubmatcher.fr/) · [**Download v0.6.0 source**](https://github.com/victormar1/ReadPlate/archive/refs/tags/v0.6.0.zip) · [Install](docs/installation.md) · [First figure](docs/first-figure.md) · [Guide en français](docs/prise-en-main.md) · [All guides](docs/README.md)
+
+The demo uses five synthetic examples. It has no upload control. For your own files, choose a [local workflow](#start-here). ReadPlate describes alignments. It does not call variants or genotypes.
 
 [![Synthetic 64 bp deletion. Blue HP1 segments have different endpoints inside the marked interval. Orange HP2 rows span it. Open the PDF to inspect the gaps.](examples/del64/figure.png)](examples/del64/figure.pdf)
 
-**Why do some blue lines continue into the gap?** Of 120 HP1 alignments overlapping the target, 78 have the exact 64 bp deletion and 42 have different boundaries. Only 45 HP1 rows fit the default display limit. The drawing shows 32 exact matches and misses all four alignments with a 57 bp deletion. The depth trace still uses all 240 eligible alignments across both groups.
+**Why do some blue lines continue into the gap?** In this synthetic example, 78 of 120 overlapping HP1 alignments have the exact 64 bp deletion and 42 have different boundaries. None of the 120 HP2 alignments has the exact deletion. Only 45 rows per group are drawn. The blue rows show 32 exact matches and miss all four 57 bp deletions.
+
+**See the difference yourself.** In the [demo](https://readplate.pubmatcher.fr/), open **Evidence**, type `57D` in the CIGAR field and press **Enter**. Switch from **Omitted** to **Shown**. The count falls from four to zero. The depth trace still uses all 240 eligible alignments.
 
 [Find the four omitted rows](docs/first-figure.md#find-the-omitted-57d) · [Open the SVG](examples/del64/figure.svg) · [Inspect the counts](examples/del64/report.json) · [Browse 100 public panels](#public-long-reads)
 
 ## Start here
 
+The [source ZIP](docs/installation.md#get-the-source) contains code and examples. The installed engine runs on Linux x86-64 or Windows x64 with WSL. After setup you can run it offline. Keep research files and exports in a private, unsynced workspace outside the checkout.
+
 | I want to… | Start with |
 | --- | --- |
-| Explore the example right now | [Online demo](https://readplate.pubmatcher.fr/) or [offline demo](docs/demo.html). Five synthetic cases, no file input. [Walkthrough](docs/web-studio.md) |
-| Open an indexed BAM or CRAM without installing the engine | [ReadPlate Web](docs/browser.md). Build or obtain **ReadPlate-Web-0.6.0.html**, then open it locally. Supply the index and, for CRAM, the original FASTA and FAI. |
+| Explore the example right now | [Online demo](https://readplate.pubmatcher.fr/) or open `docs/demo.html` from the extracted source. [Demo walkthrough](docs/web-studio.md) |
+| Open an indexed BAM or CRAM without installing the engine | [ReadPlate Web](docs/browser.md). [Build the standalone HTML](docs/browser.md#get-the-file) or use a trusted build, then open it locally. Supply the index and, for CRAM, the original FASTA and FAI. |
 | Prepare a figure for a journal on Windows | [Install](docs/installation.md#windows-from-source), then open **ReadPlate Studio.cmd**. [Local Studio](docs/local-studio.md) runs the installed engine in WSL and shows the figure in a browser. |
 | Use the Windows desktop application | Open **ReadPlate.cmd** after installation. [Desktop guide](Guide.txt) · [Aide en français](studio/guide.fr.txt) |
 | Automate, reproduce or verify figures | [Command line](docs/cli.md) on Windows, Linux or WSL. Start with the [two commands below](#render-and-verify-one-panel). [Assistant instructions and privacy](docs/ai-assistants.md) |
@@ -30,9 +36,9 @@
 2. In **Arrange panels → Free layout**, drag frames, resize them or enter exact dimensions in millimetres. Add a linked detail to enlarge an interval with the same reads in the same order.
 3. Review **Print check** and the English **Manuscript caption**. Return to the plate and **Save revision** to keep the layout and accepted export settings for open tracks A and B. Use **Export plate** for artwork.
 
-[Walk through the editor](docs/local-studio.md#design-a-plate) · [Compose a free layout from JSON](docs/cli.md#place-panels-in-millimetres) · [Reuse a print style](docs/cli.md#reuse-a-print-style) · [Read the print checks](docs/validation.md#check-the-printed-page)
+[Reproduce panels A–F and fix a print warning](docs/first-plate.md) · [Walk through the editor](docs/local-studio.md#design-a-plate) · [Compose a free layout from JSON](docs/cli.md#place-panels-in-millimetres) · [Reuse a print style](docs/cli.md#reuse-a-print-style) · [Read the print checks](docs/validation.md#check-the-printed-page)
 
-Local Studio and Desktop offer English and French controls. Methods and reports are in English. Use private, unsynced storage outside the checkout for research data and exports. Review [data handling](SECURITY.md) before sharing any files.
+Local Studio and Desktop offer English and French controls. Methods and reports are in English. Review [data handling](SECURITY.md) before sharing any files.
 
 ## Render and verify one panel
 
@@ -104,13 +110,15 @@ In the [100-window public HG002 study](https://github.com/victormar1/ReadPlate/t
 
 ## Project
 
-[Scope and limitations](docs/scope.md) · [Contributing](CONTRIBUTING.md) · [Data handling](SECURITY.md) · [Citation](CITATION.cff) · [License](#license)
+[Get help](SUPPORT.md) · [Scope and limitations](docs/scope.md) · [What changed](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md) · [Citation](CITATION.cff) · [License](#license)
 
 ReadPlate is written by Victor Marin ([ORCID 0009-0000-7439-192X](https://orcid.org/0009-0000-7439-192X)).
 
 ### Cite
 
-For a paper, cite [the release](CITATION.cff) used to render the figure. Keep the settings, input versions and original export together. The [manuscript guide](docs/manuscript.md) includes a worked caption and methods paragraph.
+**Marin V (2026). ReadPlate: Haplotype-aware alignment figures for scientific manuscripts. Version 0.6.0.** [Source at v0.6.0](https://github.com/victormar1/ReadPlate/tree/v0.6.0) · [Citation metadata](CITATION.cff)
+
+Cite the version used to render the figure. For a development checkout, include the commit ID. Keep the settings, input versions and original export together. The [manuscript guide](docs/manuscript.md) includes a worked caption and methods paragraph.
 
 If you used `--phase whatshap` or the WhatsHap option in either interface, cite WhatsHap too and give the version recorded in the report.
 
@@ -129,6 +137,7 @@ These parts have their own terms.
 | [Interface fonts](studio/fonts/README.md) | SIL Open Font License 1.1, also for the copies embedded in the demo |
 | [Public long-read atlas](validation/atlas/README.md#sources-and-reuse) | Follow the source-specific terms and credits. The HG002 Oxford Nanopore material is CC BY-NC 4.0. |
 | [HG002 figures and tables](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002) | The [terms of each data source](https://github.com/victormar1/ReadPlate/tree/main/validation/hg002#sources-and-reuse). Oxford Nanopore data are CC BY-NC 4.0, which excludes commercial use. |
+| [Standalone Web codecs and decoder](docs/cram-notices.md) | The build includes third-party notices. Keep them with redistributed copies. |
 | PyQt5, used by Desktop | GPL v3. It is installed separately. |
 | WhatsHap, used for optional phasing | MIT. It is installed separately and runs as a separate program. |
 

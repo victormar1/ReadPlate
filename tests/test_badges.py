@@ -22,6 +22,14 @@ class BadgeTest(unittest.TestCase):
         tag = f"v{__version__}"
         self.assertIn(f"](docs/badges/version.svg)]({repo}/tree/{tag})", readme)
 
+        for page in ("README.md", "docs/installation.md", "docs/prise-en-main.md"):
+            with self.subTest(page=page):
+                body = (ROOT / page).read_text(encoding="utf-8")
+                links = re.findall(r"\]\(([^)]+/archive/refs/tags/[^)]+)\)", body)
+                self.assertEqual(links, [f"{repo}/archive/refs/tags/{tag}.zip"])
+        install = (ROOT / "docs/installation.md").read_text(encoding="utf-8")
+        self.assertEqual(install.count(f"git clone --branch {tag} {repo}.git"), 2)
+
         for name in ("version", "cli", "hg002"):
             path = f"docs/badges/{name}.svg"
             data = (ROOT / path).read_bytes()

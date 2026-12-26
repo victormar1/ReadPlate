@@ -1,6 +1,6 @@
 # Contributing to ReadPlate
 
-Start with a [bundled synthetic example](README.md#choose-an-example). Describe what you expected, what happened and how to reproduce it. Use the [bug report](.github/ISSUE_TEMPLATE/bug.md), [feature proposal](.github/ISSUE_TEMPLATE/request.md) or [pull request](.github/pull_request_template.md) template as appropriate.
+Read the [community guidelines](CODE_OF_CONDUCT.md) and [support guide](SUPPORT.md). Start with a [bundled synthetic example](README.md#choose-an-example). Describe what you expected, what happened and how to reproduce it. Use the [bug report](.github/ISSUE_TEMPLATE/bug.md), [feature proposal](.github/ISSUE_TEMPLATE/request.md) or [pull request](.github/pull_request_template.md) template as appropriate.
 
 **Use synthetic inputs for development and tests.** Keep research data, names, private paths, screenshots and diagnostic logs out of GitHub. [Report sensitive problems privately](SECURITY.md#reporting-a-problem).
 
@@ -27,13 +27,13 @@ Run the Linux engine checks on Linux or in WSL.
 On Windows, run `.\tools\check.ps1` in PowerShell. This includes the WSL suite, the command launcher and the desktop workflows. The browser check runs separately. Use the Ruff version in [quality.lock](quality.lock) for linting and formatting.
 
 ~~~bash
-ruff check desktop.py readplate studio tests tools
-ruff format --check desktop.py readplate studio tests tools
+ruff check desktop.py readplate studio tests tools validation/atlas
+ruff format --check desktop.py readplate studio tests tools validation/atlas
 ~~~
 
 ### Documentation checks
 
-Keep the [documentation index](docs/README.md), [first figure](docs/first-figure.md) and [French walkthrough](docs/prise-en-main.md) aligned with the actual controls. Use the bundled synthetic files for every runnable example. Test commands in fresh output directories. Check the counts against the generated reports, including the distinction between survey, target and displayed counts.
+Keep the [documentation index](docs/README.md), [first figure](docs/first-figure.md), [first plate](docs/first-plate.md) and [French walkthrough](docs/prise-en-main.md) aligned with the actual controls. Use the bundled synthetic files for every runnable example. Test commands in fresh output directories. Check the counts against the generated reports, including the distinction between survey, target and displayed counts.
 
 ~~~bash
 .venv/bin/python -B -m unittest -q tests.test_doc_links tests.test_badges tests.test_assistants tests.test_reference_panels tests.test_kit
@@ -112,6 +112,8 @@ git config --local readplate.expectedVisibility public
 The hook is stricter than the range scan and refuses commits that carry a personal email address. Merge outside contributions on GitHub instead of pushing them from this checkout.
 
 ## Release checklist
+
+For the first public opening, also follow the [visibility checklist](docs/publication.md). Treat the repository, the GitHub release and the hosted demo as separate decisions.
 
 1. Match the application version, [release badge](docs/badges/version.svg), [citation](CITATION.cff) with its release date, [changelog](CHANGELOG.md), synthetic reports and [demo data](docs/web-studio.md#refresh-the-examples).
 2. In a clean Windows release checkout, prepare the [wheel cache](docs/installation.md#build-an-offline-kit), verify restricted access to `.git/` and `.private/`, and run `.\tools\check.ps1 -Release` with Ruff and the repository hooks enabled. Run the separate Chrome test.

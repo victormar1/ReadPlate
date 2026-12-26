@@ -42,6 +42,36 @@ class CliFlow(unittest.TestCase):
             self.assertTrue(reply["code"] and reply["error"])
         return reply
 
+    def test_first_plate_print_walkthrough(self):
+        runtime = ROOT / ".runtime"
+        runtime.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=runtime, prefix="plate guide ") as tmp:
+            style = Path(tmp) / "taller.json"
+            style.write_text(
+                json.dumps({"schema": "readplate.style.v1", "settings": {"height_mm": 55}}),
+                encoding="utf-8",
+            )
+            expected = [
+                (240, n, b) for n, b in [(90, 201), (90, 147), (100, 166), (90, 151), (90, 201), (90, 158)]
+            ]
+            reports = []
+            for name, flags in (("original", []), ("taller", ["--style", style])):
+                folder = Path(tmp) / name
+                self.response("--compose", "examples/plate.json", *flags, "--out", folder)
+                proof = self.response("--verify", folder)["report"]
+                self.assertEqual(proof["status"], "matched")
+                self.assertFalse(proof["unverified_formats"])
+                self.assertEqual(
+                    [(p["eligible"], p["shown"], p["blocks"]) for p in proof["panels"]], expected
+                )
+                plate = json.loads((folder / "plate.json").read_text(encoding="utf-8"))
+                taller = name == "taller"
+                self.assertEqual(plate["print_check"]["status"], "clear" if taller else "review")
+                self.assertEqual(plate["panels"][2]["omitted_badges"], [] if taller else ["Unph."])
+                panels = json.loads((folder / "panels.json").read_text(encoding="utf-8"))
+                reports.append([(p["available"], p["shown"], p["analysis"]) for p in panels])
+            self.assertTrue(reports[0] == reports[1], "Layout changed panel counts or analysis")
+
     def test_synthetic_replay(self):
         self.assertEqual(self.invoke("--version").strip(), __version__.encode())
         help_text = self.invoke("--help")
