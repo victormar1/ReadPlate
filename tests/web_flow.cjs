@@ -848,9 +848,29 @@ async function checkCram(browser) {
         await expect("CRAM HP tags only");
         await click("nav:evidence");
         await page.locator("#observations").waitFor();
-        await click("nav:explore");
-        await click("lang");
+        // Keep the real check pending while the user changes language. The
+        // toolbar stays visible during navigation, even on a slow disk.
+        let resume;
+        const gate = new Promise((resolve) => { resume = resolve; });
+        const isCheck = (request) => request.url().endsWith("/api") && request.postDataJSON()?.op === "check";
+        const delayed = async (route) => {
+            if (isCheck(route.request())) await gate;
+            await route.continue();
+        };
+        await page.route("**/api", delayed);
+        try {
+            const checking = page.waitForRequest(isCheck);
+            await click("nav:explore");
+            await checking;
+            await click("lang");
+            assert.equal(await page.locator("html").getAttribute("lang"), "fr");
+            await click("nav:home");
+            await page.locator("#observations").waitFor();
+        } finally {
+            resume();
+        }
         await expect("Tags HP du CRAM uniquement");
+        await page.unroute("**/api", delayed);
         await click("edit");
         await click("unpick:fasta");
         await expect("Les contigs restent accessibles sans lui");

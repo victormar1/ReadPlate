@@ -6,6 +6,7 @@
 - Save the verified preview as article files or a complete bundle. The comparison, evidence and plate keep their original settings. The export checks counts and the depth, mismatch and sampling tables against the source panel.
 - Speed up regional inspection when no supplementary records pass the filters. Retain links to other windows from SA tags. Count recurrent clipped ends directly from their histogram, including at high depth.
 - Update the public atlas replay for the split-read layout introduced in 0.4.0. Check dashed links and segment ends separately.
+- Keep the language switch responsive while Local Studio verifies a panel during navigation.
 
 ## 0.4.0 - 2026-12-24
 

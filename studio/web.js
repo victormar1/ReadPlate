@@ -1485,14 +1485,17 @@ let acting = false;
 async function dispatch(key) {
     if (key === "cancel") return cancel();
     if (key === "keep") return keepAlive(true);
-    if (acting || pending || ended) return;
-    acting = true;
+    // Language only redraws the current view. It must neither wait for a
+    // navigation check nor release the lock held by that check.
+    const exclusive = key !== "lang";
+    if (pending || ended || (exclusive && acting)) return;
+    if (exclusive) acting = true;
     try {
         await action(key);
     } catch (e) {
         showError(e);
     } finally {
-        acting = false;
+        if (exclusive) acting = false;
     }
 }
 document.addEventListener("click", (e) => {
