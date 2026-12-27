@@ -1,6 +1,9 @@
 """Embed the current engine version and five synthetic examples in the standalone demo."""
 
+import base64
+import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -108,6 +111,14 @@ def updated_html(src):
         end = src.index(";\n", start)
         payload = json.dumps(data, separators=(",", ":"), allow_nan=False)
         src = src[:start] + payload.replace("<", r"\u003c") + src[end:]
+    # Re-pin the only executable script when the embedded fixtures or UI change.
+    scripts = re.findall(r"<script>(.*?)</script>", src, re.DOTALL)
+    if len(scripts) != 1:
+        raise ValueError("Expected one demo script")
+    digest = base64.b64encode(hashlib.sha256(scripts[0].encode("utf-8")).digest()).decode("ascii")
+    src, count = re.subn(r"script-src 'sha256-[^']+';", f"script-src 'sha256-{digest}';", src)
+    if count != 1:
+        raise ValueError("Missing or duplicate demo script policy")
     return src
 
 

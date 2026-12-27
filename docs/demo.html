@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-n0ok2BmRVii+M+JGjuRJUdi/49KkwG/x2clZuzz3WJU='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>ReadPlate · Synthetic demo</title>
 <style>
 /* FONTS */
@@ -385,10 +385,20 @@ const paths=[
  'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 11v6M12 7v.3'
 ];
 const ico=i=>`<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[i]}"/></svg>`;
-const btn=(label,fn,cl='',icon=-1,title='',extra='')=>`<button class="${cl}" onclick="${fn}" ${title?'title="'+esc(title)+'" aria-label="'+esc(title)+'"':''} ${extra}>${icon<0?'':ico(icon)}${label}</button>`;
+// Attach real listeners after each render. Only numeric slots enter the markup.
+const bindings=[];
+function bind(handlers){return 'data-bind="'+(bindings.push(handlers)-1)+'"'}
+function attach(root){
+ for(const el of root.querySelectorAll('[data-bind]')){
+  for(const [type,fn] of Object.entries(bindings[+el.dataset.bind]))el.addEventListener(type,fn);
+  el.removeAttribute('data-bind')
+ }
+ bindings.length=0
+}
+const btn=(label,fn,cl='',icon=-1,title='',extra='')=>`<button class="${cl}" ${bind({click:fn})} ${title?'title="'+esc(title)+'" aria-label="'+esc(title)+'"':''} ${extra}>${icon<0?'':ico(icon)}${label}</button>`;
 const optionList=(arr,n)=>arr.map((s,i)=>`<option value="${i}" ${i===n?'selected':''}>${esc(s)}</option>`).join('');
-const choose=(arr,n,fn,label)=>`<select aria-label="${esc(label)}" onchange="${fn}">${optionList(arr,n)}</select>`;
-const tabs=(arr,n,fn)=>`<div class="mode">${arr.map((s,i)=>btn(s,fn+'('+i+')',i===n?'active':'',-1,'','aria-pressed="'+(i===n)+'"')).join('')}</div>`;
+const choose=(arr,n,fn,label)=>`<select aria-label="${esc(label)}" ${bind({change:e=>fn(+e.currentTarget.value)})}>${optionList(arr,n)}</select>`;
+const tabs=(arr,n,fn)=>`<div class="mode">${arr.map((s,i)=>btn(s,()=>fn(i),i===n?'active':'',-1,'','aria-pressed="'+(i===n)+'"')).join('')}</div>`;
 const field=(label,control)=>`<label class="field">${label}${control}</label>`;
 const head=(title,desc,action='')=>`<div class="between lead${page===1?' locus-title':''}"><div><h1 tabindex="-1">${title}</h1><p>${desc}</p></div>${action}</div>`;
 const names=()=>[t('Délétion de 64 pb','64 bp deletion'),t('Délétion de 4 pb','4 bp deletion'),'Soft clips + SNP',t('Sans phasage','Unphased'),'WhatsHap'];
@@ -397,7 +407,7 @@ const demoLabel=()=>t('Démo synthétique','Synthetic demo');
 const C=()=>cases[k],hp=h=>h?'HP'+h:t('Non phasées','Unphased'),color=['#858a91','#1F77B4','#E86825'];
 const sample=d=>d.rows.filter(r=>r[1]).sort((a,b)=>a[1]-b[1]);
 const span=d=>d.b-d.a+1,unit=()=>t('pb','bp'),total=(rs,p)=>rs.filter(p).length;
-const interval=d=>'syn1:'+d.a+'–'+d.b,which=()=>choose(names(),k,'loadCase(+this.value)',t('Exemple','Example'));
+const interval=d=>'syn1:'+d.a+'–'+d.b,which=()=>choose(names(),k,value=>loadCase(value),t('Exemple','Example'));
 const target=d=>d.target.length?d.target.join('–'):String(locus.clip);
 const pos=d=>d.target.length?(d.target[0]+d.target[1])/2:locus.clip;
 const point=(d,z=zoom,c=center)=>{
@@ -416,7 +426,8 @@ function go(n){
 let timer;
 function toast(message){$('notice').textContent=message;clearTimeout(timer);timer=setTimeout(()=>$('notice').textContent='',3500)}
 function dialog(title,content){
- $('modal').innerHTML=`<div class="between"><h2 id="modalTitle">${title}</h2>${btn('',"document.querySelector('dialog').close()",'ghost',14,t('Fermer','Close'))}</div><div class="rule"></div><div class="flow">${content}</div>`;
+ $('modal').innerHTML=`<div class="between"><h2 id="modalTitle">${title}</h2>${btn('',()=>$('modal').close(),'ghost',14,t('Fermer','Close'))}</div><div class="rule"></div><div class="flow">${content}</div>`;
+ attach($('modal'));
  if(!$('modal').open)$('modal').showModal()
 }
 function aboutDemo(){
@@ -498,7 +509,7 @@ function locationDialog(){
  <div class="twins keep">${field(t('Début','Start'),`<input type="number" id="start" min="${d.a}" max="${d.b}" value="${v.a}">`)}
  ${field(t('Fin','End'),`<input type="number" id="end" min="${d.a}" max="${d.b}" value="${v.b}">`)}</div>
  <div role="alert" id="rangeError"></div>
- ${btn(t('Afficher la région','View interval'),'locate()','primary',2)}`)
+ ${btn(t('Afficher la région','View interval'),()=>locate(),'primary',2)}`)
 }
 function locate(){
  const a=+$('start').value,b=+$('end').value,w=b-a+1,d=C();
@@ -509,20 +520,20 @@ function locate(){
 }
 function lens(){
  const v=point(C()),n=span(v)/3;
- return `<div class="tools">${btn('','view(zoom,center-'+n+')','',9,t('Vers la gauche','Pan left'))}${btn('','view(zoom/2)','',8,t('Zoom arrière','Zoom out'))}<b class="chip">${Number(zoom.toFixed(2))}×</b>${btn('','view(zoom*2)','',7,t('Zoom avant','Zoom in'))}${btn('','view(zoom,center+'+n+')','',10,t('Vers la droite','Pan right'))}${btn('','view(1,pos(C()))','',11,t('Vue complète','Full interval'))}</div>`
+ return `<div class="tools">${btn('',()=>view(zoom,center-n),'',9,t('Vers la gauche','Pan left'))}${btn('',()=>view(zoom/2),'',8,t('Zoom arrière','Zoom out'))}<b class="chip">${Number(zoom.toFixed(2))}×</b>${btn('',()=>view(zoom*2),'',7,t('Zoom avant','Zoom in'))}${btn('',()=>view(zoom,center+n),'',10,t('Vers la droite','Pan right'))}${btn('',()=>view(1,pos(C())),'',11,t('Vue complète','Full interval'))}</div>`
 }
 const legend=d=>`<div class="legend">${[1,2,0].filter(h=>d.rows.some(r=>r[0]===h)).map(h=>`<span><i class="key" style="background:${color[h]}"></i>${hp(h)}</span>`).join('')}${d.rows.some(r=>r[10].length)?'<span><i class="key" style="background:#773686;width:3px;height:10px"></i>Insertion</span>':''}${!d.target.length&&snps?'<span><i class="key" style="background:#008869"></i>'+locus.snp+' '+locus.alt+'</span>':''}${!d.target.length&&clips?'<span><i class="key" style="border-top:2px dotted #c1213a"></i>Soft clip</span>':''}</div>`;
 function home(){
- return head(t('Exemples synthétiques','Synthetic examples'),t('Choisissez un exemple pour explorer ses lectures sans modifier la planche.','Choose an example to explore its reads without changing the plate.'),btn(t('Nouveau projet','New project'),'newProject()','primary',7))+
- `<div class="flow"><h2>${t('Ouverts récemment','Recently opened')}</h2><div class="line">${history.map(i=>btn(names()[i]+' · '+interval(cases[i]),'loadCase('+i+',1)','',1)).join('')}</div>
- <h2>${t('Collection de démonstration','Demo collection')}</h2><div class="grid">${cases.map((d,i)=>`<button class="choice" onclick="loadCase(${i},1)"><div>${figure(i,{compact:true})}</div><span class="big">${names()[i]}</span><small>${interval(d)} · ${d.rows.length} ${t('lectures','reads')}</small></button>`).join('')}</div>
+ return head(t('Exemples synthétiques','Synthetic examples'),t('Choisissez un exemple pour explorer ses lectures sans modifier la planche.','Choose an example to explore its reads without changing the plate.'),btn(t('Nouveau projet','New project'),()=>newProject(),'primary',7))+
+ `<div class="flow"><h2>${t('Ouverts récemment','Recently opened')}</h2><div class="line">${history.map(i=>btn(names()[i]+' · '+interval(cases[i]),()=>loadCase(i,1),'',1)).join('')}</div>
+ <h2>${t('Collection de démonstration','Demo collection')}</h2><div class="grid">${cases.map((d,i)=>`<button class="choice" ${bind({click:()=>loadCase(i,1)})}><div>${figure(i,{compact:true})}</div><span class="big">${names()[i]}</span><small>${interval(d)} · ${d.rows.length} ${t('lectures','reads')}</small></button>`).join('')}</div>
  <div class="notice">${t('Cette démo utilise uniquement les cinq exemples intégrés. Recharger ou fermer cet onglet efface vos modifications.','This demo uses only the five built-in examples. Reloading or closing this tab clears your edits.')}</div></div>`
 }
 function newProject(){
  dialog(t('Nouveau projet de démo','New demo project'),`<p>${t('Choisissez un exemple pour créer une planche à un panneau.','Choose an example to start a single-panel plate.')}</p>
  ${field(t('Exemple synthétique','Synthetic example'),`<select id="newCase">${optionList(names(),k)}</select>`)}
  <p class="notice">${t('Cette action remplace la planche en cours.','Starting a new project replaces the current plate.')}</p>
- ${btn(t('Créer à partir de cet exemple','Start from this example'),"startProject()",'primary')}`)
+ ${btn(t('Créer à partir de cet exemple','Start from this example'),()=>startProject(),'primary')}`)
 }
 function startProject(){const n=+$('newCase').value;$('modal').close();panels=[panel(n)];chosen=preset=style=align=0;cols=1;loadCase(n,1)}
 // Parse deletion, skip, insertion and terminal clip events without treating skips as D.
@@ -561,15 +572,15 @@ function metrics(d){
  <div><span class="sub" id="pos">syn1:${base}</span><span class="label">${t('Profondeur totale','Full depth')}</span></div>
  <output id="depth">${readDepth(d,base)}×</output></div>
  <div class="explain"><div class="rule"></div><p class="caption">${d.target.length?(others?t(others+' lectures HP1 ont des bornes différentes. Leurs segments bleus dépassent parfois dans la délétion.',others+' HP1 reads have different boundaries. Blue segments can extend into the deletion.'):t('Les quatre bases absentes apparaissent en blanc.','The four missing bases appear in white.')):t(sharp+' des '+clipped.length+' clips se terminent sur '+locus.clip+'. Les pointillés projettent les bases non alignées. SNP '+snpText(d,' et ')+'.',sharp+' of '+clipped.length+' clips end at '+locus.clip+'. Dots project unaligned bases. SNP '+snpText(d,' and ')+'.')}</p>
- ${btn(t('Examiner les lectures','Inspect reads'),'inspect(0)','primary cta',2)}</div>`
+ ${btn(t('Examiner les lectures','Inspect reads'),()=>inspect(0),'primary cta',2)}</div>`
 }
 function catalogue(){
  const labels=['D','I','N','S','SNP','VCF',t('Complexes','Complex')],id=labels.indexOf(eventType);
  let filtered=lists[k].filter(e=>e.op===eventType||eventType==='all');
  if(id===6)filtered=lists[k].filter(e=>e.rs.some(r=>r[11]==='other'));
  const vcf=[4,5].includes(id),snv=(id===4&&!C().target.length)||(id===5&&k===3);
- return `<div class="box flow"><div class="between"><h2>${t('Événements du locus','Locus events')}</h2>${choose([t('Tous les CIGAR','All CIGAR'),...labels],id+1,'setType(+this.value)',t('Filtrer les événements','Filter events'))}</div>
- ${vcf?(snv?`<p><b>syn1:${snpText(C(),' / ')}</b> ${k===3?`· VCF · GT ${locus.gt} · PS ${locus.ps}`:t('· BAM et FASTA','· BAM and FASTA')}</p>`:t('Aucun site correspondant dans cet exemple.','No matching site in this example.')):filtered.length?`<div class="table"><table><thead><tr><th>CIGAR</th><th>${t('Position','Position')}</th><th class="num">${t('Éligibles','Eligible')}</th><th class="num">${t('Sélection','Selected')}</th><th></th></tr></thead><tbody>${filtered.slice(0,5).map(e=>`<tr><td><span class="pill">${e.n}${e.op}</span></td><td class="mono">${e.op==='I'||e.op==='S'?t('après ','after '):''}${e.left}${e.right>e.left?'–'+e.right:''}</td><td class="num">${e.rs.length}</td><td class="num">${expanded?e.rs.length:total(e.rs,r=>r[1])}</td><td class="num">${btn('','findEvent('+lists[k].indexOf(e)+')','mini',2,t('Voir les lectures','View reads'))}</td></tr>`).join('')}</tbody></table></div><small>${id===6?t('Pistes à examiner parmi les lectures aux bornes différentes. Aucun appel de variant complexe.','Candidates from reads with alternate boundaries. No complex variant calling.'):t('Les plus fréquents','Most frequent')} · ${Math.min(5,filtered.length)} / ${filtered.length} · D ≠ N · ${t('traits pour I ≥ 5 pb','ticks for I ≥ 5 bp')} · ${t('fenêtre initiale','initial interval')}</small>`:t('Aucun événement correspondant dans cet exemple.','No matching event in this example.')}
+ return `<div class="box flow"><div class="between"><h2>${t('Événements du locus','Locus events')}</h2>${choose([t('Tous les CIGAR','All CIGAR'),...labels],id+1,setType,t('Filtrer les événements','Filter events'))}</div>
+ ${vcf?(snv?`<p><b>syn1:${snpText(C(),' / ')}</b> ${k===3?`· VCF · GT ${locus.gt} · PS ${locus.ps}`:t('· BAM et FASTA','· BAM and FASTA')}</p>`:t('Aucun site correspondant dans cet exemple.','No matching site in this example.')):filtered.length?`<div class="table"><table><thead><tr><th>CIGAR</th><th>${t('Position','Position')}</th><th class="num">${t('Éligibles','Eligible')}</th><th class="num">${t('Sélection','Selected')}</th><th></th></tr></thead><tbody>${filtered.slice(0,5).map(e=>`<tr><td><span class="pill">${e.n}${e.op}</span></td><td class="mono">${e.op==='I'||e.op==='S'?t('après ','after '):''}${e.left}${e.right>e.left?'–'+e.right:''}</td><td class="num">${e.rs.length}</td><td class="num">${expanded?e.rs.length:total(e.rs,r=>r[1])}</td><td class="num">${btn('',()=>findEvent(lists[k].indexOf(e)),'mini',2,t('Voir les lectures','View reads'))}</td></tr>`).join('')}</tbody></table></div><small>${id===6?t('Pistes à examiner parmi les lectures aux bornes différentes. Aucun appel de variant complexe.','Candidates from reads with alternate boundaries. No complex variant calling.'):t('Les plus fréquents','Most frequent')} · ${Math.min(5,filtered.length)} / ${filtered.length} · D ≠ N · ${t('traits pour I ≥ 5 pb','ticks for I ≥ 5 bp')} · ${t('fenêtre initiale','initial interval')}</small>`:t('Aucun événement correspondant dans cet exemple.','No matching event in this example.')}
  </div>`
 }
 function setType(n){eventType=['all','D','I','N','S','SNP','VCF',t('Complexes','Complex')][n];draw()}
@@ -586,21 +597,21 @@ function samplingAlerts(){
   const pos=a.start??a.after,i=lists[k].findIndex(e=>e.left===pos&&e.op===a.kind&&e.n===a.length);
   const mark=a.length+a.kind,where=a.after===undefined?pos:t('après ','after ')+pos;
   return `<tr><td>${hp(a.hp)}</td><td>${mark}</td><td>${where}</td><td>${a.full} / ${a.eligible}</td><td>${a.selected} / ${a.shown}</td>
-  <td>${i<0?'':btn('','findEvent('+i+','+a.hp+')','mini',2,t('Examiner ','Inspect ')+mark+' · '+where+' · '+hp(a.hp))}</td></tr>`
+  <td>${i<0?'':btn('',()=>findEvent(i,a.hp),'mini',2,t('Examiner ','Inspect ')+mark+' · '+where+' · '+hp(a.hp))}</td></tr>`
  }).join('')}</tbody></table></div>
  <small>${d.flags.length} / ${d.flag_count} ${t('alertes détaillées','alerts listed')} · ${d.omitted_count} omissions · ${d.singleton_count} ${t('sur une seule ligne','supported by one row')}</small>`)
 }
-const toggle=(label,key,on)=>btn(label,key+'=!'+key+';draw()',on?'mini active':'mini',-1,'','aria-pressed="'+on+'"');
+const toggle=(label,on,flip)=>btn(label,()=>{flip();draw()},on?'mini active':'mini',-1,'','aria-pressed="'+on+'"');
 function explorer(){
  const d=C(),v=point(d);
- return head(names()[k],`syn1 · ${span(d)} ${unit()} · MAPQ ≥ 20 · ${k===3?t('Sans HP','No HP'):k===4?'WhatsHap · PS 801':'HP · PS '+d.rows[0][6]}`,`<div class="line">${which()}${btn(t('Ajouter au Studio','Add to Studio'),'addPanel()','primary',7)}</div>`)+
+ return head(names()[k],`syn1 · ${span(d)} ${unit()} · MAPQ ≥ 20 · ${k===3?t('Sans HP','No HP'):k===4?'WhatsHap · PS 801':'HP · PS '+d.rows[0][6]}`,`<div class="line">${which()}${btn(t('Ajouter au Studio','Add to Studio'),()=>addPanel(),'primary',7)}</div>`)+
  `<div class="flow"><div class="row instrument"><div class="console">
- <div class="transport">${btn(interval(v),'locationDialog()','mono mini',-1,t('Changer de région','Change interval'))}<output id="base">${span(v)} ${unit()}</output><div class="scale" aria-hidden="true"></div>${lens()}</div>
- ${zoom>1?`<input style="width:100%;margin:7px 0 0" type="range" min="${d.a}" max="${d.b-span(v)+1}" value="${v.a}" aria-label="${t('Début de fenêtre','Window start')}" onchange="view(zoom,+this.value+(span(point(C()))-1)/2)">`:''}
+ <div class="transport">${btn(interval(v),()=>locationDialog(),'mono mini',-1,t('Changer de région','Change interval'))}<output id="base">${span(v)} ${unit()}</output><div class="scale" aria-hidden="true"></div>${lens()}</div>
+ ${zoom>1?`<input style="width:100%;margin:7px 0 0" type="range" min="${d.a}" max="${d.b-span(v)+1}" value="${v.a}" aria-label="${t('Début de fenêtre','Window start')}" ${bind({change:e=>view(zoom,+e.currentTarget.value+(span(point(C()))-1)/2)})}>`:''}
  <div class="screen${printView?' sheet':''}"><div class="${printView?'print-plot':'trace'}">${figure(k,{v,all:expanded,pick:true,depth:coverage,show:guides,soft:clips,snp:snps})}<i class="tracer" aria-hidden="true"></i></div>${legend(d)}</div>
- <div class="between readout"><div class="line">${toggle(t('Profondeur','Depth'),'coverage',coverage)}${toggle(t('Repères','Guides'),'guides',guides)}${!d.target.length?toggle('Soft clips','clips',clips)+toggle('SNP','snps',snps):''}${toggle(t('Toutes les lignes','All rows'),'expanded',expanded)}${toggle(t('Papier','Paper'),'printView',printView)}</div><span class="sub">${expanded?d.rows.length:sample(d).length} / ${d.rows.length} ${t('affichées','shown')}</span></div></div>
+ <div class="between readout"><div class="line">${toggle(t('Profondeur','Depth'),coverage,()=>coverage=!coverage)}${toggle(t('Repères','Guides'),guides,()=>guides=!guides)}${!d.target.length?toggle('Soft clips',clips,()=>clips=!clips)+toggle('SNP',snps,()=>snps=!snps):''}${toggle(t('Toutes les lignes','All rows'),expanded,()=>expanded=!expanded)}${toggle(t('Papier','Paper'),printView,()=>printView=!printView)}</div><span class="sub">${expanded?d.rows.length:sample(d).length} / ${d.rows.length} ${t('affichées','shown')}</span></div></div>
  <aside class="box aside">${metrics(d)}</aside></div>
- <div class="between"><small>${t('Profondeur avant sélection · Coordonnées 1-based inclusives','Depth before sampling · 1-based inclusive coordinates')}</small>${!expanded&&d.flag_count?btn(d.flag_count+' '+t('alertes de sélection','sampling alerts'),'samplingAlerts()','mini alerts',6,'','aria-haspopup="dialog"'):''}</div>
+ <div class="between"><small>${t('Profondeur avant sélection · Coordonnées 1-based inclusives','Depth before sampling · 1-based inclusive coordinates')}</small>${!expanded&&d.flag_count?btn(d.flag_count+' '+t('alertes de sélection','sampling alerts'),()=>samplingAlerts(),'mini alerts',6,'','aria-haspopup="dialog"'):''}</div>
  ${catalogue()}</div>`
 }
 
@@ -629,12 +640,12 @@ function evidence(){
   while(u<ref.length-hi&&ref[lo+u]===ref[hi+u])u++;
  }
  return head(t('Inspection des lectures','Read evidence'),interval(d)+' · '+t('Alignements primaires, avant sélection','Primary alignments, before sampling'),which())+
- `<div class="flow"><div class="between">${tabs([t('Toutes','All'),t('Figure','Shown'),t('Hors figure','Omitted'),del?t('Exactes','Exact'):'Soft clips',...(del?[t('Autres bornes','Other bounds')]:[])],subset,'changeSubset')}
- ${choose([t('Tous les groupes','All groups'),hp(0),'HP1','HP2'],group+1,'changeGroup(+this.value-1)','HP')}</div>
- <div class="between"><div class="line"><input id="query" style="width:155px" placeholder="CIGAR · 57D" aria-label="CIGAR" value="${esc(ev?'':filter)}" onkeydown="if(event.key==='Enter')look()">${btn(t('Chercher','Search'),'look()','',2)}
- ${ev?`<span class="pill">${ev.n}${ev.op} · ${ev.left}</span>`:''}${filter?btn(t('Effacer','Clear'),"filter='';draw()",'ghost',14):''}</div><b>${ids.length} / ${d.rows.length}</b></div>
+ `<div class="flow"><div class="between">${tabs([t('Toutes','All'),t('Figure','Shown'),t('Hors figure','Omitted'),del?t('Exactes','Exact'):'Soft clips',...(del?[t('Autres bornes','Other bounds')]:[])],subset,changeSubset)}
+ ${choose([t('Tous les groupes','All groups'),hp(0),'HP1','HP2'],group+1,n=>changeGroup(n-1),'HP')}</div>
+ <div class="between"><div class="line"><input id="query" style="width:155px" placeholder="CIGAR · 57D" aria-label="CIGAR" value="${esc(ev?'':filter)}" ${bind({keydown:e=>{if(e.key==='Enter')look()}})}>${btn(t('Chercher','Search'),()=>look(),'',2)}
+ ${ev?`<span class="pill">${ev.n}${ev.op} · ${ev.left}</span>`:''}${filter?btn(t('Effacer','Clear'),()=>{filter='';draw()},'ghost',14):''}</div><b>${ids.length} / ${d.rows.length}</b></div>
  ${ids.length?`<div class="row"><div class="box flow">
- <div class="between"><h2>${t('Lecture','Read')} ${focusRow+1} · ${hp(r[0])}</h2><div class="tools">${btn('','pickRow('+ids[(j+ids.length-1)%ids.length]+')','',9,t('Précédente','Previous'))}<span class="sub">${j+1} / ${ids.length}</span>${btn('','pickRow('+ids[(j+1)%ids.length]+')','',10,t('Suivante','Next'))}</div></div>
+ <div class="between"><h2>${t('Lecture','Read')} ${focusRow+1} · ${hp(r[0])}</h2><div class="tools">${btn('',()=>pickRow(ids[(j+ids.length-1)%ids.length]),'',9,t('Précédente','Previous'))}<span class="sub">${j+1} / ${ids.length}</span>${btn('',()=>pickRow(ids[(j+1)%ids.length]),'',10,t('Suivante','Next'))}</div></div>
  <div class="line"><span class="pill">${className(r)}</span><code>${r[4]}</code></div>
  <div class="sub">syn1:${r[2]}–${r[3]} · MAPQ ${r[5]} · PS ${r[6]??'—'} ${r[12]?'· '+locus.snp+' '+r[12]:''} · ${r[7]?'−':'+'} · ${r[1]?t('Ligne ','Row ')+r[1]:t('Hors figure','Omitted')}</div>
  <div class="sheet" style="padding:6px"><svg viewBox="0 0 880 46" role="img" aria-label="CIGAR"><path d="M0 22H880" stroke="#a2b3c5" stroke-dasharray="4 2"/>
@@ -644,14 +655,14 @@ function evidence(){
  ${(del?[d.target[0]-1,d.target[1]]:[locus.clip]).map(a=>`<path d="M${(a-d.a+1)*880/span(d)} 0V44" stroke="#29394a" stroke-dasharray="5 2" stroke-width="2"/>`).join('')}</svg>
  <div class="between sub"><span>${d.a}</span><span>${d.b}</span></div></div>
  <div class="table"><table><thead><tr><th>ID</th><th>HP</th><th>CIGAR</th><th>${t('Ligne','Row')}</th></tr></thead><tbody>
- ${ids.slice(from,from+6).map(i=>{const a=d.rows[i];return `<tr class="pick ${i===focusRow?'selected':''}" onclick="pickRow(${i})"><td>${btn(i+1,'pickRow('+i+')','mini')}</td><td>${hp(a[0])}</td><td class="mono">${a[4]}</td><td>${a[1]||'—'}</td></tr>`}).join('')}</tbody></table></div></div>
+ ${ids.slice(from,from+6).map(i=>{const a=d.rows[i];return `<tr class="pick ${i===focusRow?'selected':''}" ${bind({click:e=>{if(!e.target.closest('button'))pickRow(i)}})}><td>${btn(i+1,()=>pickRow(i),'mini')}</td><td>${hp(a[0])}</td><td class="mono">${a[4]}</td><td>${a[1]||'—'}</td></tr>`}).join('')}</tbody></table></div></div>
  <div class="box stack"><div class="kicker">${t('Jonction de référence','Reference junction')} · ${target(d)}</div>
  <div class="seq">${ref.slice(lo-10,lo)}<mark>${del?' −'+(hi-lo)+' ':' | '}</mark>${ref.slice(hi,hi+10)}</div>
  <p class="caption">${del?t('Décalage équivalent sur la séquence de référence','Equivalent shift on the reference sequence')+' · −'+l+' / +'+u+' '+unit()+'. '+t('Indice de microhomologie à la cible, sans réalignement.','Target microhomology clue, without realignment.'):t('La séquence clippée ne fixe pas de seconde borne.','Clipped bases do not establish a second breakpoint.')}</p>
  <div class="rule"></div><h3>${t('Bornes observées','Observed boundaries')}</h3>
- ${lists[k].filter(e=>del?e.op==='D'&&e.right>=d.target[0]&&e.left<=d.target[1]:e.op==='S').slice(0,4).map(e=>btn(e.n+e.op+' · '+e.left+'  × '+e.rs.length,'findEvent('+lists[k].indexOf(e)+')','mini')).join('')}
- <small>${t('Effectifs sur toutes les lectures éligibles.','Counts across all eligible reads.')}</small></div></div>`:`<p class="notice">${t('Aucune lecture pour ces filtres.','No reads match these filters.')} ${btn(t('Réinitialiser','Reset'),'inspect(0)','mini')}</p>`}
- <div class="between">${btn(t('Retour au locus','Back to locus'),'go(1)','ghost',9)}${btn(t('Ajouter la vue au Studio','Add view to Studio'),'addPanel()','primary',7)}</div></div>`
+ ${lists[k].filter(e=>del?e.op==='D'&&e.right>=d.target[0]&&e.left<=d.target[1]:e.op==='S').slice(0,4).map(e=>btn(e.n+e.op+' · '+e.left+'  × '+e.rs.length,()=>findEvent(lists[k].indexOf(e)),'mini')).join('')}
+ <small>${t('Effectifs sur toutes les lectures éligibles.','Counts across all eligible reads.')}</small></div></div>`:`<p class="notice">${t('Aucune lecture pour ces filtres.','No reads match these filters.')} ${btn(t('Réinitialiser','Reset'),()=>inspect(0),'mini')}</p>`}
+ <div class="between">${btn(t('Retour au locus','Back to locus'),()=>go(1),'ghost',9)}${btn(t('Ajouter la vue au Studio','Add view to Studio'),()=>addPanel(),'primary',7)}</div></div>`
 }
 function changeCompare(n){compare=n;go(3)}
 function comparison(){
@@ -659,7 +670,7 @@ function comparison(){
  const options=['HP / WhatsHap','Trio',t('Cas / témoin','Case / control'),'ONT / HiFi'];
  const lanes=[['HP · demo.bam','WhatsHap · untagged.bam'],[t('Enfant','Child'),t('Parent A','Parent A'),t('Parent B','Parent B')],[t('Cas','Case'),t('Témoin','Control')],['ONT','HiFi']][compare];
  return head(t('Comparaison synchronisée','Synchronized comparison'),interval(v)+' · '+t('Axe X commun · Profondeur par piste','Shared X axis · Independent depth scales'),lens())+
- `<div class="flow"><div class="between">${tabs(options,compare,'changeCompare')}${compare?which():''}</div>
+ `<div class="flow"><div class="between">${tabs(options,compare,changeCompare)}${compare?which():''}</div>
  <div class="notice">${compare?t('Simulation de mise en page. Les pistes sont des sous-ensembles du même BAM synthétique. Aucun lien familial, échantillon ou effet de plateforme ne peut en être déduit.','Layout simulation. The tracks are subsets of the same synthetic BAM. No family, sample or technology effects can be inferred.'):t('Même exemple synthétique, HP d’origine et réassignation WhatsHap précalculée. Les numéros HP ne prouvent ni origine parentale ni correspondance entre blocs.','Original HP and precomputed WhatsHap assignment for the same synthetic example. HP numbers do not establish parent of origin or correspondence between blocks.')}</div>
  ${lanes.map((n,i)=>{
   const idx=compare?k:[0,4][i],d=cases[idx],keep=(r,j)=>!compare||j%lanes.length===i;
@@ -667,7 +678,7 @@ function comparison(){
   return `<div class="sheet"><div class="between"><h3>${n}</h3><span class="sub">${shown.length} / ${rs.length} ${t('affichées','shown')} · ${total(rs,r=>matching(r,d))} / ${rs.length} ${d.target.length?t('exactes','exact'):'soft clips'}</span></div>${figure(idx,{v,keep:r=>keep(r,d.rows.indexOf(r)),compact:true})}</div>`
  }).join('')}
  <div class="between"><small>${t('Une ligne par alignement, sans appariement vertical.','One row per alignment. Rows across tracks are not paired.')}</small>
- ${compare?'':btn(t('Placer les deux dans le Studio','Place both in Studio'),'putPair()','primary',3)}</div></div>`
+ ${compare?'':btn(t('Placer les deux dans le Studio','Place both in Studio'),()=>putPair(),'primary',3)}</div></div>`
 }
 function panel(index,v=cases[index]){
  return {index,a:v.a,b:v.b,width:100,depth:true,guides:true,soft:true,snp:true,all:false,shape:0,x:50,y:21,size:24,color:'#942951',text:''}
@@ -694,32 +705,38 @@ function movePanel(i,j){
  panels.splice(j,0,panels.splice(i,1)[0]);chosen=j;draw()
 }
 const letter=i=>String.fromCharCode(65+i);
-function edit(key,value,redraw=true){panels[chosen][key]=value;if(redraw)draw();else $('paper').innerHTML=plate(true)}
-function range(label,key,min,max){return field(label,`<input type="range" min="${min}" max="${max}" value="${panels[chosen][key]}" oninput="edit('${key}',+this.value,false)">`)}
+function edit(key,value,redraw=true){panels[chosen][key]=value;if(redraw)draw();else {$('paper').innerHTML=plate(true);attach($('paper'))}}
+function range(label,key,min,max){return field(label,`<input type="range" min="${min}" max="${max}" value="${panels[chosen][key]}" ${bind({input:e=>edit(key,+e.currentTarget.value,false)})}>`)}
 function panelSVG(p){return figure(p.index,{v:p,ink:style,anno:p,depth:p.depth,soft:p.soft,snp:p.snp,show:p.guides,all:p.all})}
 function plate(editable){
- return panels.map((p,i)=>`<div class="panel ${editable&&i===chosen?'chosen':''}" style="width:${p.width}%;justify-self:${['center','start','end'][align]}" ${editable?`draggable="true" tabindex="0" role="button" aria-label="${letter(i)}" ondragstart="event.dataTransfer.setData('text/plain',${i})" ondragover="event.preventDefault()" ondrop="event.preventDefault();movePanel(Number(event.dataTransfer.getData('text/plain')),${i})" onclick="chosen=${i};draw()" onkeydown="if(event.key==='Enter'){chosen=${i};draw()}"`:''}><div class="line"><b>${letter(i)}</b> <span class="sub">${interval(p)}</span></div>${panelSVG(p)}</div>`).join('')
+ return panels.map((p,i)=>`<div class="panel ${editable&&i===chosen?'chosen':''}" style="width:${p.width}%;justify-self:${['center','start','end'][align]}" ${editable?`draggable="true" tabindex="0" role="button" aria-label="${letter(i)}" ${bind({
+  dragstart:e=>e.dataTransfer.setData('text/plain',i),
+  dragover:e=>e.preventDefault(),
+  drop:e=>{e.preventDefault();movePanel(Number(e.dataTransfer.getData('text/plain')),i)},
+  click:()=>{chosen=i;draw()},
+  keydown:e=>{if(e.key==='Enter'){chosen=i;draw()}}
+ })}`:''}><div class="line"><b>${letter(i)}</b> <span class="sub">${interval(p)}</span></div>${panelSVG(p)}</div>`).join('')
 }
 function paper(editable){return `<div class="stage"><div class="sheet" id="paper" style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));align-items:start;gap:4px">${plate(editable)}</div></div>`}
 const formats=['85 mm','180 mm','210 mm'];
-const layout=()=>choose(formats,preset,'preset=+this.value;draw()',t('Largeur imprimée','Print width'));
+const layout=()=>choose(formats,preset,value=>{preset=value;draw()},t('Largeur imprimée','Print width'));
 function studio(){
  const p=panels[chosen];
- return head('Figure Studio',t('Sélectionnez un panneau et déplacez-le par glisser-déposer ou avec les flèches.','Select a panel and drag it or use the arrow buttons.'),btn(t('Vers l’export','Go to export'),'go(5)','primary',5))+
- `<div class="flow"><div class="between"><div class="line">${layout()}${choose(['1 '+t('colonne','column'),'2 '+t('colonnes','columns')],cols-1,'cols=1+(+this.value);draw()',t('Colonnes','Columns'))}${choose(['ReadPlate',t('Contraste','Contrast'),t('Gris','Grayscale')],style,'style=+this.value;draw()',t('Palette','Palette'))}</div>
- ${btn(t('Autre locus','Another locus'),'go(0)','',7)}</div>
+ return head('Figure Studio',t('Sélectionnez un panneau et déplacez-le par glisser-déposer ou avec les flèches.','Select a panel and drag it or use the arrow buttons.'),btn(t('Vers l’export','Go to export'),()=>go(5),'primary',5))+
+ `<div class="flow"><div class="between"><div class="line">${layout()}${choose(['1 '+t('colonne','column'),'2 '+t('colonnes','columns')],cols-1,value=>{cols=1+value;draw()},t('Colonnes','Columns'))}${choose(['ReadPlate',t('Contraste','Contrast'),t('Gris','Grayscale')],style,value=>{style=value;draw()},t('Palette','Palette'))}</div>
+ ${btn(t('Autre locus','Another locus'),()=>go(0),'',7)}</div>
  <div class="row">${paper(true)}
  <div class="box stack">
  <div class="between"><h2>${t('Panneau','Panel')} ${letter(chosen)}</h2><div class="tools">
- ${btn('','movePanel(chosen,chosen-1)','',16,t('Monter','Move up'),chosen?'':'disabled')+btn('','movePanel(chosen,chosen+1)','',17,t('Descendre','Move down'),chosen===panels.length-1?'disabled':'')+btn('','panels.splice(chosen,1);chosen=0;draw()','',14,t('Supprimer','Remove'),panels.length<2?'disabled':'')}</div></div>
- <div class="line">${btn(t('Dupliquer','Duplicate'),'duplicate()','mini',7,'',panels.length>=8?'disabled':'')}${btn(t('Créer un zoom','Add detail'),'detail()','mini',2,'',panels.length>=8||span(p)<10?'disabled':'')}</div>
+ ${btn('',()=>movePanel(chosen,chosen-1),'',16,t('Monter','Move up'),chosen?'':'disabled')+btn('',()=>movePanel(chosen,chosen+1),'',17,t('Descendre','Move down'),chosen===panels.length-1?'disabled':'')+btn('',()=>{panels.splice(chosen,1);chosen=0;draw()},'',14,t('Supprimer','Remove'),panels.length<2?'disabled':'')}</div></div>
+ <div class="line">${btn(t('Dupliquer','Duplicate'),()=>duplicate(),'mini',7,'',panels.length>=8?'disabled':'')}${btn(t('Créer un zoom','Add detail'),()=>detail(),'mini',2,'',panels.length>=8||span(p)<10?'disabled':'')}</div>
  ${range(t('Largeur relative','Relative width'),'width',55,100)}
- ${choose([t('Centrer','Center'),t('Aligner à gauche','Align left'),t('Aligner à droite','Align right')],align,'align=+this.value;draw()',t('Alignement','Alignment'))}
- <div class="line">${['depth','guides','all'].map((key,i)=>btn([t('Profondeur','Depth'),t('Repères','Guides'),t('Toutes','All rows')][i],`edit('${key}',!panels[chosen].${key})`,p[key]?'active mini':'mini')).join('')}</div>
+ ${choose([t('Centrer','Center'),t('Aligner à gauche','Align left'),t('Aligner à droite','Align right')],align,value=>{align=value;draw()},t('Alignement','Alignment'))}
+ <div class="line">${['depth','guides','all'].map((key,i)=>btn([t('Profondeur','Depth'),t('Repères','Guides'),t('Toutes','All rows')][i],()=>edit(key,!panels[chosen][key]),p[key]?'active mini':'mini')).join('')}</div>
  <h3>Annotation</h3>
- ${choose([t('Texte','Text'),t('Flèche','Arrow'),t('Crochet','Bracket'),t('Cadre','Box')],p.shape,"edit('shape',+this.value)",'Annotation')}
- <input maxlength="36" placeholder="64 bp" aria-label="Annotation" value="${esc(p.text)}" oninput="edit('text',this.value,false)">
- <div class="twins keep">${range('X','x',8,92)}${range('Y','y',10,82)}${range(t('Taille','Size'),'size',16,38)}${field(t('Couleur','Color'),`<input type="color" value="${p.color}" oninput="edit('color',this.value,false)">`)}</div>
+ ${choose([t('Texte','Text'),t('Flèche','Arrow'),t('Crochet','Bracket'),t('Cadre','Box')],p.shape,value=>edit('shape',value),'Annotation')}
+ <input maxlength="36" placeholder="64 bp" aria-label="Annotation" value="${esc(p.text)}" ${bind({input:e=>edit('text',e.currentTarget.value,false)})}>
+ <div class="twins keep">${range('X','x',8,92)}${range('Y','y',10,82)}${range(t('Taille','Size'),'size',16,38)}${field(t('Couleur','Color'),`<input type="color" value="${p.color}" ${bind({input:e=>edit('color',e.currentTarget.value,false)})}>`)}</div>
  </div></div>
  <p class="sub">${t('Largeur appliquée à l’export SVG. Les annotations sont graphiques et ne modifient pas les lectures.','Print width applies to SVG export. Annotations are graphical only and do not alter reads.')}</p></div>`
 }
@@ -761,13 +778,13 @@ function methods(){
 function legendText(){return 'Synthetic alignments. '+panels.map((p,i)=>letter(i)+', '+interval(p)+' ('+(p.all?cases[p.index].rows.length:sample(cases[p.index]).length)+' rows)').join('. ')+'. White gaps represent observed deletions. Phase labels are local to each phase set. Counts of displayed rows do not estimate allele fractions.'}
 function recipe(){return {kind:'readplate-demo',synthetic:true,engine:version,width:formats[preset],style,align,cols,panels,methods:methods(),legend:legendText()}}
 function exportPage(){
- return head(t('Exporter la planche','Export plate'),t('Les figures et la recette incluent vos annotations. Utilisez des annotations fictives.','Figures and the recipe include your annotations. Use synthetic labels only.'),btn(t('Modifier','Edit'),'go(4)','',4))+
+ return head(t('Exporter la planche','Export plate'),t('Les figures et la recette incluent vos annotations. Utilisez des annotations fictives.','Figures and the recipe include your annotations. Use synthetic labels only.'),btn(t('Modifier','Edit'),()=>go(4),'',4))+
  `<div class="flow"><div class="row">${paper(false)}
  <div class="box flow noprint"><h2>${t('Fichiers de démo','Demo files')}</h2>${layout()}
- <div class="line">${btn('SVG',"download('plate.svg',exportSVG(),'image/svg+xml')",'primary',5)+btn('PNG','png()','',5)+btn('PDF', 'window.print()','',5)}</div>
+ <div class="line">${btn('SVG',()=>download('plate.svg',exportSVG(),'image/svg+xml'),'primary',5)+btn('PNG',()=>png(),'',5)+btn('PDF', ()=>window.print(),'',5)}</div>
  <small>${t('PNG dimensionné pour 300 ppp. PDF via impression du navigateur. Si un téléchargement est bloqué dans l’aperçu, ouvrez le fichier HTML local.','PNG sized for 300 dpi. PDF via browser print. If downloads are blocked in the preview, open the local HTML file.')}</small>
- ${btn(t('Légende et méthodes · EN','Caption and methods · EN'),"download('methods.txt',legendText()+'\\n\\n'+methods(),'text/plain')",'',12)}
- ${btn(t('Recette de démonstration · JSON','Demo recipe · JSON'),"download('recipe.json',JSON.stringify(recipe(),null,2),'application/json')",'',5)}
+ ${btn(t('Légende et méthodes · EN','Caption and methods · EN'),()=>download('methods.txt',legendText()+'\n\n'+methods(),'text/plain'),'',12)}
+ ${btn(t('Recette de démonstration · JSON','Demo recipe · JSON'),()=>download('recipe.json',JSON.stringify(recipe(),null,2),'application/json'),'',5)}
  <small>${t('Le fichier JSON décrit la planche de démonstration. La ligne de commande ne peut pas le rejouer.','The JSON file describes the demo plate. The CLI cannot replay it.')}</small>
  </div></div>
  <p class="notice noprint">${t('Ces exports illustrent les exemples synthétiques. Pour vérifier une figure et conserver une archive reproductible, utilisez ReadPlate sur votre ordinateur.','These downloads illustrate the synthetic examples. Use ReadPlate on your computer to verify a figure and save a reproducible archive.')}</p>
@@ -786,7 +803,7 @@ let drawn=-1;
 const controls=scope=>[...document.querySelectorAll(scope+' :is(button,select,input,summary,[role=button])')];
 function draw(){
  const focused=document.activeElement,scope=focused?.closest('nav,header,main')?.tagName,moved=page!==drawn;
- const name=el=>el.id||el.getAttribute('aria-label')||el.getAttribute('onclick');
+ const name=el=>el.id||el.getAttribute('aria-label')||el.textContent;
  const before=scope?controls(scope):[],at=before.indexOf(focused);
  const twin=before.filter(el=>name(el)===name(focused)).indexOf(focused),key=at<0?'':name(focused);
  drawn=page;
@@ -797,10 +814,11 @@ function draw(){
     <path d="M10 12H43L50 19H10ZM10 23H25V30H10ZM34 23H50V30H34ZM10 34H50L43 41H10ZM10 45H25V52H10ZM32 45H44L51 52H39Z"/>
   </g>
 </svg>ReadPlate<span class="badge">${version}</span></div>
- <div class="tools">${btn(demoLabel(),'aboutDemo()','ghost',18,'','aria-haspopup="dialog"')+btn('', 'shortcuts()','ghost',13,t('Raccourcis','Shortcuts'))+btn(lang==='fr'?'EN':'FR','switchLanguage()','mini',-1,t('Switch to English','Passer en français'))}</div>
- <nav aria-label="${t('Espaces','Workspaces')}">${areas().map((a,i)=>btn(a,'go('+i+')','',i,'',page===i?'aria-current="page"':'')).join('')}</nav></header>
+ <div class="tools">${btn(demoLabel(),()=>aboutDemo(),'ghost',18,'','aria-haspopup="dialog"')+btn('', ()=>shortcuts(),'ghost',13,t('Raccourcis','Shortcuts'))+btn(lang==='fr'?'EN':'FR',()=>switchLanguage(),'mini',-1,t('Switch to English','Passer en français'))}</div>
+ <nav aria-label="${t('Espaces','Workspaces')}">${areas().map((a,i)=>btn(a,()=>go(i),'',i,'',page===i?'aria-current="page"':'')).join('')}</nav></header>
  <main>${[home,explorer,evidence,comparison,studio,exportPage][page]()}</main>
  <footer class="between"><span><span class="dot green"></span>${demoLabel()}</span><span>ReadPlate ${version}</span></footer>`;
+ attach($('app'));
  if(at<0)return;
  const after=controls(scope),same=scope==='MAIN'?after.filter(el=>name(el)===key)[twin]:after[at];
  const next=scope==='MAIN'&&moved?document.querySelector('h1'):[same,...after.slice(at),...after.slice(0,at).reverse()].find(el=>el&&!el.disabled);

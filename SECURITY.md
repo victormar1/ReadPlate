@@ -63,7 +63,11 @@ Ending the session, by any of these routes, deletes the figures and reports that
 
 ### Standalone demo
 
-The [online demo](https://readplate.pubmatcher.fr/demo.html) uses five embedded synthetic examples and offers no file upload. The web host or proxy can record the initial page request, including the visitor's IP address. Use synthetic annotations only. Downloads can include labels you enter. To avoid a web request, open [demo.html](docs/demo.html) from disk. [Deployment instructions](docs/web-studio.md#hosting-the-synthetic-demo) cover the standalone file only.
+The [online demo](https://readplate.pubmatcher.fr/demo.html) uses five embedded synthetic examples and offers no file upload. The web host or proxy can record the initial page request, including the visitor's IP address. Use synthetic annotations only. Downloads can include labels you enter. To avoid a web request, open [demo.html](docs/demo.html) from disk. [Deployment instructions](docs/web-studio.md#hosting-the-synthetic-demo) cover the standalone file only. The demo served from this branch pins its script by SHA-256, binds its controls through event listeners and disallows inline event handlers. Regenerating the synthetic data also updates the script hash. Older source archives retain the policy shipped with their release.
+
+## Hosted service
+
+The public website serves static files over HTTPS. The file picker and analysis run in the browser. The application allows a local worker and WebAssembly for CRAM. The demo needs neither. Both pages block data connections, form submissions and framing. Their styles use inline declarations for layout and figure rendering. The server allows only GET and HEAD and runs without root privileges or writable access to the site files. Check each published build and its response headers independently of the source tree. These controls do not certify a workstation or establish regulatory compliance.
 
 ## Dependency scope in 0.6.0
 

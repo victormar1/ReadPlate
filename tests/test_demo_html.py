@@ -1,5 +1,7 @@
 """Keep the standalone demo consistent with its walkthrough and synthetic inputs."""
 
+import base64
+import hashlib
 import json
 import re
 import unittest
@@ -88,8 +90,13 @@ class DemoTest(unittest.TestCase):
         self.assertEqual(doc.external_sources, [])
         for directive in ("default-src", "connect-src", "base-uri", "form-action"):
             self.assertEqual(doc.directives[directive], ["'none'"])
-        for directive in ("script-src", "style-src"):
-            self.assertEqual(doc.directives[directive], ["'unsafe-inline'"])
+        scripts = re.findall(r"<script>(.*?)</script>", self.src, re.DOTALL)
+        self.assertEqual(len(scripts), 1)
+        digest = base64.b64encode(hashlib.sha256(scripts[0].encode()).digest()).decode("ascii")
+        self.assertEqual(doc.directives["script-src"], [f"'sha256-{digest}'"])
+        self.assertEqual(doc.directives["script-src-attr"], ["'none'"])
+        self.assertIsNone(re.search(r"\son[a-z]+\s*=", self.src, re.I))
+        self.assertEqual(doc.directives["style-src"], ["'unsafe-inline'"])
         self.assertEqual(doc.directives["font-src"], ["data:"])
         self.assertCountEqual(doc.directives["img-src"], ["data:", "blob:"])
 

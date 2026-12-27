@@ -53,6 +53,10 @@ async function checkStandaloneDemo(browser) {
         const demo = await ctx.newPage();
         const errors = [];
         demo.on("pageerror", error => errors.push(error.message));
+        await demo.addInitScript(() => {
+            window.blockedDirectives = [];
+            document.addEventListener("securitypolicyviolation", e => window.blockedDirectives.push(e.effectiveDirective));
+        });
         demo.on("request", r => {
             if (r.url() !== url && !/^(data|blob):/.test(r.url())) errors.push("Unexpected request");
         });
@@ -153,6 +157,7 @@ async function checkStandaloneDemo(browser) {
         assert.equal(text.toString(), recipe.legend + "\n\n" + recipe.methods);
         assert.ok(recipe.methods.includes("ReadPlate " + version));
         assert.deepEqual(errors, []);
+        assert.deepEqual(await demo.evaluate(() => window.blockedDirectives), []);
         console.log("PASS standalone demo, language switch, sampling alerts, five examples and exports");
     } finally {
         await ctx.close();

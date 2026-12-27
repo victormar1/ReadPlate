@@ -38,7 +38,7 @@ Reloading or closing the tab clears edits. Downloaded files remain on your devic
 
 The [main site](browser.md#static-hosting) serves ReadPlate Web at `/` and this separate demo at `/demo.html`. The hosted demo and the offline demo file use the same self-contained HTML. A web host or reverse proxy can log the initial request, including the visitor's IP address. Keep identifiers and research data out of the demo and its URL.
 
-For a standalone demo deployment, take only `docs/demo.html` from the intended release tag. Use a read-only directory, allow GET and HEAD, retain the embedded content security policy and disable framing. Keep uploads and API routes disabled. The demo needs no worker or WebAssembly. Use a [separate response policy for the full app](browser.md#static-hosting).
+For a standalone demo deployment, take only `docs/demo.html` from the intended release tag. Use a read-only directory, allow GET and HEAD, retain the embedded content security policy and disable framing. Keep uploads and API routes disabled. The demo needs no worker or WebAssembly. Preserve its script hash, set `script-src-attr 'none'` and update the server policy when rebuilding. Use a [separate response policy for the full app](browser.md#static-hosting).
 
 Run the [synthetic checks](../tests/test_demo_html.py) and [Chrome workflow](../tests/web_flow.cjs) before deploying. Compare the downloaded demo digest with the local digest and check the language switch, the four omitted 57D reads and both image downloads. Retain the previous files for rollback.
 
