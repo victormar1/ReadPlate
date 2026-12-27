@@ -1,8 +1,8 @@
 # Standalone synthetic demo
 
-[Launch the demo](https://readplate.pubmatcher.fr/) or open [demo.html](demo.html) from disk to work offline. Both versions start in English. Select **FR** for French controls. The demo contains five synthetic examples and cannot open your files.
+[Launch the demo](https://readplate.pubmatcher.fr/demo.html) or open [demo.html](demo.html) from disk to work offline. Both versions start in English. Select **FR** for French controls. The demo contains five synthetic examples and cannot open your files.
 
-Select **Synthetic demo** to see how the examples differ from [Local Studio](local-studio.md). The demo uses precomputed results. Use the separate [ReadPlate Web](browser.md) application to analyze an indexed BAM or CRAM without installing the engine. CRAM needs a CRAI, the original FASTA and its FAI. For verified bundles and installed project revisions, [install ReadPlate](installation.md).
+Select **Synthetic demo** to see how the examples differ from [Local Studio](local-studio.md). The demo uses precomputed results. On [ReadPlate Web](https://readplate.pubmatcher.fr/), choose **Open your files** to analyze an indexed BAM or CRAM without installing the engine. CRAM needs a CRAI, the original FASTA and its FAI. For verified bundles and installed project revisions, [install ReadPlate](installation.md).
 
 Move the pointer across the alignment display to read the genomic position and the full depth at that base. **Paper** switches to a white background for print preview. Neither setting changes the exported figure.
 
@@ -36,17 +36,11 @@ Reloading or closing the tab clears edits. Downloaded files remain on your devic
 
 ## Hosting the synthetic demo
 
-The hosted demo and the offline file use the same self-contained HTML. A web host or reverse proxy can log the initial request, including the visitor's IP address. Keep identifiers and research data out of the demo and its URL.
+The [main site](browser.md#static-hosting) serves ReadPlate Web at `/` and this separate demo at `/demo.html`. The hosted demo and the offline demo file use the same self-contained HTML. A web host or reverse proxy can log the initial request, including the visitor's IP address. Keep identifiers and research data out of the demo and its URL.
 
-To update a deployment, select the intended release (replace `v0.6.0` below for a different version) and run the [synthetic checks](../tests/test_demo_html.py) and [Chrome workflow](../tests/web_flow.cjs) first. Extract just the HTML into a new, empty directory from the repository root on Linux or WSL.
+For a standalone demo deployment, take only `docs/demo.html` from the intended release tag. Use a read-only directory, allow GET and HEAD, retain the embedded content security policy and disable framing. Keep uploads and API routes disabled. The demo needs no worker or WebAssembly. Use a [separate response policy for the full app](browser.md#static-hosting).
 
-```bash
-site=$(mktemp -d)
-git show v0.6.0:docs/demo.html > "$site/index.html"
-sha256sum "$site/index.html"
-```
-
-Serve only that file over HTTPS from a read-only directory. Allow GET and HEAD. Keep the embedded content security policy, disable framing and leave uploads and API routes disabled. Never expose the checkout, [Local Studio](local-studio.md), its session files or its worker. Compare the downloaded HTML digest with the local digest and check the language switch, the four omitted 57D reads and both image downloads. Retain the previous file for rollback.
+Run the [synthetic checks](../tests/test_demo_html.py) and [Chrome workflow](../tests/web_flow.cjs) before deploying. Compare the downloaded demo digest with the local digest and check the language switch, the four omitted 57D reads and both image downloads. Retain the previous files for rollback.
 
 ## Refresh the examples
 

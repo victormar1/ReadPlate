@@ -13,13 +13,14 @@ ReadPlate counts eligible alignments, selects rows for display and draws those r
 
 ## Browser-only checks
 
-[ReadPlate Web](browser.md#try-it-offline) has its own decoder and renderer. You can test it with the network disconnected. Open the HTML directly, switch the synthetic `del64` example between 90 and 240 rows and compare the two **Depth TSV** downloads. They should be identical. Save a project before closing the tab, then reopen the HTML and use **Open files → Reopen a synthetic project**.
+[ReadPlate Web](browser.md#try-it-offline) has its own decoder and renderer. You can test it with the network disconnected. Open the HTML directly, switch the synthetic `del64` example between 90 and 240 rows and compare the two **Depth TSV** downloads. They should be identical. Save a project before closing the tab, then reopen the HTML and use **Open files → Reopen a synthetic project**. On the [website](https://readplate.pubmatcher.fr/), the first button reads **Open your files**.
 
 Our [Chrome tests](../CONTRIBUTING.md#browser-checks) use synthetic data. Python and Node.js prepare fixtures or automate the tests. The browser does the analysis and export.
 
 | Check | Evidence |
 | --- | --- |
 | Local file, network disabled | The [offline workflow](../tests/web_offline.cjs) opens an indexed BAM, compares depth and sampling with the installed engine’s reference tables, exports a two-panel PDF, SVG and PNG, then checks that reopening the project reproduces the SVG. |
+| Hosted navigation | The [site test](../tests/web_private.cjs) serves the two pages in a simulated HTTPS context, opens a local BAM and downloads the original offline HTML byte for byte. Opening the demo leaves the workspace intact. The browser requests only the two pages. |
 | Indexed CRAM | The [CRAM workflow](../tests/web_cram.cjs) compares window fingerprints and depth against BAM for CRAM 2.1, 3.0 and 3.1, checks reference errors and exports a PDF directly from a local CRAM with Chrome offline. |
 | Requests and storage | The [isolated browser test](../tests/web_private.cjs) allows the initial HTML request, checks for further network requests and inspects browser storage. **Save offline app** must reproduce the original HTML byte for byte. |
 | Large indexed file | The optional [stress test](../tests/web_stress.cjs) checks BAI and CSI, 100,000 depth positions, acceptance of 20,000 records and rejection of 20,001 without partial results. |

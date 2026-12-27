@@ -2,17 +2,17 @@
 
 [![Synthetic checks on main](https://github.com/victormar1/ReadPlate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/victormar1/ReadPlate/actions/workflows/ci.yml) [![Release v0.6.0](docs/badges/version.svg)](https://github.com/victormar1/ReadPlate/tree/v0.6.0) [![CLI for Windows and Linux](docs/badges/cli.svg)](docs/cli.md) [![HG002, 600 SVGs checked](docs/badges/hg002.svg)](docs/validation.md#public-hg002-validation)
 
-**Go from an indexed BAM or CRAM to a publication figure entirely in your browser.** ReadPlate Web runs offline from one HTML file. Open local alignments, inspect the reads left out of the drawing and export a vector PDF, editable SVG or high-resolution PNG. No uploads, server, Python or WSL required to use the file.
+**Go from an indexed BAM or CRAM to a publication figure entirely in your browser.** ReadPlate Web reads the selected region on your device. See what sampling leaves out and export a vector PDF, editable SVG or high-resolution PNG. No file uploads or installation.
 
-[**Get ReadPlate Web**](docs/browser.md#get-the-file) · [Try the synthetic demo](https://readplate.pubmatcher.fr/) · [Download v0.6.0 source](https://github.com/victormar1/ReadPlate/archive/refs/tags/v0.6.0.zip) · [Guide en français](docs/prise-en-main.md) · [All guides](docs/README.md)
+[**Open ReadPlate Web**](https://readplate.pubmatcher.fr/) · [Try the demo](https://readplate.pubmatcher.fr/demo.html) · [Get the offline HTML](docs/browser.md#get-the-file) · [Download v0.6.0 source](https://github.com/victormar1/ReadPlate/archive/refs/tags/v0.6.0.zip) · [Guide en français](docs/prise-en-main.md) · [All guides](docs/README.md)
 
-**For your own data**, open `ReadPlate-Web-0.6.0.html` and choose **Open files**. The [online demo](docs/web-studio.md) has five precomputed examples only. The optional [installed engine](docs/installation.md) adds WhatsHap, automated batches and checks of the exported SVG geometry.
+Choose **Open your files** to analyze local data or **Try the demo** to explore five precomputed examples in a separate tab. **Save offline app** gives you a single HTML file without the open session. For sensitive data, [verify the file and work offline](docs/browser.md#get-the-file). The optional [installed engine](docs/installation.md) adds WhatsHap, automated batches and checks of the exported SVG geometry.
 
 [![Synthetic 64 bp deletion. Blue HP1 segments have different endpoints inside the marked interval. Orange HP2 rows span it. Open the PDF to inspect the gaps.](examples/del64/figure.png)](examples/del64/figure.pdf)
 
 **Why do some blue lines continue into the gap?** In this synthetic example, 78 of 120 overlapping HP1 alignments have the exact 64 bp deletion and 42 have different boundaries. None of the 120 HP2 alignments has the exact deletion. Only 45 rows per group are drawn. The blue rows show 32 exact matches and miss all four 57 bp deletions.
 
-**See the difference yourself.** [Open the same example offline in ReadPlate Web](docs/browser.md#try-it-offline) to find the four missing rows and redraw all 240. In the [online demo](https://readplate.pubmatcher.fr/), open **Evidence**, type `57D` in the CIGAR field and press **Enter**. Switch from **Omitted** to **Shown**. The count falls from four to zero. The depth trace still uses all 240 eligible alignments.
+**See the difference yourself.** [Open the same example offline in ReadPlate Web](docs/browser.md#try-it-offline) to find the four missing rows and redraw all 240. In the [online demo](https://readplate.pubmatcher.fr/demo.html), open **Evidence**, type `57D` in the CIGAR field and press **Enter**. Switch from **Omitted** to **Shown**. The count falls from four to zero. The depth trace still uses all 240 eligible alignments.
 
 [Find the four omitted rows](docs/first-figure.md#find-the-omitted-57d) · [Open the SVG](examples/del64/figure.svg) · [Inspect the counts](examples/del64/report.json) · [Browse 100 public panels](#public-long-reads)
 
@@ -24,15 +24,15 @@ The [source ZIP](docs/installation.md#get-the-source) contains code and examples
 
 | I want to… | Start with |
 | --- | --- |
-| Make a figure entirely in the browser | [ReadPlate Web](docs/browser.md#get-the-file). Select a BAM with BAI or CSI, or a CRAM with CRAI, original FASTA and FAI. [Try the offline walkthrough](docs/browser.md#try-it-offline) |
-| Explore the example right now | [Online demo](https://readplate.pubmatcher.fr/) or open `docs/demo.html` from the extracted source. [Demo walkthrough](docs/web-studio.md) |
+| Make a figure entirely in the browser | [ReadPlate Web](https://readplate.pubmatcher.fr/). Select a BAM with BAI or CSI, or a CRAM with CRAI, original FASTA and FAI. [Try the offline walkthrough](docs/browser.md#try-it-offline) |
+| Explore the example right now | [Online demo](https://readplate.pubmatcher.fr/demo.html) or open `docs/demo.html` from the extracted source. [Demo walkthrough](docs/web-studio.md) |
 | Prepare a figure for a journal on Windows | [Install](docs/installation.md#windows-from-source), then open **ReadPlate Studio.cmd**. [Local Studio](docs/local-studio.md) runs the installed engine in WSL and shows the figure in a browser. |
 | Use the Windows desktop application | Open **ReadPlate.cmd** after installation. [Desktop guide](Guide.txt) · [Aide en français](studio/guide.fr.txt) |
 | Automate, reproduce or verify figures | [Command line](docs/cli.md) on Windows, Linux or WSL. Start with the [two commands below](#render-and-verify-one-panel). [Assistant instructions and privacy](docs/ai-assistants.md) |
 
 ## From local files to a figure in the browser
 
-1. Open the [standalone HTML](docs/browser.md#get-the-file) in a recent version of Chrome on your computer. Select **Open files**, choose the [required files](docs/browser.md#choose-the-files) and click **Read header**. Check the contig and enter a 1-based inclusive region. Choose **Analyze window**.
+1. In a recent desktop version of Chrome select **Open your files** on [the site](https://readplate.pubmatcher.fr/) or **Open files** in the [offline HTML](docs/browser.md#get-the-file). Choose the [required files](docs/browser.md#choose-the-files) and click **Read header**. Check the contig and enter a 1-based inclusive region. Choose **Analyze window**.
 2. In **Explore**, compare eligible and displayed reads. Open **Sampling alerts** to find CIGAR patterns missing from the drawing and inspect their supporting rows in **Evidence**.
 3. Choose **Export** for one window or **Add to plate** for up to eight panels from the same dataset. Save the artwork, counts, sampling table and methods. [Project JSON](docs/browser.md#reproduce-the-result) lets you replay the panels with the original inputs.
 

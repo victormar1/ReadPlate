@@ -5,6 +5,7 @@ import re
 import unittest
 from html.parser import HTMLParser
 
+from tools.build_site import ROOT, hosted
 from tools.demo_data import HTML, LOCUS, PREFIX, updated_html
 
 
@@ -66,6 +67,19 @@ class DemoTest(unittest.TestCase):
         for label in ("Démo synthétique", "Synthetic demo", "Studio local", "Local Studio"):
             with self.subTest(label=label):
                 self.assertTrue(label in self.src, f"Missing demo label: {label}")
+
+    def test_hosted_web_keeps_the_offline_script_and_opens_the_demo_separately(self):
+        template = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+        page = hosted(template)
+        self.assertIn('href="/demo.html" target="_blank" rel="noopener noreferrer"', page)
+        self.assertIn('data-do="open" class="primary">Open your files</button>', page)
+        self.assertNotIn("/demo.html", template)
+        self.assertEqual(page.partition("<script>")[2], template.partition("<script>")[2])
+        self.assertEqual(page.partition("</style>")[0], template.partition("</style>")[0])
+        doc = DemoDocument()
+        doc.feed(page)
+        self.assertEqual(doc.directives["connect-src"], ["'none'"])
+        self.assertEqual(doc.directives["worker-src"], ["blob:"])
 
     def test_document_is_self_contained(self):
         doc = DemoDocument()

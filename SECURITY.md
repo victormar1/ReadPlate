@@ -33,7 +33,7 @@ For an optional replay, follow each study's download and reuse instructions in a
 
 [ReadPlate Web](docs/browser.md) uses local files, a dedicated worker and in-memory project state. The embedded policy pins the inline script, allows a local blob worker and WebAssembly compilation for the CRAM codecs, and disables network connections, forms and external resources. No analytics, service worker or remote asset is needed. **Save offline app** recreates the static build. Other downloads can reveal coordinates, labels, counts or alignment information.
 
-A hosted page requires trusting the delivered code and can leave access logs. For sensitive data, obtain an approved HTML file and verify its checksum independently before going offline. Keep the workstation, browser extensions, download locations and backups within institutional rules. Clearing a session releases the application's references. It does not erase browser history, swap, crashes, downloads or operating system caches. A Web project fingerprint checks recomputed window evidence only. Keep the source files and their indexes together and verify their provenance separately.
+The [hosted app](https://readplate.pubmatcher.fr/) reads selected files in the browser. **Try the demo** and **Source & guides** open separate pages. A hosted page requires trusting the delivered code and can leave access logs. For sensitive data, obtain an approved HTML file and verify its checksum independently before going offline. Keep the workstation, browser extensions, download locations and backups within institutional rules. Clearing a session releases the application's references. It does not erase browser history, swap, crashes, downloads or operating system caches. A Web project fingerprint checks recomputed window evidence only. Keep the source files and their indexes together and verify their provenance separately.
 
 ## Local processing
 
@@ -63,7 +63,7 @@ Ending the session, by any of these routes, deletes the figures and reports that
 
 ### Standalone demo
 
-The [online demo](https://readplate.pubmatcher.fr/) uses five embedded synthetic examples and offers no file upload. The web host or proxy can record the initial page request, including the visitor's IP address. Use synthetic annotations only. Downloads can include labels you enter. To avoid a web request, open [demo.html](docs/demo.html) from disk. [Deployment instructions](docs/web-studio.md#hosting-the-synthetic-demo) cover the standalone file only.
+The [online demo](https://readplate.pubmatcher.fr/demo.html) uses five embedded synthetic examples and offers no file upload. The web host or proxy can record the initial page request, including the visitor's IP address. Use synthetic annotations only. Downloads can include labels you enter. To avoid a web request, open [demo.html](docs/demo.html) from disk. [Deployment instructions](docs/web-studio.md#hosting-the-synthetic-demo) cover the standalone file only.
 
 ## Dependency scope in 0.6.0
 

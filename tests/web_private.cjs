@@ -228,6 +228,67 @@ async function regressions({page,el,click,save,stats,html}) {
   assert.match((await save("methods")).toString(),/two pixels/);
   console.log("PASS exact CIGAR search, stale edits, session clear, replay integrity, track validation and downloads");
 }
-if(require.main===module)start(process.argv[2],regressions).catch(err=>{
+// Serve just the two built pages inside Playwright. Never send test inputs to a real website.
+async function hosted(app, folder) {
+  const root="https://readplate.test/";
+  const pages=new Map([
+    [root,await readFile(path.join(folder,"index.html"))],
+    [root+"demo.html",await readFile(path.join(folder,"demo.html"))]
+  ]);
+  const browser=await launchBrowser();
+  try {
+    const context=await browser.newContext({acceptDownloads:true});
+    const requests=[], failures=[];
+    context.setDefaultTimeout(12000);
+    context.on("page",p=>{
+      p.on("pageerror",error=>failures.push(error.message));
+      p.on("websocket",()=>failures.push("Unexpected socket"));
+    });
+    await context.route(/^https?:/,route=>{
+      const r=route.request(), url=r.url();
+      requests.push([r.method(),url]);
+      if (!r.isNavigationRequest() || !pages.has(url)) return route.abort();
+      return route.fulfill({contentType:"text/html; charset=utf-8",body:pages.get(url)});
+    });
+    const page=await context.newPage();
+    await page.goto(root);
+    const open=page.getByRole("button",{name:"Open your files",exact:true});
+    const demo=page.getByRole("link",{name:"Try the demo",exact:true});
+    await page.locator(".stats strong").first().waitFor();
+    for (const width of [320,390,520,521,680,681,870,1100,1101,1280,1440]) {
+      await page.setViewportSize({width,height:900});
+      const a=await demo.boundingBox(), b=await open.boundingBox();
+      assert.ok(a && b && a.x>=0 && Math.abs(a.y-b.y)<3 && a.x+a.width<=b.x && b.x+b.width<=width,
+        "Both entry points must fit at width "+width);
+    }
+    await open.click();
+    await page.locator("#picker").setInputFiles(["demo.bam","demo.bam.bai"].map(
+      name=>path.resolve(__dirname,"..","examples","data",name)));
+    await page.locator("#read-header").click();
+    await page.locator("#pick-region").fill("syn1:1001-1360");
+    await page.locator("#open-form button").click();
+    await page.locator("#source").filter({hasText:"Local files"}).waitFor();
+    assert.deepEqual(await page.locator(".stats strong").allTextContents(),["240","90","150","0"]);
+    const [download]=await Promise.all([
+      page.waitForEvent("download"),page.locator('footer [data-do="offline"]').click()
+    ]);
+    assert.ok((await readFile(await download.path())).equals(await readFile(app)),
+      "Saving offline must restore the original build without site links or session state");
+    assert.deepEqual(requests,[["GET",root]]);
+    const [tab]=await Promise.all([context.waitForEvent("page"),demo.click()]);
+    const picker=tab.getByRole("combobox",{name:"Example"});
+    await picker.waitFor();
+    assert.equal(await picker.locator("option").count(),5);
+    assert.equal(await tab.locator('input[type="file"]').count(),0);
+    assert.equal(await tab.evaluate(()=>window.opener===null && !document.referrer),true);
+    await tab.close();
+    assert.match(await page.locator("#source").innerText(),/Local files/);
+    assert.deepEqual(requests,[["GET",root],["GET",root+"demo.html"]]);
+    assert.deepEqual(failures,[]);
+    console.log("PASS hosted BAM, offline HTML, responsive controls, isolated demo and two page requests");
+  } finally {await browser.close();}
+}
+if(require.main===module)(process.argv[3] ? hosted(process.argv[2],process.argv[3]) :
+  start(process.argv[2],regressions)).catch(err=>{
   console.error(err); process.exitCode=1;
 });

@@ -2,7 +2,7 @@
 
 [**Prise en main en français**](prise-en-main.md) · [Install or upgrade](installation.md) · [What changed in 0.6.0](../CHANGELOG.md)
 
-**Start in your browser.** [Get ReadPlate Web](browser.md#get-the-file) and open the HTML file offline. Use a bundled synthetic BAM or [choose local BAM or CRAM files](browser.md#choose-the-files). The browser reads the selected window, measures depth, checks sampling and exports figures on your device. [Try it without a network connection](browser.md#try-it-offline).
+**Start in your browser.** [Open ReadPlate Web](https://readplate.pubmatcher.fr/) or [get the offline HTML](browser.md#get-the-file). Use a bundled synthetic BAM or [choose local BAM or CRAM files](browser.md#choose-the-files). The browser reads the selected window, measures depth, checks sampling and exports figures on your device. [Try it without a network connection](browser.md#try-it-offline).
 
 **With the installed engine**, follow [your first figure](first-figure.md) from a synthetic BAM to a verified export. Find four alignments missing from the drawing, then [adjust the print layout](local-studio.md#customize-a-figure-before-export) or [repeat the 135 mm example from the CLI](cli.md#fit-a-journal-column).
 
@@ -17,7 +17,7 @@
 
 | Starting point | What you can save | What to keep for another session |
 | --- | --- | --- |
-| [ReadPlate Web](browser.md) with local indexed files | Vector PDF, editable SVG, PNG, counts, methods, sampling table and up to eight panels | Web project JSON and the original local files for [browser replay](browser.md#reproduce-the-result) |
+| [ReadPlate Web](browser.md) online or offline with local indexed files | Vector PDF, editable SVG, PNG, counts, methods, sampling table and up to eight panels | Web project JSON and the original local files for [browser replay](browser.md#reproduce-the-result) |
 | [Public demo](web-studio.md) with five synthetic examples | Demo downloads | Use the built-in examples again. The demo JSON describes a snapshot. |
 | [Local Studio](local-studio.md) on Windows | Verified panel or plate, selected article files and private plate revisions | [Private revision](local-studio.md#what-to-save) for the layout and open tracks. Keep bundles for the original export files. |
 | [Desktop](../Guide.txt) on Windows | Panel archives, plates, revisions and batches | Full export, original inputs and [revision](cli.md#replay-a-studio-revision) |

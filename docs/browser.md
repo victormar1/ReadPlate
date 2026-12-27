@@ -1,12 +1,18 @@
 # ReadPlate Web
 
-**Analyze an indexed BAM or CRAM and export a figure entirely in your browser.** ReadPlate Web is a single HTML file. It includes the analysis code, CRAM decoder, fonts and two synthetic BAMs. You can disconnect before opening it. The application reads your files on the device and runs without a server or a Python installation.
+**Analyze an indexed BAM or CRAM and export a figure entirely in your browser.** [Open ReadPlate Web](https://readplate.pubmatcher.fr/) or [download the standalone HTML](#get-the-file). The same analysis code, CRAM decoder, fonts and two synthetic BAMs are included in both versions.
 
-[Get the file](#get-the-file) · [Try it offline](#try-it-offline) · [Input checklist](#choose-the-files) · [Export and replay](#reproduce-the-result) · [Limits](#evidence-and-limits)
+[Input checklist](#choose-the-files) · [Try it offline](#try-it-offline) · [Export and replay](#reproduce-the-result) · [Limits](#evidence-and-limits)
+
+## Use the website
+
+The [website](https://readplate.pubmatcher.fr/) opens on a synthetic BAM. Choose **Open your files** to select [local files](#choose-the-files). The browser reads the indexed window, analyzes it and creates the downloads on your computer. **Try the demo** opens [five precomputed examples](https://readplate.pubmatcher.fr/demo.html) in a separate tab so the current workspace stays open.
+
+The host and its proxy can see page requests. The application does not send them the files, regions, results or settings you enter. Keep identifiers out of URLs. For sensitive data, use an approved, verified offline copy and follow your institution’s [data handling rules](../SECURITY.md#standalone-web-application).
 
 ## Get the file
 
-Look for **`ReadPlate-Web-0.6.0.html`** and its `.sha256` file under **Assets** for v0.6.0 on [GitHub Releases](https://github.com/victormar1/ReadPlate/releases). If you already have an approved copy, open the HTML directly. If only source archives are available, [build the HTML once](#build-from-source) on a separate machine.
+Choose **Save offline app** on the website, or download [ReadPlate-Web-0.6.0.html](https://github.com/victormar1/ReadPlate/releases/download/v0.6.0/ReadPlate-Web-0.6.0.html) and its [SHA-256 checksum](https://github.com/victormar1/ReadPlate/releases/download/v0.6.0/ReadPlate-Web-0.6.0.html.sha256) from [the release](https://github.com/victormar1/ReadPlate/releases/tag/v0.6.0). Both methods give you the same standalone application, without the open session or website links. You can also [build it from source](#build-from-source).
 
 Use a recent version of Chrome on a desktop or laptop, as in our automated tests. For sensitive work, use an approved offline workstation. The app needs only the HTML at run time.
 
@@ -22,8 +28,8 @@ Before opening a downloaded copy, compare its SHA-256 with the value supplied by
 
 | What you opened | Where the analysis happens |
 | --- | --- |
-| `ReadPlate-Web-0.6.0.html` with **Open files** | The browser reads the selected local files, calculates depth and sampling alerts, draws the figure and creates the downloads. |
-| [Public demo](https://readplate.pubmatcher.fr/) or `docs/demo.html` | Five examples use precomputed results. [Demo guide](web-studio.md) |
+| [Website](https://readplate.pubmatcher.fr/) with **Open your files**, or `ReadPlate-Web-0.6.0.html` with **Open files** | The browser reads the selected local files, calculates depth and sampling alerts, draws the figure and creates the downloads. |
+| [Public demo](https://readplate.pubmatcher.fr/demo.html) or `docs/demo.html` | Five examples use precomputed results. [Demo guide](web-studio.md) |
 | [Local Studio](local-studio.md) launched by `ReadPlate Studio.cmd` | The browser controls the installed engine on Windows through WSL. Choose it for WhatsHap, linked details, full plate editing and verified export bundles. |
 
 ## Try it offline
@@ -49,7 +55,7 @@ If the reference check fails, confirm that you selected the original assembly, s
 ## Make a figure
 
 1. Keep the application and your files in approved local folders. Opening a new dataset replaces the current workspace. [Save a project](#reproduce-the-result) first if needed.
-2. Select **Open files** and choose a single-sample, coordinate-sorted alignment file and its companion files from the [input table](#choose-the-files). Optional BED3/4 and VCF tracks accept plain UTF-8 or gzip text. Select **Read header**. Check the contigs, assembly and index provenance. A matching contig length cannot establish assembly identity.
+2. Select **Open your files** on the website or **Open files** in the standalone HTML. Choose a single-sample, coordinate-sorted alignment file and its companion files from the [input table](#choose-the-files). Optional BED3/4 and VCF tracks accept plain UTF-8 or gzip text. Select **Read header**. Check the contigs, assembly and index provenance. A matching contig length cannot establish assembly identity.
 3. Enter a region such as `syn1:1001-1360` and, optionally, a target deletion such as `1157-1220`. Both ends are included and the first base is 1. BED starts at 0 and excludes its right endpoint. Select **Analyze window**.
 4. Use **Observed deletions** for up to ten recurring D operations inside the current window. Selecting one fills the target field. Apply it with **Analyze window**. A CIGAR event can reflect noise or a different placement. It does not establish a variant or a genotype.
 5. Check full counts, exclusions, warnings and **Evidence** before interpreting the figure. The target denominator is the number of eligible alignments overlapping the target in that group. In Evidence or Sampling alerts, enter a complete operation such as `57D` to match that length exactly. **All rows** uses the same filters. Moving or zooming reanalyzes the interval and can change which reads appear. Changes to filters require **Analyze window** or **Discard edits** before you can export. A failed or cancelled analysis leaves the previous figure in place.
@@ -100,7 +106,7 @@ On Linux use `python3 -B tools/build_web.py --install` and `(cd dist && sha256su
 
 ## Static hosting
 
-Serve only the generated document over HTTPS. Use a dedicated origin without other scripts, service workers, analytics, URL parameters, form endpoints or shared application state. Provide a download and an independently trusted digest where appropriate. Distribute source and license information with the build as required by the [license](../LICENSE).
+Use the [site builder](../tools/build_site.py) from a checkout that includes the hosted navigation. Prepare the [locked build dependencies](#build-from-source) first. Run `python -B tools/build_site.py --out dist/site` with a new output directory. Serve only the two generated files over HTTPS. Map `/` to `index.html` and `/demo.html` to the unchanged synthetic demo. The site builder adds navigation around the existing script. **Save offline app** must reproduce the standalone HTML byte for byte. Use a dedicated origin without other scripts, service workers, analytics, URL parameters, form endpoints or shared application state. Provide a download and an independently trusted digest where appropriate. Distribute source and license information with the build as required by the [license](../LICENSE).
 
 Keep the embedded content security policy intact. A server policy can further restrict it. Allow WebAssembly compilation (`'wasm-unsafe-eval'` in `script-src`) for the CRAM codecs, the worker from `blob:`, the bundled fonts from `data:` and local images from `blob:` or `data:`. Do not reuse the synthetic demo's worker-blocking policy. Set `Content-Security-Policy: frame-ancestors 'none'` as a response header, plus `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`. Restrict HTTP methods to GET and HEAD. Never expose the checkout, a data folder, Local Studio or its worker service.
 

@@ -10,6 +10,7 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools.build_site import write_site
 from tools.web_dependencies import ROOT, TOOLS, prepare
 
 
@@ -37,6 +38,9 @@ def main():
         )
         for suite in ("offline", "private"):
             subprocess.run([node, f"tests/web_{suite}.cjs", str(app)], cwd=ROOT, env=env, check=True)
+        site = Path(temp) / "site"
+        write_site(site, app.read_text(encoding="utf-8"))
+        subprocess.run([node, "tests/web_private.cjs", str(app), str(site)], cwd=ROOT, env=env, check=True)
         generator = [sys.executable]
         if os.name == "nt":
             generator = [

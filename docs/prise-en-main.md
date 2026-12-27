@@ -2,13 +2,22 @@
 
 **Du BAM ou du CRAM à la figure, tout se fait dans le navigateur.** ReadPlate Web tient dans un seul fichier HTML. Une fois ce fichier sur ton ordinateur, tu peux couper le réseau. Tu n’as besoin ni de Python, ni de WSL, ni d’un serveur pour l’utiliser.
 
-[Obtenir ReadPlate Web](browser.md#get-the-file) · [Démo publique sur cinq exemples](https://readplate.pubmatcher.fr/) · [Accueil du projet](../README.md) · [Aide du logiciel de bureau](../studio/guide.fr.txt) · [Documentation complète en anglais](README.md)
+[**Ouvrir ReadPlate Web**](https://readplate.pubmatcher.fr/) · [Essayer les cinq exemples](https://readplate.pubmatcher.fr/demo.html) · [Télécharger le HTML hors ligne](browser.md#get-the-file) · [Accueil du projet](../README.md) · [Aide du logiciel de bureau](../studio/guide.fr.txt) · [Documentation complète en anglais](README.md)
+
+## Utiliser le site
+
+Sur [ReadPlate Web](https://readplate.pubmatcher.fr/), deux choix sont proposés en haut de la page.
+
+- **Open your files** permet de choisir ton BAM ou ton CRAM et les fichiers associés sur ton ordinateur. Le navigateur analyse la région localement et crée les téléchargements. Suis les étapes 3 et 4 ci-dessous.
+- **Try the demo** ouvre cinq exemples précalculés dans un autre onglet. Clique sur **FR** dans la démo pour l’utiliser en français.
+
+**Save offline app** enregistre l’application seule, sans les données de ta session. L’hébergeur peut voir la requête d’ouverture de la page. Pour des données sensibles, utilise une copie vérifiée hors ligne sur un poste autorisé.
 
 ## Essayer hors ligne
 
 1. [Vérifie l’empreinte SHA-256 du fichier](browser.md#get-the-file), puis ouvre `ReadPlate-Web-0.6.0.html` dans une version récente de Chrome sur ordinateur. Le navigateur analyse le BAM synthétique intégré. Dans **Explore**, la figure montre 90 des 240 alignements retenus.
 2. Dans **Sampling alerts**, ouvre la liste avec **Browse all**, filtre sur `57D` et sélectionne le résultat. Tu retrouves dans **Evidence** les quatre lectures absentes du dessin. Reviens avec **Back to locus** puis sélectionne **All rows**. La profondeur reste identique.
-3. Pour tes fichiers, clique sur **Open files**. Sélectionne le BAM et son BAI ou CSI, ou le CRAM avec son CRAI, le FASTA d’origine non compressé et son FAI. Clique sur **Read header**, vérifie le chromosome, saisis la région et clique sur **Analyze window**. Les données restent sur ton poste.
+3. Pour tes fichiers, clique sur **Open files** dans le HTML hors ligne ou **Open your files** sur le site. Sélectionne le BAM et son BAI ou CSI, ou le CRAM avec son CRAI, le FASTA d’origine non compressé et son FAI. Clique sur **Read header**, vérifie le chromosome, saisis la région et clique sur **Analyze window**. Les données restent sur ton poste.
 4. Choisis **Export** ou **Add to plate** pour assembler jusqu’à huit panneaux du même jeu de données. Tu peux enregistrer le PDF vectoriel, le SVG, le PNG, les effectifs et les méthodes. Garde **Project JSON** et les fichiers d’origine pour refaire l’analyse.
 
 La démo publique et `docs/demo.html` proposent uniquement des exemples précalculés. Pour attribuer les lectures avec WhatsHap ou vérifier la géométrie du SVG à l’export, utilise le moteur installé.
@@ -28,7 +37,7 @@ Après installation, vérifie le moteur avec `.\ReadPlate.cmd --diagnose --json`
 | Besoin | Outil |
 | --- | --- |
 | Découvrir les exemples | [Démo](web-studio.md), accessible aussi avec [demo.html](demo.html) hors ligne. Elle ne permet pas de charger un fichier. |
-| Lire un fichier indexé sans installer le moteur | [ReadPlate Web](browser.md), fichier autonome **ReadPlate-Web-0.6.0.html**. Fournis le BAM et son BAI ou CSI, ou le CRAM avec CRAI, FASTA d’origine non compressé et FAI. |
+| Lire un fichier indexé sans installer le moteur | [ReadPlate Web](browser.md), [en ligne](https://readplate.pubmatcher.fr/) ou dans le fichier autonome **ReadPlate-Web-0.6.0.html**. Fournis le BAM et son BAI ou CSI, ou le CRAM avec CRAI, FASTA d’origine non compressé et FAI. |
 | Régler une figure à la taille de la revue | [Local Studio](local-studio.md), lancé par **ReadPlate Studio.cmd**. Le navigateur pilote le moteur local. |
 | Traiter une série sous Windows | [Application de bureau](../studio/guide.fr.txt), lancée par **ReadPlate.cmd** sans argument, ou [ligne de commande](cli.md). |
 

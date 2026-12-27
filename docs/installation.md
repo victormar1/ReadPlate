@@ -1,8 +1,8 @@
 # Installation and recovery
 
-**Want to use your own files entirely in a browser?** [Get ReadPlate Web](browser.md#get-the-file). Open the single HTML file on your computer, even offline. The browser needs [indexed input files](browser.md#choose-the-files). You can skip the installation steps below.
+**Want to use your own files entirely in a browser?** [Open ReadPlate Web](https://readplate.pubmatcher.fr/) and choose **Open your files**. For offline use, [download and verify the single HTML file](browser.md#get-the-file). The browser needs [indexed input files](browser.md#choose-the-files). You can skip the installation steps below.
 
-The [hosted demo](web-studio.md) contains five synthetic examples. Install the engine for WhatsHap, automation and verified export bundles.
+**Try the demo** opens [five synthetic examples](web-studio.md) in a separate tab. Install the engine for WhatsHap, automation and verified export bundles.
 
 The desktop application and CLI are installed from **source code**. The first setup downloads the locked packages once. After that, everything runs offline. For a computer without internet access, [build an offline kit](#offline-kit) on a connected one.
 
