@@ -106,7 +106,19 @@ On Linux use `python3 -B tools/build_web.py --install` and `(cd dist && sha256su
 
 ## Static hosting
 
-Use the [site builder](../tools/build_site.py) from a checkout that includes the hosted navigation. Prepare the [locked build dependencies](#build-from-source) first. Run `python -B tools/build_site.py --out dist/site` with a new output directory. Serve only the two generated files over HTTPS. Map `/` to `index.html` and `/demo.html` to the unchanged synthetic demo. The site builder adds navigation around the existing script. **Save offline app** must reproduce the standalone HTML byte for byte. Use a dedicated origin without other scripts, service workers, analytics, URL parameters, form endpoints or shared application state. Provide a download and an independently trusted digest where appropriate. Distribute source and license information with the build as required by the [license](../LICENSE).
+Use the [site builder](../tools/build_site.py) from a checkout that includes the hosted navigation. Prepare the [locked build dependencies](#build-from-source) first. Run `python -B tools/build_site.py --out dist/site` with a new output directory. Serve only the generated public files over HTTPS. The [site pages](../tools/site_pages.py) add navigation and metadata around the existing scripts. **Save offline app** must reproduce the standalone HTML byte for byte. Use a dedicated origin without other scripts, service workers, analytics, URL parameters, form endpoints or shared application state. Provide a download and an independently trusted digest where appropriate. Distribute source and license information with the build as required by the [license](../LICENSE).
+
+The official website maps these paths to static files. Redirect `/index.html` to `/` and both guide paths without a trailing slash to the corresponding URL with a slash. Return 404 for unlisted routes. Use the site builder from the branch being deployed, since older release archives predate these pages.
+
+| Public path | File | Content |
+|---|---|---|
+| `/` | `index.html` | Browser application |
+| `/demo.html` | `demo.html` | Five synthetic examples |
+| `/guide/` and `/fr/` | `guide.html` and `fr.html` | [English](https://readplate.pubmatcher.fr/guide/) and [French](https://readplate.pubmatcher.fr/fr/) guides |
+| `/del64.png` and `/readplate.svg` | Same filenames | Reviewed synthetic figure and logo |
+| `/robots.txt` and `/sitemap.xml` | Same filenames | Crawl rules and the four public page URLs |
+
+Keep the canonical URLs, language links and sitemap on the official origin. Private mirrors and staging servers need access controls. A robots directive is not a privacy control. Keep session details and data paths out of page URLs, metadata and the sitemap. On the guides, block scripts and allow same-origin images only. The JSON-LD is descriptive data. Neither the application nor the demo needs an image request.
 
 Keep the embedded content security policy intact. A server policy can further restrict it. Allow WebAssembly compilation (`'wasm-unsafe-eval'` in `script-src`) for the CRAM codecs, the worker from `blob:`, the bundled fonts from `data:` and local images from `blob:` or `data:`. Set `script-src-attr 'none'` and keep the script hash from the build. Do not reuse the synthetic demo's worker-blocking policy. Set `Content-Security-Policy: frame-ancestors 'none'` as a response header, plus `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`. Restrict HTTP methods to GET and HEAD. Never expose the checkout, a data folder, Local Studio or its worker service.
 

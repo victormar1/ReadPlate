@@ -4,9 +4,9 @@
 
 **Go from an indexed BAM or CRAM to a publication figure entirely in your browser.** ReadPlate Web reads the selected region on your device. See what sampling leaves out and export a vector PDF, editable SVG or high-resolution PNG. No file uploads or installation.
 
-[**Open ReadPlate Web**](https://readplate.pubmatcher.fr/) · [Try the demo](https://readplate.pubmatcher.fr/demo.html) · [Get the offline HTML](docs/browser.md#get-the-file) · [Download v0.6.0 source](https://github.com/victormar1/ReadPlate/archive/refs/tags/v0.6.0.zip) · [Guide en français](docs/prise-en-main.md) · [All guides](docs/README.md)
+[**Open ReadPlate Web**](https://readplate.pubmatcher.fr/) · [Try the demo](https://readplate.pubmatcher.fr/demo.html) · [Get the offline HTML](docs/browser.md#get-the-file) · [Download v0.6.0 source](https://github.com/victormar1/ReadPlate/archive/refs/tags/v0.6.0.zip) · [Guide en français](https://readplate.pubmatcher.fr/fr/) · [All guides](docs/README.md)
 
-Choose **Open your files** to analyze local data or **Try the demo** to explore five precomputed examples in a separate tab. **Save offline app** gives you a single HTML file without the open session. For sensitive data, [verify the file and work offline](docs/browser.md#get-the-file). The optional [installed engine](docs/installation.md) adds WhatsHap, automated batches and checks of the exported SVG geometry.
+[Follow the illustrated guide](https://readplate.pubmatcher.fr/guide/) to check which alignments are missing from the drawing. Choose **Open your files** to analyze local data or **Try the demo** to explore five precomputed examples in a separate tab. **Save offline app** gives you a single HTML file without the open session. For sensitive data, [verify the file and work offline](docs/browser.md#get-the-file). The optional [installed engine](docs/installation.md) adds WhatsHap, automated batches and checks of the exported SVG geometry.
 
 [![Synthetic 64 bp deletion. Blue HP1 segments have different endpoints inside the marked interval. Orange HP2 rows span it. Open the PDF to inspect the gaps.](examples/del64/figure.png)](examples/del64/figure.pdf)
 

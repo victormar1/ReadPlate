@@ -1,4 +1,4 @@
-"""Build the two static pages for the public site, without modifying the offline application."""
+"""Build the static pages and discovery files for the public site, without modifying the offline application."""
 
 import argparse
 import hashlib
@@ -9,6 +9,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from tools.build_web import ROOT, build
+from tools.site_pages import HELP_STYLE, discovery_files, guide, metadata, navigation
 
 # The offline download reconstructs the original shell with the first style and script.
 # Put the navigation styles in a separate block. No hosted links belong in that download.
@@ -48,7 +49,11 @@ def hosted(standalone: str) -> str:
     if not marker:
         raise ValueError("Missing Web script")
     for old, new in (
-        ("</head>", SITE_STYLE + "\n</head>"),
+        ('<meta name="robots" content="noindex,nofollow">\n', ""),
+        ('<title>ReadPlate Web</title>\n<link rel="icon" href="data:,">', metadata("/")),
+        ("</head>", SITE_STYLE + HELP_STYLE + "\n</head>"),
+        ("<p>Starting the local engine…</p>", "<h1>ReadPlate Web</h1><p>Starting the local engine…</p>"),
+        ("</footer>", "</footer>\n" + navigation()),
         (
             '<button data-do="open" class="primary">Open files</button>',
             DEMO_LINK + '\n    <button data-do="open" class="primary">Open your files</button>',
@@ -61,10 +66,28 @@ def hosted(standalone: str) -> str:
     return shell + marker + code
 
 
+def hosted_demo(standalone: str) -> str:
+    """Keep the original demo script intact, including its content security policy."""
+    shell, marker, code = standalone.partition("<script>")
+    title = "<title>ReadPlate · Synthetic demo</title>"
+    if not marker or shell.count(title) != 1 or shell.count("</head>") != 1:
+        raise ValueError("The demo shell changed. Review the hosted navigation.")
+    shell = shell.replace(title, metadata("/demo.html")).replace("</head>", HELP_STYLE + "</head>")
+    shell = shell.replace(
+        '<div id="app"></div>',
+        '<div id="app"><noscript><h1>ReadPlate demo</h1>'
+        "<p>Enable JavaScript to interact with the examples or read the guides below.</p></noscript></div>",
+    )
+    return shell + navigation(demo=True) + "\n" + marker + code
+
+
 def write_site(folder: Path, standalone: str) -> None:
     pages = {
         "index.html": hosted(standalone).encode("utf-8"),
-        "demo.html": (ROOT / "docs" / "demo.html").read_bytes(),
+        "demo.html": hosted_demo((ROOT / "docs" / "demo.html").read_text(encoding="utf-8")).encode(),
+        "guide.html": guide("en").encode(),
+        "fr.html": guide("fr").encode(),
+        **discovery_files(),
     }
     folder.mkdir(parents=True, exist_ok=False)
     for name, data in pages.items():
@@ -74,7 +97,7 @@ def write_site(folder: Path, standalone: str) -> None:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, required=True, help="New directory for the two HTML files.")
+    parser.add_argument("--out", type=Path, required=True, help="New directory for the public site.")
     args = parser.parse_args()
     write_site(args.out, build())
 

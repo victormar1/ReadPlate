@@ -2,7 +2,7 @@
 
 [**Prise en main en français**](prise-en-main.md) · [Install or upgrade](installation.md) · [What changed in 0.6.0](../CHANGELOG.md)
 
-**Start in your browser.** [Open ReadPlate Web](https://readplate.pubmatcher.fr/) or [get the offline HTML](browser.md#get-the-file). Use a bundled synthetic BAM or [choose local BAM or CRAM files](browser.md#choose-the-files). The browser reads the selected window, measures depth, checks sampling and exports figures on your device. [Try it without a network connection](browser.md#try-it-offline).
+**Start in your browser.** [Open ReadPlate Web](https://readplate.pubmatcher.fr/) or [get the offline HTML](browser.md#get-the-file). Use a bundled synthetic BAM or [choose local BAM or CRAM files](browser.md#choose-the-files). The browser reads the selected window, measures depth, checks sampling and exports figures on your device. See the illustrated walkthrough in [English](https://readplate.pubmatcher.fr/guide/) or [French](https://readplate.pubmatcher.fr/fr/), or [try it without a network connection](browser.md#try-it-offline).
 
 **With the installed engine**, follow [your first figure](first-figure.md) from a synthetic BAM to a verified export. Find four alignments missing from the drawing, then [adjust the print layout](local-studio.md#customize-a-figure-before-export) or [repeat the 135 mm example from the CLI](cli.md#fit-a-journal-column).
 

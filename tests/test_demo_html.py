@@ -77,7 +77,10 @@ class DemoTest(unittest.TestCase):
         self.assertIn('data-do="open" class="primary">Open your files</button>', page)
         self.assertNotIn("/demo.html", template)
         self.assertEqual(page.partition("<script>")[2], template.partition("<script>")[2])
-        self.assertEqual(page.partition("</style>")[0], template.partition("</style>")[0])
+        self.assertEqual(
+            page.partition("<style>")[2].partition("</style>")[0],
+            template.partition("<style>")[2].partition("</style>")[0],
+        )
         doc = DemoDocument()
         doc.feed(page)
         self.assertEqual(doc.directives["connect-src"], ["'none'"])

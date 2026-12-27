@@ -2,7 +2,7 @@
 
 **Du BAM ou du CRAM à la figure, tout se fait dans le navigateur.** ReadPlate Web tient dans un seul fichier HTML. Une fois ce fichier sur ton ordinateur, tu peux couper le réseau. Tu n’as besoin ni de Python, ni de WSL, ni d’un serveur pour l’utiliser.
 
-[**Ouvrir ReadPlate Web**](https://readplate.pubmatcher.fr/) · [Essayer les cinq exemples](https://readplate.pubmatcher.fr/demo.html) · [Télécharger le HTML hors ligne](browser.md#get-the-file) · [Accueil du projet](../README.md) · [Aide du logiciel de bureau](../studio/guide.fr.txt) · [Documentation complète en anglais](README.md)
+[**Ouvrir ReadPlate Web**](https://readplate.pubmatcher.fr/) · [Guide illustré en français](https://readplate.pubmatcher.fr/fr/) · [Essayer les cinq exemples](https://readplate.pubmatcher.fr/demo.html) · [Télécharger le HTML hors ligne](browser.md#get-the-file) · [Accueil du projet](../README.md) · [Aide du logiciel de bureau](../studio/guide.fr.txt) · [Documentation complète en anglais](README.md)
 
 ## Utiliser le site
 
